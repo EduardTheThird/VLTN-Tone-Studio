@@ -13,10 +13,12 @@ self.onmessage = async (
   try {
     // Load inside the handler so module/asset failures reach the UI instead of
     // terminating worker startup with an opaque error event.
+    // transformers 4 runs onnxruntime-web's WebGPU build, which loads the asyncify runtime files (the JSEP ones lack
+    // webgpuInit and fail with "no available backend found"), as the stem splitter's worker does.
     const [{ env, pipeline }, { default: wasm }, { default: mjs }] = await Promise.all([
       import("@huggingface/transformers"),
-      import("onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm?url"),
-      import("onnxruntime-web/ort-wasm-simd-threaded.jsep.mjs?url"),
+      import("onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url"),
+      import("onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url"),
     ]);
     const model = findLyricsModel(options.model);
     if (!model) throw new Error(`Unknown lyrics model: ${String(options.model)}`);
