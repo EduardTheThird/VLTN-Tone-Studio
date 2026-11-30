@@ -1,13 +1,35 @@
 import { SettingsCard } from "@/components/ui/settings-card";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { ACTION_IDS, ACTIONS, actionLabel, type ActionId } from "@/song/performance/actions";
-import { defaultBindings, describeBinding, startLearn, stopLearn, useRemoteLearn, type Binding } from "@/song/performance/bindings";
+import { defaultBindings, describeBinding, findConflict, startLearn, stopLearn, useRemoteLearn, type Binding } from "@/song/performance/bindings";
+import { bindingRisks, drivenChannels, freeChannels } from "@/song/performance/binding-safety";
 import { useMidiConfiguration } from "@/song/performance/midi-configuration";
+import { ownedPedalChannels } from "@/song/performance/my-rig";
+import { usePedalLibrary } from "@/song/performance/pedal-library";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const GROUPS = [...new Set(ACTION_IDS.map((id) => ACTIONS[id].group))];
+const CHANNELS = Array.from({ length: 16 }, (_, i) => i + 1);
+/** Note off, note on, controller and program change carry a channel; real-time Start and Stop do not. */
+const CHANNEL_MESSAGES = [0x80, 0x90, 0xb0, 0xc0];
+
+/**
+ * The binding listening on `channel` (undefined for any channel), or null when that would clash with another binding in the list.
+ * A clash would make one of the two bindings never fire, so the change is refused rather than saved.
+ */
+export function withChannel(bindings: readonly Binding[], index: number, channel: number | undefined): Binding | null {
+  const binding = bindings[index];
+  if (!binding || binding.source !== "midi") return null;
+  const match = { ...binding.match };
+  if (channel === undefined) delete match.channel;
+  else match.channel = channel;
+  const next: Binding = { ...binding, match };
+  const others = bindings.filter((_, i) => i !== index);
+  return findConflict(others, next) < 0 ? next : null;
+}
 
 /** The number a numbered action is learned with. Clamped to the action's range, so a bad field never stores a bad binding. */
 function clampNumber(action: ActionId, value: number): number {
@@ -51,15 +73,20 @@ export function LearnStatus() {
 interface RowProps {
   action: ActionId;
   bindings: { binding: Binding; index: number }[];
+  /** Why a binding could be fired by the app's own cues, by its position in the whole list */
+  risks: Map<number, string>;
+  /** Channels no rig pedal uses, for the channel menu */
+  free: number[];
   inputReady: boolean;
   number: number;
   onNumber(value: number): void;
   onLearn(source: "midi" | "key"): void;
   onChange(index: number, binding: Binding): void;
+  onChannel(index: number, channel: number | undefined): void;
   onRemove(index: number): void;
 }
 
-function ActionRow({ action, bindings, inputReady, number, onNumber, onLearn, onChange, onRemove }: RowProps) {
+function ActionRow({ action, bindings, risks, free, inputReady, number, onNumber, onLearn, onChange, onChannel, onRemove }: RowProps) {
   const def = ACTIONS[action];
   return (
     <li className="flex flex-col gap-2 border-t border-seam py-2">
@@ -87,9 +114,30 @@ function ActionRow({ action, bindings, inputReady, number, onNumber, onLearn, on
         <ul className="flex flex-col gap-1 pl-2 text-[12px] text-silkscreen-2">
           {bindings.map(({ binding, index }) => {
             const what = describeBinding(binding);
+            const risk = risks.get(index);
+            const hasChannel = binding.source === "midi" && CHANNEL_MESSAGES.includes(binding.match.status);
             return (
               <li key={index} className="flex flex-wrap items-center gap-3">
                 <span className="tabular-nums">{what}</span>
+                {hasChannel && (
+                  <Select
+                    value={binding.match.channel === undefined ? "any" : String(binding.match.channel)}
+                    onValueChange={(value) => onChannel(index, value === "any" ? undefined : Number(value))}
+                  >
+                    <SelectTrigger size="sm" aria-label={`Channel for ${what}`} className="w-36">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="any">Any channel</SelectItem>
+                      {CHANNELS.map((channel) => (
+                        <SelectItem key={channel} value={String(channel)}>
+                          Channel {channel}
+                          {free.includes(channel) ? "" : " (cues)"}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
                 <label className="flex items-center gap-1.5">
                   <Checkbox
                     aria-label={`Double press for ${what}`}
@@ -101,6 +149,11 @@ function ActionRow({ action, bindings, inputReady, number, onNumber, onLearn, on
                 <Button variant="ghost" size="sm" aria-label={`Remove ${what}`} onClick={() => onRemove(index)}>
                   Remove
                 </Button>
+                {risk && (
+                  <p role="alert" className="basis-full text-amber-300">
+                    {risk}
+                  </p>
+                )}
               </li>
             );
           })}
@@ -168,6 +221,25 @@ function RemoteControlList({
   learn(action: ActionId, source: "midi" | "key"): void;
   save(next: Binding[]): void;
 }) {
+  const pedals = usePedalLibrary();
+  const tempoOnStart = useMidiConfiguration((s) => s.tempoOnStart);
+  const tempoChannel = useMidiConfiguration((s) => s.tempoChannel);
+  const [refused, setRefused] = useState("");
+  const driven = useMemo(
+    () => drivenChannels(ownedPedalChannels(pedals), { on: tempoOnStart, channel: tempoChannel }),
+    [pedals.owned, pedals.channels, pedals.profiles, tempoOnStart, tempoChannel],
+  );
+  const risks = useMemo(() => new Map(bindingRisks(bindings, driven).map((risk) => [risk.index, risk.text])), [bindings, driven]);
+  const free = useMemo(() => freeChannels(driven), [driven]);
+  const setChannel = (index: number, channel: number | undefined) => {
+    const next = withChannel(bindings, index, channel);
+    if (!next) {
+      setRefused(`Not changed: another binding already listens for that message on ${channel === undefined ? "a channel" : `channel ${channel}`}.`);
+      return;
+    }
+    setRefused("");
+    save(bindings.map((b, i) => (i === index ? next : b)));
+  };
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -180,6 +252,11 @@ function RemoteControlList({
         <p className="text-[12px] text-silkscreen-3">Choose a MIDI input in MIDI setup to learn pedal messages. Keys can be learned at any time.</p>
       )}
       <LearnStatus />
+      {refused && (
+        <p role="status" className="text-[12px] text-silkscreen-2">
+          {refused}
+        </p>
+      )}
       {GROUPS.map((group) => (
         <div key={group} className="flex flex-col">
           <h4 className="text-[11px] tracking-wide text-silkscreen-3 uppercase">{group}</h4>
@@ -189,11 +266,14 @@ function RemoteControlList({
                 key={action}
                 action={action}
                 bindings={bindings.flatMap((binding, index) => (binding.action === action ? [{ binding, index }] : []))}
+                risks={risks}
+                free={free}
                 inputReady={inputReady}
                 number={numberOf(action)}
                 onNumber={(value) => setNumber(action, value)}
                 onLearn={(source) => learn(action, source)}
                 onChange={(index, binding) => save(bindings.map((b, i) => (i === index ? binding : b)))}
+                onChannel={setChannel}
                 onRemove={(index) => save(bindings.filter((_, i) => i !== index))}
               />
             ))}

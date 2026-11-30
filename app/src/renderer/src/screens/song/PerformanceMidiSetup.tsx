@@ -4,6 +4,7 @@ import { MyRig } from "./MyRig";
 import { useDevice } from "@/state/device";
 import { usePedalLibrary } from "@/song/performance/pedal-library";
 import { gpReceiveChannel, ownedPedalChannels, rigChannelIssues } from "@/song/performance/my-rig";
+import { bindingRisks, drivenChannels } from "@/song/performance/binding-safety";
 import { rigFacts } from "@/song/performance/rig-facts";
 import { preRollStart } from "@/song/performance/rhythm";
 import { PreparationSequencePreview } from "./PreparationSequencePreview";
@@ -70,8 +71,22 @@ export function SessionMidiHealth({
   const pedals = usePedalLibrary();
   const rigWarnings = useMemo(() => {
     const facts = rigFacts({ device, status, globals }, pedals, midiConfig, clock);
-    return rigChannelIssues(ownedPedalChannels(pedals), gpReceiveChannel(facts));
-  }, [device, status, globals, pedals.owned, pedals.channels, pedals.profiles, midiConfig.output, midiConfig.tempoOnStart, clock]);
+    const owned = ownedPedalChannels(pedals);
+    const driven = drivenChannels(owned, { on: midiConfig.tempoOnStart, channel: midiConfig.tempoChannel });
+    return [...rigChannelIssues(owned, gpReceiveChannel(facts)), ...bindingRisks(midiConfig.bindings, driven, clock)];
+  }, [
+    device,
+    status,
+    globals,
+    pedals.owned,
+    pedals.channels,
+    pedals.profiles,
+    midiConfig.output,
+    midiConfig.tempoOnStart,
+    midiConfig.tempoChannel,
+    midiConfig.bindings,
+    clock,
+  ]);
   const timecodeOn = useSession(session, (s) => s.timecode.enabled);
   const timecodeFps = useSession(session, (s) => s.timecode.fps);
   const timecodeOffset = useSession(session, (s) => s.timecode.offset);

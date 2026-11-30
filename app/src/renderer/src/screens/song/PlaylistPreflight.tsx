@@ -1,4 +1,5 @@
 import { gpReceiveChannel, ownedPedalChannels, rigChannelIssues, type RigChannelIssue } from "@/song/performance/my-rig";
+import { bindingRisks, drivenChannels } from "@/song/performance/binding-safety";
 import { manualPresetProfiles } from "@/song/performance/pedal-preset-names";
 import { withToneWarnings } from "@/song/performance/tone-preflight";
 import { knownPresetNames } from "./use-preset-names";
@@ -181,7 +182,9 @@ export function PlaylistPreflight({
         verify ? verifyRoutes(snapshot) : null,
       ]);
       if (request !== generation.current) return;
-      setRigWarnings(rigChannelIssues(ownedPedalChannels(pedals), gpReceiveChannel(rig)));
+      const owned = ownedPedalChannels(pedals);
+      const driven = drivenChannels(owned, { on: config.tempoOnStart, channel: config.tempoChannel });
+      setRigWarnings([...rigChannelIssues(owned, gpReceiveChannel(rig)), ...bindingRisks(config.bindings, driven, rig?.appClock ?? false)]);
       setVerified(routes);
       if (verify) setFullReport(true);
       setReport(withTones);
