@@ -595,7 +595,7 @@ Still stuck? *Copy diagnostic report* gives a short summary without preset conte
 | **Stems** | Demucs on your computer: Standard (`htdemucs_6s`), Fine-tuned (`htdemucs_ft`) or Best (both); WebGPU when the graphics card can run it |
 | **Song library** | Lossless FLAC, every save staged and flushed to disk before the library points at it; deleted songs go to the Trash |
 | **Performance** | Web Audio playback with gapless joins; MIDI cues scheduled in a worker on the audio clock, over USB or Bluetooth LE MIDI |
-| **Analysis** | Beat, key, chords and sections in Web Workers; lyrics with Whisper on your computer |
+| **Analysis** | Beat, key, chords and sections in Web Workers; beats and downbeats from the trained [Beat This!](https://github.com/CPJKU/beat_this) model (CPJKU, MIT; ONNX export [musetric/beat-this-onnx](https://huggingface.co/musetric/beat-this-onnx), MIT) once it is downloaded in Settings; lyrics with Whisper on your computer |
 | **Safety** | Backs up a slot automatically before it's overwritten |
 | **GP-200 effect list** | Generated from [GP200 Studio](https://github.com/kabir0st/gp200-studio)'s catalog at a pinned commit (`app/scripts/gp200-catalog-from-studio.mjs`); your own `algorithm.xml` replaces it |
 | **Diagnostics** | USB, driver and port checks per OS, and a rotating session log (4 MB files, newest 20 MB) in the app's data folder |

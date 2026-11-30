@@ -4,7 +4,7 @@ import { createReadStream } from "node:fs";
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import {
-  findModel,
+  findDownload,
   MODEL_CHECKSUM_ERROR,
   MODEL_FILES,
   MODEL_MISSING_ERROR,
@@ -12,6 +12,7 @@ import {
   UNKNOWN_MODEL_ERROR,
   type ModelFile,
   type ModelProgress,
+  type AnalysisModel,
   type SeparationModel,
 } from "@shared/host/song";
 import { sanitizeFileName } from "@shared/files-naming";
@@ -45,8 +46,8 @@ async function sha256File(path: string): Promise<string> {
 
 const isDownloaded = async (f: ModelFile) => (await fileSize(filePath(f))) === f.bytes;
 
-function modelOrThrow(id: string): SeparationModel {
-  const model = findModel(id);
+function modelOrThrow(id: string): SeparationModel | AnalysisModel {
+  const model = findDownload(id);
   if (!model) throw new HostError("invalid", UNKNOWN_MODEL_ERROR);
   return model;
 }

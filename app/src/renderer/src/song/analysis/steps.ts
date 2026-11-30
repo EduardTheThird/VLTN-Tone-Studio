@@ -2,6 +2,7 @@
 // result to the run and returns nothing to the screen, so it can run headless.
 
 import { startBeatGrid } from "../band/beat-grid-client";
+import { loadBeatModel } from "../band/beat-model-files";
 import { chordChangeTimesOf, withChordDownbeat, type BeatGrid, type TempoHintOptions } from "../band/beat-grid";
 import { tempoFromGrid } from "../performance/tempo-source";
 import type { Chord, ChordsInput } from "../performance/chords";
@@ -34,6 +35,8 @@ export function tempoStep(onGrid?: (grid: BeatGrid) => void, hint: TempoHintOpti
         chordChanges: audio.chordChanges,
         tempoHint: hint.tempoHint,
         lockTempo: hint.lockTempo,
+        mix: audio.mix,
+        loadModel: loadBeatModel,
       });
       const stop = () => job.cancel();
       signal.addEventListener("abort", stop, { once: true });
@@ -44,8 +47,10 @@ export function tempoStep(onGrid?: (grid: BeatGrid) => void, hint: TempoHintOpti
         signal.removeEventListener("abort", stop);
       }
       const meter = await job.meter;
-      const tempo = tempoFromGrid(grid);
-      if (!tempo) return meter ? { meter } : {};
+      const tracker = await job.tracker;
+      const found = tempoFromGrid(grid);
+      if (!found) return meter ? { meter } : {};
+      const tempo = tracker ? { ...found, tracker: tracker.kind } : found;
       onGrid?.(grid);
       return meter ? { tempo, meter } : { tempo };
     },

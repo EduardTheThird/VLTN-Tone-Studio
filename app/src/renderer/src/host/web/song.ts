@@ -1,5 +1,5 @@
 import {
-  findModel,
+  findDownload,
   MODEL_CHECKSUM_ERROR,
   MODEL_FILES,
   MODEL_MISSING_ERROR,
@@ -95,7 +95,7 @@ export const webSong: SongHostApi = {
     return files.filter((_, i) => have[i]).map((f) => f.file);
   },
   async downloadModel(id) {
-    const model = findModel(id);
+    const model = findDownload(id);
     if (!model) throw new HostError("invalid", UNKNOWN_MODEL_ERROR);
     const cache = await openCache();
     const missing: ModelFile[] = [];
@@ -115,7 +115,7 @@ export const webSong: SongHostApi = {
     }
   },
   async cancelDownload(id) {
-    if (!findModel(id)) throw new HostError("invalid", UNKNOWN_MODEL_ERROR);
+    if (!findDownload(id)) throw new HostError("invalid", UNKNOWN_MODEL_ERROR);
     running.get(id)?.abort();
   },
   async modelFile(name) {
@@ -127,7 +127,7 @@ export const webSong: SongHostApi = {
     return bytes;
   },
   async deleteModel(id) {
-    const model = findModel(id);
+    const model = findDownload(id);
     if (!model) throw new HostError("invalid", UNKNOWN_MODEL_ERROR);
     const files = modelFiles(model);
     await Promise.allSettled(files.map((f) => pending.get(f.file)));

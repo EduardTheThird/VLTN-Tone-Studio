@@ -80,4 +80,34 @@ describe("startBeatGrid", () => {
     );
     expect(error?.name).toBe("AbortError");
   });
+
+  it("sends the trained tracker and the mix's channel mean when the model is downloaded", async () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    const files = { onnx: new Uint8Array([1, 2]), filterbank: new Float32Array([0.5]) };
+    const mix = { sampleRate: 44100, channels: [Float32Array.from([0.2, 0.4]), Float32Array.from([0, 0.2])] };
+    const job = startBeatGrid({ ...request, sources: [stem], mix, loadModel: async () => files });
+    const worker = FakeWorker.last!;
+    expect(worker.posted).toBeNull();
+    await vi.waitFor(() => expect(worker.posted).not.toBeNull());
+    const posted = worker.posted as { model: { onnx: Uint8Array; mix: Float32Array } };
+    expect(posted.model.onnx).toBe(files.onnx);
+    expect(Array.from(posted.model.mix)).toEqual([Math.fround(0.1), Math.fround(0.3)]);
+    worker.onmessage!({ data: { grid, tracker: { kind: "model" } } } as MessageEvent);
+    await expect(job.tracker).resolves.toEqual({ kind: "model" });
+  });
+
+  it("uses the built-in tracker when the model is missing or a tempo was typed", async () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    const loadModel = vi.fn(async () => null);
+    startBeatGrid({ ...request, sources: [stem], mix: stem, loadModel });
+    const worker = FakeWorker.last!;
+    await vi.waitFor(() => expect(worker.posted).not.toBeNull());
+    expect((worker.posted as { model?: unknown }).model).toBeUndefined();
+    const typed = vi.fn(async () => ({ onnx: new Uint8Array(), filterbank: new Float32Array() }));
+    const job = startBeatGrid({ ...request, sources: [stem], mix: stem, loadModel: typed, tempoHint: 90 });
+    expect(typed).not.toHaveBeenCalled();
+    expect((FakeWorker.last!.posted as { model?: unknown }).model).toBeUndefined();
+    FakeWorker.last!.onmessage!({ data: { grid } } as MessageEvent);
+    await expect(job.tracker).resolves.toEqual({ kind: "classic" });
+  });
 });

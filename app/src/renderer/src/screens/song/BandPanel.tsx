@@ -37,6 +37,7 @@ import { encodeSmf } from "@/song/performance/smf";
 import type { RhythmSnapshot } from "@/song/band/rhythm-export";
 import { RhythmExportDialog } from "./RhythmExportDialog";
 import { startBeatGrid, type BeatGridJob } from "@/song/band/beat-grid-client";
+import { loadBeatModel } from "@/song/band/beat-model-files";
 import { chordChangeTimesOf, fixedBeatGrid, setGridMeter, type BeatGrid } from "@/song/band/beat-grid";
 import { startDrumPatternCheck } from "@/song/band/drum-pattern-client";
 import { bandSampleUrls, renderPreview, type BandJob } from "@/song/band/band-client";
@@ -502,6 +503,8 @@ function BandBody({
         // The chart's chord changes, or else the detected chords, so the downbeat follows the chords when the chart has none.
         chordChanges: chartChordTimes(cues).length ? chartChordTimes(cues) : chordChangeTimesOf(chords),
         tempoHint: typedTempo && useMyTempo ? bpm : undefined,
+        mix: current.audio,
+        loadModel: loadBeatModel,
       });
       job.current = found;
       const next = await found.done;

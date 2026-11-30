@@ -117,13 +117,64 @@ export function findModel(id: string): SeparationModel | undefined {
   return SEPARATION_MODELS.find((m) => m.id === id);
 }
 
+/** A model the analysis uses (not a split): downloaded, checked and deleted like the split models, through the same host calls. */
+export type AnalysisModelId = "beat_this";
+
+export interface AnalysisModel {
+  id: AnalysisModelId;
+  label: string;
+  description: string;
+  files: readonly ModelFile[];
+}
+
+const BEAT_THIS_COMMIT = "25308706dda545c0d5950065bb0604ad71bcf1f5";
+
+/**
+ * The trained beat and downbeat tracker (CPJKU Beat This!, MIT; ONNX export musetric/beat-this-onnx, MIT): input `spect` [1, 1500, 128]
+ * log-mel at 50 frames per second, outputs `beat` and `downbeat` scores [1, 1500]. The mel filterbank is the one it was trained with.
+ */
+export const BEAT_THIS_MODEL: ModelFile = {
+  file: "beat_this.onnx",
+  url: `https://huggingface.co/musetric/beat-this-onnx/resolve/${BEAT_THIS_COMMIT}/beat_this.onnx`,
+  sha256: "1337dc6c21257ed6b803418efc320df42b5d8eb296ef16648ef60457cd4b9e55",
+  bytes: 190_649_026,
+  sources: [],
+  runtime: "webgpu",
+};
+
+export const BEAT_THIS_FILTERBANK: ModelFile = {
+  file: "beat_this-mel-filterbank.bin",
+  url: `https://huggingface.co/musetric/beat-this-onnx/resolve/${BEAT_THIS_COMMIT}/mel-filterbank.bin`,
+  sha256: "1ee975d96f44ccf2c3bfe37825c1c1f0b089f5703c7a12a84b1f0a3bce004533",
+  bytes: 262_656,
+  sources: [],
+  runtime: "webgpu",
+};
+
+export const ANALYSIS_MODELS: readonly AnalysisModel[] = [
+  {
+    id: "beat_this",
+    label: "Trained beat tracker",
+    description: "Finds beats and downbeats with a trained model instead of the built-in tracker. More accurate on bar lines, tempo drift and quiet intros.",
+    files: [BEAT_THIS_MODEL, BEAT_THIS_FILTERBANK],
+  },
+];
+
+/** A split model or an analysis model, by id: what the hosts download, cancel and delete. */
+export function findDownload(id: string): SeparationModel | AnalysisModel | undefined {
+  return findModel(id) ?? ANALYSIS_MODELS.find((m) => m.id === id);
+}
+
 /** The distinct files `model` needs, in pass order. */
-export function modelFiles(model: SeparationModel): ModelFile[] {
+export function modelFiles(model: SeparationModel | AnalysisModel): ModelFile[] {
+  if ("files" in model) return [...model.files];
   return [...new Map(model.passes.map((p) => [p.file.file, p.file])).values()];
 }
 
 /** Every file of every model, by local name: what the hosts may download, read or delete. */
-export const MODEL_FILES: ReadonlyMap<string, ModelFile> = new Map(SEPARATION_MODELS.flatMap(modelFiles).map((f) => [f.file, f]));
+export const MODEL_FILES: ReadonlyMap<string, ModelFile> = new Map(
+  [...SEPARATION_MODELS, ...ANALYSIS_MODELS].flatMap(modelFiles).map((f) => [f.file, f]),
+);
 
 /** Bytes of `model` still to download, given the names of the files already downloaded. */
 export function missingBytes(model: SeparationModel, downloaded: ReadonlySet<string>): number {
@@ -158,16 +209,16 @@ export interface SongHostApi {
    * its SHA-256 and keep it. Progress via onModelProgress, over all the missing files together. Throws HostError
    * "network" when offline, "invalid" on a checksum mismatch.
    */
-  downloadModel(id: SeparationModelId): Promise<void>;
+  downloadModel(id: SeparationModelId | AnalysisModelId): Promise<void>;
   /**
    * Stop the running downloadModel(id). The files it finished stay; the partial one stays too, so the next download resumes it.
    * Does nothing when no download of `id` is running.
    */
-  cancelDownload(id: SeparationModelId): Promise<void>;
+  cancelDownload(id: SeparationModelId | AnalysisModelId): Promise<void>;
   /** The bytes of a downloaded model file (ModelFile.file). Throws HostError "not-found" when it isn't downloaded. */
   modelFile(file: string): Promise<Uint8Array>;
   /** Delete model `id`'s files (files another model shares go too) and partial downloads, to free disk space */
-  deleteModel(id: SeparationModelId): Promise<void>;
+  deleteModel(id: SeparationModelId | AnalysisModelId): Promise<void>;
   /** Desktop-only: fires when the system wakes from sleep, when USB MIDI ports may have been re-enumerated. Returns the unsubscribe function. */
   onSystemResume?(cb: () => void): () => void;
   /** Download progress of downloadModel(); returns the unsubscribe function */

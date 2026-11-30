@@ -23,16 +23,19 @@ export const METER_CERTAIN = 0.6;
  * Bump when an analysis improves, so songs analysed earlier are analysed again the next time they open. Version 2 adds sections: a saved
  * song of version 1 is analysed once more, which fills in its sections. Version 3 reads the chords from the harmony and the bass with
  * harmonic templates, decoded over the song, on the beats (spec 81). Version 4 reads the bass note of each beat from the bass stem (spec 86).
- * Version 5 reads it by harmonic summation on the stem's tuning, and stores the tuning with it.
+ * Version 5 reads it by harmonic summation on the stem's tuning, and stores the tuning with it. Version 6 hears the key's third in the
+ * vocals and over the bass (spec 181), and tracks the beats with the trained tracker when it is downloaded (spec 183).
  * What the performer set is kept (see `planWriteBack`).
  */
-export const ANALYSIS_VERSION = 5;
+export const ANALYSIS_VERSION = 6;
 
 /** The tempo the analysis found. `firstBeat` is the time of the first beat, in seconds, when the grid fits a straight line. */
 export interface TempoResult {
   bpm: number;
   firstBeat: number;
   steady: boolean;
+  /** Which tracker found the beats: the trained model or the built-in one. Missing on analyses from before spec 183. */
+  tracker?: "model" | "classic";
 }
 
 /** The meter the beats fall into. `confidence` is how clearly the chosen meter stands out, from 0 to 1. */
@@ -246,7 +249,16 @@ export function parseAnalysis(value: unknown): SongAnalysis | null {
   return {
     audioId: record.audioId,
     version: record.version,
-    ...(validTempo ? { tempo: { bpm: tempo.bpm as number, firstBeat: tempo.firstBeat as number, steady: tempo.steady as boolean } } : {}),
+    ...(validTempo
+      ? {
+          tempo: {
+            bpm: tempo.bpm as number,
+            firstBeat: tempo.firstBeat as number,
+            steady: tempo.steady as boolean,
+            ...(tempo.tracker === "model" || tempo.tracker === "classic" ? { tracker: tempo.tracker } : {}),
+          },
+        }
+      : {}),
     ...(validMeter ? { meter: { beatsPerBar: meter.beatsPerBar as 3 | 4, confidence: meter.confidence as number } } : {}),
     ...(validParts ? { parts: parts as unknown as MissingParts } : {}),
     ...(validSilence ? { silence: { start: silence!.start as number, end: silence!.end as number } } : {}),
@@ -300,7 +312,10 @@ function isSection(value: unknown): value is DetectedSection {
 
 /** One line for the status under the song: what was found, and what failed. */
 export function describeAnalysis(analysis: SongAnalysis): string {
-  const found = analysis.tempo ? `Tempo ${analysis.tempo.bpm} BPM${analysis.tempo.steady ? "" : " (the tempo varies)"}` : "No steady tempo found";
+  const tracker = analysis.tempo?.tracker === "model" ? ", beats from the trained tracker" : "";
+  const found = analysis.tempo
+    ? `Tempo ${analysis.tempo.bpm} BPM${analysis.tempo.steady ? "" : " (the tempo varies)"}${tracker}`
+    : "No steady tempo found";
   const meter = analysis.meter ? `. Meter ${analysis.meter.beatsPerBar}/4${analysis.meter.confidence < METER_CERTAIN ? " (not certain)" : ""}` : "";
   const loudness = analysis.loudness ? `. Loudness ${analysis.loudness.lufs.toFixed(1)} LUFS` : "";
   const absent = (["drums", "bass"] as const).filter((part) => analysis.parts?.[part] === "absent");

@@ -838,6 +838,52 @@ export function analyseBeats(
   return { grid, meter: estimateMeter(grid.beats, low, frameRate, chordChanges) };
 }
 
+/** Model downbeats may disagree with the meter on at most this share of bars before the bar lines are kept regular instead. */
+const MODEL_IRREGULAR_SHARE = 0.1;
+
+/**
+ * A grid from the trained tracker's beats and downbeats (spec 183). The beats are snapped to their attacks as the classic tracker's are.
+ * The meter is the bar length most of the model's bars have. When the model's bars match `beatsPerBar` but a few are shorter or longer
+ * (a bar of two beats in a 4/4 song), they become the grid's bar starts; when many disagree, the bars stay regular from the first downbeat.
+ */
+export function gridFromModelBeats(
+  model: { beats: readonly number[]; downbeats: readonly number[] },
+  mono: ArrayLike<number>,
+  sampleRate: number,
+  beatsPerBar: number,
+): { grid: BeatGrid; meter: MeterEstimate } {
+  const snapped = snapToAttack(mono, sampleRate, model.beats);
+  // Snapping never reorders beats, but two beats could land on one attack: keep each later beat only when it is after the one before.
+  const beats: number[] = [];
+  const indexOf = new Map<number, number>();
+  snapped.forEach((time, i) => {
+    if (beats.length && !(time > beats[beats.length - 1])) return;
+    indexOf.set(model.beats[i], beats.length);
+    beats.push(time);
+  });
+  const downIndices = [...new Set(model.downbeats.map((time) => indexOf.get(time)).filter((i): i is number => i !== undefined))].sort((a, b) => a - b);
+  const lengths = downIndices.slice(1).map((index, k) => index - downIndices[k]);
+  const counts = new Map<number, number>();
+  for (const length of lengths) counts.set(length, (counts.get(length) ?? 0) + 1);
+  const three = counts.get(3) ?? 0;
+  const four = counts.get(4) ?? 0;
+  const meter: MeterEstimate =
+    beats.length < METER_MIN_BEATS || three + four === 0
+      ? { beatsPerBar: 4, confidence: 0 }
+      : { beatsPerBar: three > four ? 3 : 4, confidence: Math.max(three, four) / lengths.length };
+  const first = downIndices[0] ?? 0;
+  const downbeat = first % beatsPerBar;
+  const grid = makeGrid(beatsPerBar, beats, downbeat);
+  const irregular = lengths.filter((length) => length !== beatsPerBar).length;
+  const fits = lengths.every((length) => length >= 1 && length <= 2 * beatsPerBar);
+  if (irregular > 0 && fits && irregular <= lengths.length * MODEL_IRREGULAR_SHARE) {
+    const lead: number[] = [];
+    for (let index = first - beatsPerBar; index >= downbeat; index -= beatsPerBar) lead.unshift(index);
+    grid.barStarts = [...lead, ...downIndices];
+  }
+  return { grid, meter };
+}
+
 /** The most beats in a bar the stored grid may have. Anything larger is not a meter the engine knows. */
 const MAX_BEATS_PER_BAR = 12;
 

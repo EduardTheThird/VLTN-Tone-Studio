@@ -13,6 +13,7 @@ import { loadAccount, setAppKey, signOut, useTones } from "@/screens/tones/store
 import { listNames } from "@shared/devices";
 import { BACKUP_RETENTIONS, RETENTION_LABELS } from "@shared/backup-retention";
 import { useMyRigMode } from "@/state/my-rig-mode";
+import { BEAT_MODEL_DESCRIPTION, BEAT_MODEL_LABEL, BeatModelSetting } from "./BeatModelSetting";
 import { useAppSettings } from "./settings-store";
 import { OldLibraryCopy } from "./OldLibraryCopy";
 import { useDevice, usePedalName, useProfile } from "@/state/device";
@@ -53,7 +54,7 @@ export function SettingsView() {
           </p>
         </div>
 
-        <Section title="Live">
+        <Section title="Songs & sets">
           <Row
             label="My rig mode"
             description={
@@ -62,6 +63,9 @@ export function SettingsView() {
             }
           >
             <Switch checked={myRig.enabled} onCheckedChange={myRig.setEnabled} aria-label="My rig mode" />
+          </Row>
+          <Row label={BEAT_MODEL_LABEL} description={BEAT_MODEL_DESCRIPTION}>
+            <BeatModelSetting />
           </Row>
         </Section>
 
