@@ -54,6 +54,7 @@ import { loudnessFromOptions, normalisingGain, type SongLoudness } from "@/song/
 import { busDefaults, mixDefaults, type TrackInfo } from "@/song/tracks";
 import { applyPartChoices, defaultPartChoices, muteSilencedParts, partKeysOf, pedalFallbackOf, readPartChoices, type PartChoices } from "@/song/band/part-choice";
 import { PerformanceOutputs } from "./PerformanceOutputs";
+import { MixerInputs } from "./MixerInputs";
 import { PerformanceMidiSetup, SessionMidiHealth, setSendCues } from "./PerformanceMidiSetup";
 import { Rc10rSetupCard } from "./Rc10rSetupCard";
 import { Rc10rPedalPanel } from "./Rc10rPedalPanel";
@@ -1118,6 +1119,7 @@ function PerformanceView({ stage, setStage, shown, requestedView }: { stage: boo
           <ScreenBoundary name="Performance setup">
             <p className="text-xs text-silkscreen-3">These settings apply to every song.</p>
             <PerformanceOutputs player={player} reveal={requestedView === "setup"} clickEnabled={metronome !== "off" || leadIn.countInBars > 0} />
+            <MixerInputs session={session} songTitle={savedSong?.title || source?.name || ""} setPosition={queued ? library.position : undefined} />
             <AudienceSettings />
             <BandSyncSettings />
             <RemoteControlSettings inputReady={inputReady} />
