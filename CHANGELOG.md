@@ -4,6 +4,16 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+## [0.9.60] — 2026-11-30
+
+### Added
+
+- Mixer support for the Mackie Onyx8: one tap puts the backing on USB 1/2 and the click on USB 3/4, and Check playlist, Verify for show and the rig setup sheet check and describe the mixer's routing.
+- Line check in My rig: play numbered beeps on Main left, Main right and the click, and send a short, reversible test to each pedal, then mark what you heard. Verify for show asks for a line check from the same day.
+- Mixer inputs in Performance setup: meters for every input, a 24-bit recording of every input for each song in the set, and a practice take that is added to the song as a track lined up with it.
+- Measure the delay to the pedals by loop-back and delay the MIDI cues to match.
+- Remote control bindings can listen on one MIDI channel, and Check playlist warns when a binding can be fired by the app's own cues or the clock.
+
 ## [0.9.59] — 2026-11-28
 
 ### Fixed
