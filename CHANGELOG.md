@@ -4,6 +4,11 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+### Fixed
+
+- GP-200JR and LT: SnapTone and User IR uploads wait 50 ms between frames and use 254-byte frames, so the pedal no longer drops them and Chromium on Linux no longer splits them (from upstream, not yet checked on a real JR).
+- The GP-200 family no longer shows a made-up firmware version, and the session log shows every frame of a multi-frame reply.
+
 ## [0.9.60] — 2026-11-30
 
 ### Added
