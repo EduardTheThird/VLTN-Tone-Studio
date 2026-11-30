@@ -89,8 +89,42 @@ describe("transcribeLyrics", () => {
         ],
       },
     });
+    const transcriber = FakeWorker.current;
+    // The aligner's worker comes next. It fails here (offline, say), so the transcript's times stand.
+    await vi.waitFor(() => expect(FakeWorker.current).not.toBe(transcriber));
+    FakeWorker.current.onmessage?.({ data: { error: "offline" } });
     // "I'm" was not heard, so "coming" is stepped back over it by the average heard word (0.4 s).
-    expect((await result).text).toBe("[00:01.00] Hold on\n[00:03.60] I'm coming");
+    const timed = await result;
+    expect(timed.text).toBe("[00:01.00] Hold on\n[00:03.60] I'm coming");
+    expect(timed.alignerError).toBe("offline");
+  });
+
+  it("moves pasted lines to where the aligner places them by their sound", async () => {
+    const result = transcribeLyrics({ audio: audio(voice), options, pasted: ["Hold on", "I'm coming"] });
+    await vi.waitFor(() => expect(FakeWorker.current).toBeDefined());
+    const transcriber = FakeWorker.current;
+    transcriber.onmessage?.({
+      data: {
+        words: [
+          { text: "hold", start: 1, end: 1.4 },
+          { text: "on", start: 1.5, end: 1.8 },
+          { text: "coming", start: 4, end: 4.5 },
+        ],
+      },
+    });
+    await vi.waitFor(() => expect(FakeWorker.current).not.toBe(transcriber));
+    // The first piece starts at 0 (1 s − 2 s, clamped), the second at 1.6 s (3.6 s − 2 s).
+    FakeWorker.current.onmessage?.({
+      data: {
+        lines: [
+          { words: [{ text: "Hold", start: 1.1, end: 1.4 }], score: -0.3 },
+          { words: [{ text: "I'm", start: 2.2, end: 2.4 }], score: -0.5 },
+        ],
+      },
+    });
+    const timed = await result;
+    expect(timed.text).toBe("[00:01.10] Hold on\n[00:03.80] I'm coming");
+    expect(timed.aligned).toBe(2);
   });
 
   it("stops at once when the signal aborts: the worker is ended and nothing is returned", async () => {

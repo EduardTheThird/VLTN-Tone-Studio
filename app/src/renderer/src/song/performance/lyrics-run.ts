@@ -9,6 +9,7 @@ import { highPass, normalisePeak } from "./lyrics-input";
 import { graphicsHeardNothing, rememberGraphicsHeardNothing, type LyricsOptions } from "./lyrics-options";
 import type { LyricsDiagnostic } from "./lyrics-passes";
 import { host } from "@/host";
+import { applyLineAlignment, linePieces, type AlignedWord } from "./lyrics-force-align";
 import { ownedSpans, singingRegions, transcriptionWindows, type Region } from "./vocal-activity";
 
 export const LYRICS_RATE = 16000;
@@ -36,6 +37,10 @@ export interface LyricsResult {
   text: string;
   /** Lines with no heard words, placed between their neighbours. Only set when timing pasted lyrics. */
   placed: number;
+  /** Lines the aligner placed by their sound (spec 185). Only set when timing pasted lyrics. */
+  aligned?: number;
+  /** Why the aligner did not run, when it failed; the lines then keep the transcript's times. */
+  alignerError?: string;
   /** How the transcriber ran, set when it ran. Explains an empty text. */
   diagnostic?: LyricsDiagnostic;
 }
@@ -109,6 +114,48 @@ function transcribe(
 }
 
 /**
+ * Places each line's words in the vocals with the aligner's acoustic model, in a worker. Resolves with, for each piece, the words in
+ * seconds from the piece's start and how well they fit.
+ */
+function alignPieces(
+  pieces: { audio: Float32Array; text: string }[],
+  signal: AbortSignal | undefined,
+  onStatus: ((status: string) => void) | undefined,
+): Promise<({ words: AlignedWord[]; score: number } | null)[]> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new LyricsCancelled());
+    const worker = new Worker(new URL("./lyrics-align-worker.ts", import.meta.url), { type: "module" });
+    const stop = () => {
+      worker.terminate();
+      reject(new LyricsCancelled());
+    };
+    const done = () => {
+      worker.terminate();
+      signal?.removeEventListener("abort", stop);
+    };
+    signal?.addEventListener("abort", stop, { once: true });
+    worker.onmessage = (event: MessageEvent<{ status?: string; error?: string; lines?: ({ words: AlignedWord[]; score: number } | null)[] }>) => {
+      if (event.data.status) onStatus?.(event.data.status);
+      if (event.data.error) {
+        done();
+        reject(new Error(event.data.error));
+      } else if (event.data.lines) {
+        done();
+        resolve(event.data.lines);
+      }
+    };
+    worker.onerror = (e) => {
+      done();
+      reject(new Error(e.message || "The lyrics aligner could not start."));
+    };
+    worker.postMessage(
+      { pieces },
+      pieces.map((piece) => piece.audio.buffer),
+    );
+  });
+}
+
+/**
  * Transcribes (or times, with `pasted`) the vocals. Only the windows with singing are sent to the transcriber, since Whisper invents
  * words over silence and bleed. Throws LyricsCancelled when the signal stops the run.
  */
@@ -139,8 +186,32 @@ export async function transcribeLyrics(request: LyricsRequest): Promise<LyricsRe
   if (diagnostic?.cpuRetry && diagnostic.keptWords > 0) rememberGraphicsHeardNothing(model, version);
   const heard = keepWordsWithin(words, regions);
   if (request.pasted) {
-    const aligned = alignLyrics(request.pasted, heard, duration);
-    return { text: lyricsLrc(aligned), placed: aligned.filter((line) => line.estimated).length };
+    const fromTranscript = alignLyrics(request.pasted, heard, duration);
+    // The transcript found roughly where each line is; the aligner then places each line by its sound (spec 185). If the aligner
+    // cannot run, the transcript's times stand.
+    const pieces = linePieces(fromTranscript, duration);
+    let lines = fromTranscript.map((line) => ({ ...line, timing: line.estimated ? "estimated" : "heard" }));
+    let alignerError: string | undefined;
+    try {
+      const results = await alignPieces(
+        pieces.map((piece) => ({
+          audio: pcm.slice(Math.round(piece.start * LYRICS_RATE), Math.round(piece.end * LYRICS_RATE)),
+          text: fromTranscript[piece.line].text,
+        })),
+        request.signal,
+        request.onStatus,
+      );
+      lines = applyLineAlignment(fromTranscript, pieces, results);
+    } catch (error) {
+      if (error instanceof LyricsCancelled) throw error;
+      alignerError = error instanceof Error ? error.message : String(error);
+    }
+    return {
+      text: lyricsLrc(lines),
+      placed: lines.filter((line) => line.text && line.timing === "estimated").length,
+      aligned: lines.filter((line) => line.timing === "aligned").length,
+      ...(alignerError ? { alignerError } : {}),
+    };
   }
   const text = lyricsLrc(songLines(heard));
   return text ? { text, placed: 0 } : { text, placed: 0, diagnostic };

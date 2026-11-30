@@ -75,11 +75,7 @@ export async function generateLyrics(key: string, audio: PcmAudio, options: Lyri
       return;
     }
     if (task.abort.signal.aborted) return;
-    const status = lines
-      ? result.placed
-        ? `Lyrics timed to the vocals. ${result.placed} line${result.placed === 1 ? "" : "s"} with no heard words sit between their neighbours.`
-        : "Lyrics timed to the vocals."
-      : "Lyrics ready. Review the words and timing while listening.";
+    const status = lines ? timedStatus(result) : "Lyrics ready. Review the words and timing while listening.";
     update(task, { text: result.text, status });
     try {
       const made = lyricsMadeRecord(options, new Date().toISOString());
@@ -96,4 +92,13 @@ export async function generateLyrics(key: string, audio: PcmAudio, options: Lyri
       finish();
     }
   }
+}
+
+/** What timing pasted lyrics did: how many lines the aligner placed by their sound, and how many sit between their neighbours. */
+export function timedStatus(result: { placed: number; aligned?: number; alignerError?: string }): string {
+  const plural = (count: number) => `${count} line${count === 1 ? "" : "s"}`;
+  const aligned = result.aligned ? ` ${plural(result.aligned)} placed by their sound.` : "";
+  const placed = result.placed ? ` ${plural(result.placed)} with no heard words sit between their neighbours; check those.` : "";
+  const failed = result.alignerError ? ` The aligner did not run (${result.alignerError}), so the times come from the transcript.` : "";
+  return `Lyrics timed to the vocals.${aligned}${placed}${failed}`;
 }

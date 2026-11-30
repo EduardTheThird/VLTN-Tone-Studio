@@ -153,8 +153,9 @@ it("times pasted lyrics from the heard word timings and keeps the typed words", 
   fireEvent.click(screen.getByRole("button", { name: "Time pasted lyrics" }));
   await waitFor(() => expect(FakeWorker.current?.postMessage).toHaveBeenCalled());
   expect(FakeWorker.current.postMessage.mock.calls[0][0].pieces.length).toBeGreaterThan(0);
+  const transcriber = FakeWorker.current;
   await act(async () =>
-    FakeWorker.current.onmessage?.({
+    transcriber.onmessage?.({
       data: {
         words: [
           { text: " hold", start: 2, end: 2.4 },
@@ -165,5 +166,9 @@ it("times pasted lyrics from the heard word timings and keeps the typed words", 
       },
     }),
   );
-  expect(localStorage.getItem("song:lyrics")).toBe("[00:02.00] Hold on\n[00:06.00] I'm coming");
+  // The aligner runs next; here it cannot, so the heard words' times are kept and the status says why.
+  await waitFor(() => expect(FakeWorker.current).not.toBe(transcriber));
+  await act(async () => FakeWorker.current.onmessage?.({ data: { error: "offline" } }));
+  await waitFor(() => expect(localStorage.getItem("song:lyrics")).toBe("[00:02.00] Hold on\n[00:06.00] I'm coming"));
+  expect(screen.getByText(/The aligner did not run \(offline\)/)).toBeTruthy();
 });
