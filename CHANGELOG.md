@@ -4,6 +4,13 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+### Changed
+
+- Key detection hears the third: the vocals' melody now counts, a power chord on the tonic counts as half a tonic chord, the chord that starts each section counts instead of the song's last chord, and the third sounding over each bass note decides between a minor key and its relative major. A rock song in F# minor that ends on A no longer reads as A major.
+- New splits default to Best with the Max preset, since every analysis reads the stems. A choice you made by hand is kept.
+- Lyrics transcription defaults to the Best model with three beams. A choice you made by hand is kept.
+- Speed changes render with Rubber Band's finer engine instead of SoundTouch, so drum hits stay single and held chords no longer warble. SoundTouch stays as the fallback.
+
 ### Fixed
 
 - GP-200JR and LT: SnapTone and User IR uploads wait 50 ms between frames and use 254-byte frames, so the pedal no longer drops them and Chromium on Linux no longer splits them (from upstream, not yet checked on a real JR).
