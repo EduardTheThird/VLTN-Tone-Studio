@@ -26,6 +26,7 @@ import type { MidiFileOption } from "@/song/performance/smf";
 import { MidiHealth } from "./MidiHealth";
 import { TimecodeSettings } from "./TimecodeSettings";
 import { HelpNote } from "@/components/ui/help-note";
+import { channelLabel, gpName, useMyRigMode } from "@/state/my-rig-mode";
 
 const field = "rounded border border-seam bg-transparent p-2";
 
@@ -150,6 +151,20 @@ export function PerformanceMidiSetup({
   onTimecodeOffset: (value: string) => void;
 }) {
   const midiConfig = useMidiConfiguration();
+  // My rig mode (spec 188): name the GP-180 alone, leave out Bluetooth and the setups for other rigs, and name the pedals on each channel.
+  const myRig = useMyRigMode((s) => s.enabled);
+  const pedalLibrary = usePedalLibrary();
+  const gp = gpName(myRig);
+  const channelPedals = useMemo(
+    () => [
+      { name: "GP-180", channel: midiConfig.tempoChannel },
+      ...ownedPedalChannels(pedalLibrary)
+        .filter((pedal) => pedal.profile.id !== "valeton-gp180")
+        .map((pedal) => ({ name: pedal.profile.name.replace(/^(BOSS|Strymon|Valeton) /, ""), channel: pedal.channel })),
+    ],
+    [pedalLibrary, midiConfig.tempoChannel],
+  );
+  const setupDescription = MIDI_SETUP_PRESETS.find((p) => p.id === midiConfig.preset)?.description ?? "";
   const bluetooth = useSession(session, (s) => s.bluetooth);
   const access = useSession(session, (s) => s.access);
   const portId = useSession(session, (s) => s.portId);
@@ -175,7 +190,11 @@ export function PerformanceMidiSetup({
       storageKey="midi-controller"
     >
       <HelpNote>
-        <p>Computer → Bluetooth or USB MIDI → GP-150 / GP-180 → physical MIDI OUT/THRU → MIDI pedals. Choose one performance output below.</p>
+        <p>
+          {myRig
+            ? "Computer → USB MIDI → GP-180 → TRS MIDI out → your pedals. Choose the GP-180 as the output below."
+            : "Computer → Bluetooth or USB MIDI → GP-150 / GP-180 → physical MIDI OUT/THRU → MIDI pedals. Choose one performance output below."}
+        </p>
       </HelpNote>
       <div className="flex flex-wrap items-center gap-3 py-3">
         <div className="w-full space-y-2 rounded border border-seam p-3" aria-label="MIDI setup presets">
@@ -188,9 +207,9 @@ export function PerformanceMidiSetup({
                 value={midiConfig.preset}
                 onChange={(e) => midiConfig.update({ preset: e.target.value })}
               >
-                {MIDI_SETUP_PRESETS.map((p) => (
+                {MIDI_SETUP_PRESETS.filter((p) => !myRig || p.transport !== "bluetooth" || p.id === midiConfig.preset).map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name}
+                    {myRig ? p.name.replace("GP-150 / GP-180", "GP-180") : p.name}
                   </option>
                 ))}
               </select>
@@ -221,7 +240,9 @@ export function PerformanceMidiSetup({
               Apply MIDI setup
             </Button>
           </div>
-          <p className="text-sm text-silkscreen-3">{MIDI_SETUP_PRESETS.find((p) => p.id === midiConfig.preset)?.description}</p>
+          <p className="text-sm text-silkscreen-3">
+            {myRig ? setupDescription.replaceAll("GP-150 / GP-180", "GP-180").replace("your GP-150 or GP-180", "your GP-180") : setupDescription}
+          </p>
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <label>
               <input
@@ -233,10 +254,10 @@ export function PerformanceMidiSetup({
                   midiConfig.update({ tempoOnStart: e.target.checked });
                 }}
               />{" "}
-              Send song BPM to GP-150 / GP-180 on playback start
+              Send song BPM to {gp} on playback start
             </label>
             <label>
-              GP-150 / GP-180 tempo channel{" "}
+              {gp} tempo channel{" "}
               <select
                 aria-label="GP-150 / GP-180 tempo channel"
                 className={field}
@@ -248,7 +269,7 @@ export function PerformanceMidiSetup({
               >
                 {Array.from({ length: 16 }, (_, i) => (
                   <option key={i} value={i + 1}>
-                    {i + 1}
+                    {channelLabel(i + 1, channelPedals.slice(1), myRig)}
                   </option>
                 ))}
               </select>
@@ -268,18 +289,20 @@ export function PerformanceMidiSetup({
             </p>
           )}
         </div>
-        <BluetoothControls
-          locked={playing || starting}
-          onSetupOpening={session.invalidatePreparation}
-          onSystemReady={session.connectMidi}
-          onConnected={(connection) => {
-            session.panic();
-            session.setArmed(false);
-            session.setPortId(connection.id);
-            midiConfig.update({ output: { id: connection.id, name: connection.name, transport: "bluetooth" } });
-            session.setMidiStatus("Bluetooth output selected. Enable Send cues to send this song’s commands.");
-          }}
-        />
+        {(!myRig || portId === BLUETOOTH_PORT_ID) && (
+          <BluetoothControls
+            locked={playing || starting}
+            onSetupOpening={session.invalidatePreparation}
+            onSystemReady={session.connectMidi}
+            onConnected={(connection) => {
+              session.panic();
+              session.setArmed(false);
+              session.setPortId(connection.id);
+              midiConfig.update({ output: { id: connection.id, name: connection.name, transport: "bluetooth" } });
+              session.setMidiStatus("Bluetooth output selected. Enable Send cues to send this song’s commands.");
+            }}
+          />
+        )}
         <Button variant="outline" onClick={() => void session.connectMidi()}>
           Enable USB / system MIDI
         </Button>

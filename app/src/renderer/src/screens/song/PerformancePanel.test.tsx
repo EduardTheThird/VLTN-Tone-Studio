@@ -1180,3 +1180,12 @@ it("enables the clock source when beats are detected and remembers a written-tem
   expect(choice.value).toBe("tempo");
   expect(JSON.parse(localStorage.getItem(key + ":options") ?? "{}").clockFollows).toBe("tempo");
 });
+
+it("keeps the shown tempo as the performer's own with This is right", () => {
+  localStorage.clear();
+  render(<PerformancePanel />);
+  fireEvent.click(screen.getByRole("button", { name: "Keep this tempo" }));
+  const optionsKey = Object.keys(localStorage).find((k) => k.endsWith(":options"));
+  expect(JSON.parse((optionsKey && localStorage.getItem(optionsKey)) || "{}")).toMatchObject({ tempoSource: "manual" });
+  expect(screen.queryByRole("button", { name: "Keep this tempo" })).toBeNull();
+});

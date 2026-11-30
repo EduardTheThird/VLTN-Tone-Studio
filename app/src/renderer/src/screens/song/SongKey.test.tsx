@@ -142,3 +142,17 @@ it("names the keys of the detected sections after the song's own sections and dr
   expect(sectionKeyLines(saved, own, undefined)).toHaveLength(3);
   expect(sectionKeyLines(null, own, "G major")).toEqual([]);
 });
+
+it("keeps a confirmed estimate and reports a different later reading instead of replacing it", async () => {
+  const view = render(<SongKey stems={{ guitar: audio }} original={audio} storageKey="song" />);
+  await act(async () => workers[0].done("A major"));
+  fireEvent.click(screen.getByRole("button", { name: "Keep this key" }));
+  expect((screen.getByLabelText("Song key override") as HTMLSelectElement).value).toBe("A major");
+  expect(screen.queryByRole("button", { name: "Keep this key" })).toBeNull();
+  view.rerender(<SongKey stems={{ piano: audio }} original={audio} storageKey="song" />);
+  await act(async () => workers[1].done("F# minor"));
+  expect(screen.getByText("Song key: A major")).toBeTruthy();
+  expect(screen.getByText(/Analysis now reads F# minor/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Use it" }));
+  expect(screen.getByText("Song key: F# minor")).toBeTruthy();
+});

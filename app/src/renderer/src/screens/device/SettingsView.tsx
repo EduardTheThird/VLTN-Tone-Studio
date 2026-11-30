@@ -12,6 +12,7 @@ import { useNav } from "@/state/nav";
 import { loadAccount, setAppKey, signOut, useTones } from "@/screens/tones/store";
 import { listNames } from "@shared/devices";
 import { BACKUP_RETENTIONS, RETENTION_LABELS } from "@shared/backup-retention";
+import { useMyRigMode } from "@/state/my-rig-mode";
 import { useAppSettings } from "./settings-store";
 import { OldLibraryCopy } from "./OldLibraryCopy";
 import { useDevice, usePedalName, useProfile } from "@/state/device";
@@ -27,6 +28,7 @@ export function SettingsView() {
   // Nothing to unlock on the connected or remembered pedal (the GP-5 lacks the GP-50's commands): the switch is dimmed.
   const nothingToUnlock = profile.key === "gp5" || Object.keys(EXPERIMENTAL_FEATURES[profile.family]).length === 0;
   const pedal = usePedalName();
+  const myRig = useMyRigMode();
 
   useEffect(() => {
     void load()
@@ -50,6 +52,18 @@ export function SettingsView() {
             page.
           </p>
         </div>
+
+        <Section title="Live">
+          <Row
+            label="My rig mode"
+            description={
+              "Set the app up for a GP-180 on USB: Songs & sets open first, the MIDI setup names the GP-180 alone " +
+              "and the Play tab tucks the click and clock controls away. Turn it off for the full app."
+            }
+          >
+            <Switch checked={myRig.enabled} onCheckedChange={myRig.setEnabled} aria-label="My rig mode" />
+          </Row>
+        </Section>
 
         <Section title="Editing">
           <Row label="Show knob values" description="Print each knob's value under its label on the gear, not only while you turn it.">

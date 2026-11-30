@@ -19,6 +19,7 @@ import { parseSeconds } from "./format";
 import { ClockOverDuration, PositionSlider } from "./PlaybackDisplay";
 import { BeatIndicator } from "./BeatIndicator";
 import { HelpNote } from "@/components/ui/help-note";
+import { useMyRigMode } from "@/state/my-rig-mode";
 
 const field = "rounded border border-seam bg-transparent p-2";
 
@@ -28,6 +29,14 @@ const limit = (key: LeadInKey, text: string): number => {
   const value = Number(text) || 0;
   return Math.min(max, Math.max(min, key === "startDelay" ? value : Math.round(value)));
 };
+
+/** The folded click and clock line in My rig mode, e.g. "metronome while playing, 1 bar count-in, MIDI Clock on". */
+export function clickSummary(mode: MetronomeMode, countInBars: number, clock: boolean, timecode: boolean): string {
+  const metronomeLabel = METRONOME_MODES.find((m) => m.id === mode)?.label.toLowerCase() ?? mode;
+  const countIn = countInBars === 0 ? "no count-in" : `${bars(countInBars)} count-in`;
+  const sync = timecode ? "timecode on" : clock ? "MIDI Clock on" : "no clock";
+  return `metronome ${metronomeLabel}, ${countIn}, ${sync}`;
+}
 
 const bars = (count: number): string => (count === 0 ? "off" : `${count} bar${count === 1 ? "" : "s"}`);
 
@@ -104,6 +113,7 @@ export function PerformanceTransport({
   detecting = false,
   beatHint,
   onTap,
+  onConfirmTempo,
   metronome,
   clockSource,
   drumsChip,
@@ -119,6 +129,8 @@ export function PerformanceTransport({
   /** Finds the beat again from the typed tempo. `lock` keeps that tempo exactly. Not shown when not given. */
   beatHint?: { bpm: number; onFind(lock: boolean): void };
   onTap: () => void;
+  /** Keeps the analysed tempo as the performer's own. Not shown when not given (the tempo is already the performer's). */
+  onConfirmTempo?: () => void;
   metronome: MetronomeSettings;
   clockSource?: { choice: ClockSource; hasBeats: boolean; onChange: (choice: ClockSource) => void };
   /** Which drums play, shown next to the BPM. */
@@ -143,6 +155,293 @@ export function PerformanceTransport({
   const { firstBeat, onFirstBeat } = metronome;
   // The set is playing, but this song's entry asks to wait for Play, so nothing has started it yet.
   const waitingForPlay = library.playlistPlaying && !playing && library.queueOverrides[library.position]?.autoplay === false;
+  // My rig mode (spec 188): the click and clock are set once per song, so they fold into one line that says how they are set.
+  const myRig = useMyRigMode((s) => s.enabled);
+  const countInBars = metronome.lead.countInBars === "" ? metronome.leadDefaults.countInBars : metronome.lead.countInBars;
+  const clickControls = (
+    <>
+      <label>
+        Metronome{" "}
+        <select
+          aria-label="Metronome mode"
+          className={field}
+          value={metronome.metronome}
+          onChange={(e) => {
+            if (isMetronomeMode(e.target.value)) metronome.onMetronome(e.target.value);
+          }}
+        >
+          {METRONOME_MODES.map((mode) => (
+            <option key={mode.id} value={mode.id}>
+              {mode.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Sound{" "}
+        <select
+          aria-label="Metronome sound"
+          className={field}
+          value={metronome.soundOwn.sound}
+          onChange={(e) => {
+            if (e.target.value === "" || isClickSound(e.target.value)) metronome.onSoundOwn({ ...metronome.soundOwn, sound: e.target.value });
+          }}
+        >
+          <option value="">Default ({soundLabel(metronome.soundDefaults.sound)})</option>
+          <ClickSoundOptions />
+        </select>
+      </label>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        aria-label="Listen to the metronome sound"
+        disabled={playing || !player}
+        onClick={() => void player?.previewClicks("metronome")}
+      >
+        Listen
+      </Button>
+      <span>
+        Count-in{" "}
+        <select
+          aria-label="Count-in bars"
+          className={field}
+          disabled={playing}
+          value={metronome.lead.countInBars}
+          onChange={(e) => metronome.onLead("countInBars", e.target.value === "" ? "" : limit("countInBars", e.target.value))}
+        >
+          <option value="">Default ({bars(metronome.leadDefaults.countInBars)})</option>
+          <option value={0}>Off</option>
+          <option value={1}>1 bar</option>
+          <option value={2}>2 bars</option>
+        </select>
+      </span>
+      <label>
+        <span className="sr-only">Count-in sound</span>
+        <select
+          aria-label="Count-in sound"
+          className={field}
+          value={metronome.soundOwn.countInSound}
+          onChange={(e) => {
+            if (e.target.value === "" || isCountInSound(e.target.value)) metronome.onSoundOwn({ ...metronome.soundOwn, countInSound: e.target.value });
+          }}
+        >
+          <option value="">
+            Default ({metronome.soundDefaults.countInSound === "same" ? "same as metronome" : soundLabel(metronome.soundDefaults.countInSound)})
+          </option>
+          <option value="same">Same as metronome</option>
+          <ClickSoundOptions />
+        </select>
+      </label>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        aria-label="Listen to the count-in sound"
+        disabled={playing || !player}
+        onClick={() => void player?.previewClicks("countIn")}
+      >
+        Listen
+      </Button>
+      <details className="relative">
+        <summary className="cursor-pointer">Metronome settings</summary>
+        <div className="absolute right-0 z-20 mt-2 w-72 space-y-3 rounded-xl border border-seam bg-background p-4 shadow-xl">
+          <p>Follows song playback. The count-in, pre-roll and start delay are saved for each song.</p>
+          <label className="block">
+            First beat (seconds){" "}
+            <input
+              aria-label="First beat (seconds)"
+              className={field + " w-24"}
+              type="number"
+              min="0"
+              step="0.001"
+              disabled={playing}
+              value={firstBeat}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                if (Number.isFinite(n) && n >= 0) onFirstBeat(n);
+              }}
+            />
+          </label>
+          <Button variant="outline" disabled={!player || playing} onClick={() => onFirstBeat(Math.round(Math.max(0, player?.position ?? 0) * 1000) / 1000)}>
+            Set first beat here
+          </Button>
+          <Button variant="outline" disabled={playing || firstBeat === 0} onClick={() => onFirstBeat(0)}>
+            Reset first beat
+          </Button>
+          <HelpNote>
+            <p>While stopped, seek to the first downbeat and set it here. Clicks begin there; song audio and MIDI cue timestamps stay unchanged.</p>
+          </HelpNote>
+          <label className="block">
+            Beats{" "}
+            <select aria-label="Beats" className={field} value={metronome.beats} onChange={(e) => metronome.onBeats(Number(e.target.value))}>
+              {[2, 3, 4, 5, 6, 7].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+          <div className="space-y-2 rounded border border-seam p-2">
+            <p className="font-semibold">This song (empty uses the default)</p>
+            <label className="block">
+              Count-in{" "}
+              <select
+                aria-label="Count-in"
+                className={field}
+                disabled={playing}
+                value={metronome.lead.countInBars}
+                onChange={(e) => metronome.onLead("countInBars", e.target.value === "" ? "" : limit("countInBars", e.target.value))}
+              >
+                <option value="">Default ({bars(metronome.leadDefaults.countInBars)})</option>
+                <option value={0}>Off</option>
+                <option value={1}>1 bar</option>
+                <option value={2}>2 bars</option>
+              </select>
+            </label>
+            <label className="block">
+              Pre-roll (beats){" "}
+              <input
+                aria-label="Pre-roll (beats)"
+                className={field + " w-20"}
+                type="number"
+                min="0"
+                max="16"
+                step="1"
+                disabled={playing}
+                placeholder={String(metronome.leadDefaults.preRollBeats)}
+                value={metronome.lead.preRollBeats}
+                onChange={(e) => metronome.onLead("preRollBeats", e.target.value === "" ? "" : limit("preRollBeats", e.target.value))}
+              />
+            </label>
+            <label className="block">
+              Start delay (seconds){" "}
+              <input
+                aria-label="Start delay (seconds)"
+                className={field + " w-20"}
+                type="number"
+                min="0"
+                max="10"
+                step="0.5"
+                placeholder={String(metronome.leadDefaults.startDelay)}
+                value={metronome.lead.startDelay}
+                onChange={(e) => metronome.onLead("startDelay", e.target.value === "" ? "" : limit("startDelay", e.target.value))}
+              />
+            </label>
+          </div>
+          <div className="space-y-2 rounded border border-seam p-2">
+            <p className="font-semibold">Defaults for songs without their own</p>
+            <label className="block">
+              Default count-in{" "}
+              <select
+                aria-label="Default count-in"
+                className={field}
+                value={metronome.leadDefaults.countInBars}
+                onChange={(e) => metronome.onLeadDefault("countInBars", limit("countInBars", e.target.value))}
+              >
+                <option value={0}>Off</option>
+                <option value={1}>1 bar</option>
+                <option value={2}>2 bars</option>
+              </select>
+            </label>
+            <ClickSampleSettings />
+            <MidiClickSettingsView midi={midiClick} />
+            <label className="block">
+              Default sound{" "}
+              <select
+                aria-label="Default metronome sound"
+                className={field}
+                value={metronome.soundDefaults.sound}
+                onChange={(e) => {
+                  if (isClickSound(e.target.value)) metronome.onSoundDefaults({ ...metronome.soundDefaults, sound: e.target.value });
+                }}
+              >
+                <ClickSoundOptions />
+              </select>
+            </label>
+            <label className="block">
+              Default count-in sound{" "}
+              <select
+                aria-label="Default count-in sound"
+                className={field}
+                value={metronome.soundDefaults.countInSound}
+                onChange={(e) => {
+                  if (isCountInSound(e.target.value)) metronome.onSoundDefaults({ ...metronome.soundDefaults, countInSound: e.target.value });
+                }}
+              >
+                <option value="same">Same as metronome</option>
+                <ClickSoundOptions />
+              </select>
+            </label>
+            <label className="block">
+              Default pre-roll (beats){" "}
+              <input
+                aria-label="Default pre-roll (beats)"
+                className={field + " w-20"}
+                type="number"
+                min="0"
+                max="16"
+                step="1"
+                value={metronome.leadDefaults.preRollBeats}
+                onChange={(e) => metronome.onLeadDefault("preRollBeats", limit("preRollBeats", e.target.value))}
+              />
+            </label>
+            <label className="block">
+              Default start delay (seconds){" "}
+              <input
+                aria-label="Default start delay (seconds)"
+                className={field + " w-20"}
+                type="number"
+                min="0"
+                max="10"
+                step="0.5"
+                value={metronome.leadDefaults.startDelay}
+                onChange={(e) => metronome.onLeadDefault("startDelay", limit("startDelay", e.target.value))}
+              />
+            </label>
+          </div>
+          <label className="block">
+            Metronome volume{" "}
+            <input
+              aria-label="Metronome volume"
+              type="range"
+              min="0"
+              max="1"
+              step="0.01"
+              value={metronome.volume}
+              onChange={(e) => metronome.onVolume(Number(e.target.value))}
+            />
+          </label>
+          <HelpNote>
+            <p>Set BPM to match the recording. Beat one is at the start of the audio; this does not detect tempo or stretch audio.</p>
+          </HelpNote>
+        </div>
+      </details>
+      <label>
+        <input
+          type="checkbox"
+          aria-label="MIDI Clock (24 PPQN)"
+          disabled={tempoOnStart || timecodeOn}
+          checked={clock}
+          onChange={(e) => session.setClock(e.target.checked)}
+        />{" "}
+        Send MIDI Clock
+      </label>
+      {clockSource && (
+        <label className="flex flex-wrap items-center gap-2">
+          Clock follows
+          <select
+            className={field}
+            disabled={playing || starting || !clockSource.hasBeats}
+            value={clockSource.hasBeats ? clockSource.choice : "tempo"}
+            onChange={(event) => clockSource.onChange(event.target.value === "beats" ? "beats" : "tempo")}
+          >
+            <option value="tempo">Written tempo</option>
+            <option value="beats">The song’s beats</option>
+          </select>
+          {!clockSource.hasBeats && <span>Generate the band or detect beats first.</span>}
+        </label>
+      )}
+    </>
+  );
   return (
     <>
       {/* A single song has no playlist to show: no position, no Stop playlist, no "Next: End of set". */}
@@ -239,6 +538,11 @@ export function PerformanceTransport({
           <label>
             Song BPM <BpmField bpm={bpm} disabled={playing} onBpm={onBpm} />
           </label>
+          {onConfirmTempo && (
+            <Button variant="outline" size="sm" disabled={playing} aria-label="Keep this tempo" title="Keep this tempo: analysing again will not change it." onClick={onConfirmTempo}>
+              This is right
+            </Button>
+          )}
           {drumsChip}
           {onDetect && (
             <Button variant="outline" disabled={detectDisabled} title="Detect the tempo from the audio" onClick={onDetect}>
@@ -265,285 +569,15 @@ export function PerformanceTransport({
             Tap tempo
           </Button>
           <BeatIndicator bpm={bpm} beats={metronome.beats} firstBeat={metronome.firstBeat} />
-          <label>
-            Metronome{" "}
-            <select
-              aria-label="Metronome mode"
-              className={field}
-              value={metronome.metronome}
-              onChange={(e) => {
-                if (isMetronomeMode(e.target.value)) metronome.onMetronome(e.target.value);
-              }}
-            >
-              {METRONOME_MODES.map((mode) => (
-                <option key={mode.id} value={mode.id}>
-                  {mode.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Sound{" "}
-            <select
-              aria-label="Metronome sound"
-              className={field}
-              value={metronome.soundOwn.sound}
-              onChange={(e) => {
-                if (e.target.value === "" || isClickSound(e.target.value)) metronome.onSoundOwn({ ...metronome.soundOwn, sound: e.target.value });
-              }}
-            >
-              <option value="">Default ({soundLabel(metronome.soundDefaults.sound)})</option>
-              <ClickSoundOptions />
-            </select>
-          </label>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            aria-label="Listen to the metronome sound"
-            disabled={playing || !player}
-            onClick={() => void player?.previewClicks("metronome")}
-          >
-            Listen
-          </Button>
-          <span>
-            Count-in{" "}
-            <select
-              aria-label="Count-in bars"
-              className={field}
-              disabled={playing}
-              value={metronome.lead.countInBars}
-              onChange={(e) => metronome.onLead("countInBars", e.target.value === "" ? "" : limit("countInBars", e.target.value))}
-            >
-              <option value="">Default ({bars(metronome.leadDefaults.countInBars)})</option>
-              <option value={0}>Off</option>
-              <option value={1}>1 bar</option>
-              <option value={2}>2 bars</option>
-            </select>
-          </span>
-          <label>
-            <span className="sr-only">Count-in sound</span>
-            <select
-              aria-label="Count-in sound"
-              className={field}
-              value={metronome.soundOwn.countInSound}
-              onChange={(e) => {
-                if (e.target.value === "" || isCountInSound(e.target.value)) metronome.onSoundOwn({ ...metronome.soundOwn, countInSound: e.target.value });
-              }}
-            >
-              <option value="">
-                Default ({metronome.soundDefaults.countInSound === "same" ? "same as metronome" : soundLabel(metronome.soundDefaults.countInSound)})
-              </option>
-              <option value="same">Same as metronome</option>
-              <ClickSoundOptions />
-            </select>
-          </label>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            aria-label="Listen to the count-in sound"
-            disabled={playing || !player}
-            onClick={() => void player?.previewClicks("countIn")}
-          >
-            Listen
-          </Button>
-          <details className="relative">
-            <summary className="cursor-pointer">Metronome settings</summary>
-            <div className="absolute right-0 z-20 mt-2 w-72 space-y-3 rounded-xl border border-seam bg-background p-4 shadow-xl">
-              <p>Follows song playback. The count-in, pre-roll and start delay are saved for each song.</p>
-              <label className="block">
-                First beat (seconds){" "}
-                <input
-                  aria-label="First beat (seconds)"
-                  className={field + " w-24"}
-                  type="number"
-                  min="0"
-                  step="0.001"
-                  disabled={playing}
-                  value={firstBeat}
-                  onChange={(e) => {
-                    const n = Number(e.target.value);
-                    if (Number.isFinite(n) && n >= 0) onFirstBeat(n);
-                  }}
-                />
-              </label>
-              <Button variant="outline" disabled={!player || playing} onClick={() => onFirstBeat(Math.round(Math.max(0, player?.position ?? 0) * 1000) / 1000)}>
-                Set first beat here
-              </Button>
-              <Button variant="outline" disabled={playing || firstBeat === 0} onClick={() => onFirstBeat(0)}>
-                Reset first beat
-              </Button>
-              <HelpNote>
-                <p>While stopped, seek to the first downbeat and set it here. Clicks begin there; song audio and MIDI cue timestamps stay unchanged.</p>
-              </HelpNote>
-              <label className="block">
-                Beats{" "}
-                <select aria-label="Beats" className={field} value={metronome.beats} onChange={(e) => metronome.onBeats(Number(e.target.value))}>
-                  {[2, 3, 4, 5, 6, 7].map((n) => (
-                    <option key={n}>{n}</option>
-                  ))}
-                </select>
-              </label>
-              <div className="space-y-2 rounded border border-seam p-2">
-                <p className="font-semibold">This song (empty uses the default)</p>
-                <label className="block">
-                  Count-in{" "}
-                  <select
-                    aria-label="Count-in"
-                    className={field}
-                    disabled={playing}
-                    value={metronome.lead.countInBars}
-                    onChange={(e) => metronome.onLead("countInBars", e.target.value === "" ? "" : limit("countInBars", e.target.value))}
-                  >
-                    <option value="">Default ({bars(metronome.leadDefaults.countInBars)})</option>
-                    <option value={0}>Off</option>
-                    <option value={1}>1 bar</option>
-                    <option value={2}>2 bars</option>
-                  </select>
-                </label>
-                <label className="block">
-                  Pre-roll (beats){" "}
-                  <input
-                    aria-label="Pre-roll (beats)"
-                    className={field + " w-20"}
-                    type="number"
-                    min="0"
-                    max="16"
-                    step="1"
-                    disabled={playing}
-                    placeholder={String(metronome.leadDefaults.preRollBeats)}
-                    value={metronome.lead.preRollBeats}
-                    onChange={(e) => metronome.onLead("preRollBeats", e.target.value === "" ? "" : limit("preRollBeats", e.target.value))}
-                  />
-                </label>
-                <label className="block">
-                  Start delay (seconds){" "}
-                  <input
-                    aria-label="Start delay (seconds)"
-                    className={field + " w-20"}
-                    type="number"
-                    min="0"
-                    max="10"
-                    step="0.5"
-                    placeholder={String(metronome.leadDefaults.startDelay)}
-                    value={metronome.lead.startDelay}
-                    onChange={(e) => metronome.onLead("startDelay", e.target.value === "" ? "" : limit("startDelay", e.target.value))}
-                  />
-                </label>
-              </div>
-              <div className="space-y-2 rounded border border-seam p-2">
-                <p className="font-semibold">Defaults for songs without their own</p>
-                <label className="block">
-                  Default count-in{" "}
-                  <select
-                    aria-label="Default count-in"
-                    className={field}
-                    value={metronome.leadDefaults.countInBars}
-                    onChange={(e) => metronome.onLeadDefault("countInBars", limit("countInBars", e.target.value))}
-                  >
-                    <option value={0}>Off</option>
-                    <option value={1}>1 bar</option>
-                    <option value={2}>2 bars</option>
-                  </select>
-                </label>
-                <ClickSampleSettings />
-                <MidiClickSettingsView midi={midiClick} />
-                <label className="block">
-                  Default sound{" "}
-                  <select
-                    aria-label="Default metronome sound"
-                    className={field}
-                    value={metronome.soundDefaults.sound}
-                    onChange={(e) => {
-                      if (isClickSound(e.target.value)) metronome.onSoundDefaults({ ...metronome.soundDefaults, sound: e.target.value });
-                    }}
-                  >
-                    <ClickSoundOptions />
-                  </select>
-                </label>
-                <label className="block">
-                  Default count-in sound{" "}
-                  <select
-                    aria-label="Default count-in sound"
-                    className={field}
-                    value={metronome.soundDefaults.countInSound}
-                    onChange={(e) => {
-                      if (isCountInSound(e.target.value)) metronome.onSoundDefaults({ ...metronome.soundDefaults, countInSound: e.target.value });
-                    }}
-                  >
-                    <option value="same">Same as metronome</option>
-                    <ClickSoundOptions />
-                  </select>
-                </label>
-                <label className="block">
-                  Default pre-roll (beats){" "}
-                  <input
-                    aria-label="Default pre-roll (beats)"
-                    className={field + " w-20"}
-                    type="number"
-                    min="0"
-                    max="16"
-                    step="1"
-                    value={metronome.leadDefaults.preRollBeats}
-                    onChange={(e) => metronome.onLeadDefault("preRollBeats", limit("preRollBeats", e.target.value))}
-                  />
-                </label>
-                <label className="block">
-                  Default start delay (seconds){" "}
-                  <input
-                    aria-label="Default start delay (seconds)"
-                    className={field + " w-20"}
-                    type="number"
-                    min="0"
-                    max="10"
-                    step="0.5"
-                    value={metronome.leadDefaults.startDelay}
-                    onChange={(e) => metronome.onLeadDefault("startDelay", limit("startDelay", e.target.value))}
-                  />
-                </label>
-              </div>
-              <label className="block">
-                Metronome volume{" "}
-                <input
-                  aria-label="Metronome volume"
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.01"
-                  value={metronome.volume}
-                  onChange={(e) => metronome.onVolume(Number(e.target.value))}
-                />
-              </label>
-              <HelpNote>
-                <p>Set BPM to match the recording. Beat one is at the start of the audio; this does not detect tempo or stretch audio.</p>
-              </HelpNote>
-            </div>
-          </details>
-          <label>
-            <input
-              type="checkbox"
-              aria-label="MIDI Clock (24 PPQN)"
-              disabled={tempoOnStart || timecodeOn}
-              checked={clock}
-              onChange={(e) => session.setClock(e.target.checked)}
-            />{" "}
-            Send MIDI Clock
-          </label>
-          {clockSource && (
-            <label className="flex flex-wrap items-center gap-2">
-              Clock follows
-              <select
-                className={field}
-                disabled={playing || starting || !clockSource.hasBeats}
-                value={clockSource.hasBeats ? clockSource.choice : "tempo"}
-                onChange={(event) => clockSource.onChange(event.target.value === "beats" ? "beats" : "tempo")}
-              >
-                <option value="tempo">Written tempo</option>
-                <option value="beats">The song’s beats</option>
-              </select>
-              {!clockSource.hasBeats && <span>Generate the band or detect beats first.</span>}
-            </label>
+          {myRig ? (
+            <details aria-label="Click & clock" className="w-full">
+              <summary className="cursor-pointer">
+                Click & clock: {clickSummary(metronome.metronome, countInBars, clock, timecodeOn)}
+              </summary>
+              <div className="mt-2 flex flex-wrap items-center gap-3">{clickControls}</div>
+            </details>
+          ) : (
+            clickControls
           )}
         </div>
       </div>

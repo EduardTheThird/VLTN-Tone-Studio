@@ -841,6 +841,7 @@ function PerformanceView({ stage, setStage, shown, requestedView }: { stage: boo
                 detectDisabled={!source || playing || library.playlistPlaying || !!library.busy || analysis.step !== null}
                 detecting={analysis.detecting}
                 beatHint={typedTempo ? { bpm, onFind: findBeat } : undefined}
+                onConfirmTempo={typedTempo ? undefined : () => changeTempo(bpm, "manual")}
                 metronome={{
                   metronome,
                   onMetronome: setMetronome,

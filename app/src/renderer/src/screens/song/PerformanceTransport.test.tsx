@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { BpmField } from "./PerformanceTransport";
+import { BpmField, clickSummary } from "./PerformanceTransport";
 import { isTypingTarget } from "@/song/performance/bindings";
 
 afterEach(cleanup);
@@ -107,4 +107,10 @@ it("shows a fractional tempo with a dot, and takes a comma when typed", () => {
   fireEvent.change(input, { target: { value: "150,5" } });
   fireEvent.blur(input);
   expect(onCommit).toHaveBeenLastCalledWith(150.5);
+});
+
+it("sums up the click and clock for the folded My rig mode line", () => {
+  expect(clickSummary("playing", 1, true, false)).toBe("metronome while playing, 1 bar count-in, MIDI Clock on");
+  expect(clickSummary("off", 0, false, false)).toBe("metronome off, no count-in, no clock");
+  expect(clickSummary("both", 2, true, true)).toBe("metronome both, 2 bars count-in, timecode on");
 });

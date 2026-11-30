@@ -3,6 +3,7 @@ import { isElectron } from "@/host";
 import { isDeviceKey } from "@shared/devices";
 import { useDevice } from "@/state/device";
 import { DEFAULT_DEVICE } from "@/state/device-model";
+import { useMyRigMode } from "@/state/my-rig-mode";
 import { useNav, type Screen } from "@/state/nav";
 import { TitleBar } from "./TitleBar";
 import { Rail } from "./Rail";
@@ -85,6 +86,8 @@ function useLaunchParams() {
     const q = new URLSearchParams(location.search);
     const screen = q.get("screen");
     if (screen === "rig" || screen === "library" || screen === "tones" || screen === "device" || screen === "capture" || screen === "song" || screen === "setlist") useNav.getState().go(screen, q.get("param"));
+    // My rig mode opens on Songs & sets, where the show is (spec 188).
+    else if (useMyRigMode.getState().enabled) useNav.getState().go("song", "songs");
     const mock = q.get("mock");
     if (mock !== null) void useDevice.getState().connect("mock", { mockDevice: isDeviceKey(mock) ? mock : DEFAULT_DEVICE }).catch(() => {});
     else if (isElectron) void useDevice.getState().connect("webmidi").catch(() => {});

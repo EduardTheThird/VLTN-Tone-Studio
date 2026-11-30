@@ -7,6 +7,7 @@ import { generatedTrackKeysIn, isCurrent, songAudioId, type SongAnalysis } from 
 import type { Section } from "@/song/performance/sections";
 import { storedAnalysis } from "./use-song-analysis";
 import { HelpNote } from "@/components/ui/help-note";
+import { Button } from "@/components/ui/button";
 
 interface KeySettings {
   songKey: string;
@@ -165,6 +166,20 @@ export function SongKey({
           ))}
         </select>
       </label>
+      {/* Confirming the estimate keeps it as the song's key: re-analysis then reports a different reading instead of replacing it. */}
+      {!override && estimate && SONG_KEYS.includes(estimate.name) && (
+        <Button type="button" size="sm" variant="outline" aria-label="Keep this key" onClick={() => setOverride(estimate.name)}>
+          This is right
+        </Button>
+      )}
+      {override && estimate && estimate.name !== override && SONG_KEYS.includes(estimate.name) && (
+        <span>
+          Analysis now reads {estimate.name}{" "}
+          <Button type="button" size="sm" variant="outline" onClick={() => setOverride(estimate.name)}>
+            Use it
+          </Button>
+        </span>
+      )}
       {name && shift !== 0 && (
         <span>
           Displayed chords: {displayed} ({shift > 0 ? "+" : ""}
