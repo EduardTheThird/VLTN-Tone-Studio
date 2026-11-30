@@ -1,5 +1,6 @@
 import { readKey, type KeyInput, type KeyReading } from "../performance/key";
-import { detectChords, type Chord, type ChordsInput } from "../performance/chords";
+import type { Chord, ChordsInput } from "../performance/chords";
+import { readChords } from "../performance/chords-read";
 import { sumAudio } from "../band/request";
 import type { PcmAudio } from "../types";
 
@@ -17,7 +18,7 @@ function audioAt(index: number): PcmAudio {
   if (!audio) throw new Error("No harmony audio was supplied.");
   return audio;
 }
-self.onmessage = (event: MessageEvent<HarmonyRequest>) => {
+self.onmessage = async (event: MessageEvent<HarmonyRequest>) => {
   const request = event.data;
   if (request.kind === "audio") {
     if (Number.isInteger(request.index) && request.index >= 0) audios.set(request.index, request.audio);
@@ -27,7 +28,7 @@ self.onmessage = (event: MessageEvent<HarmonyRequest>) => {
     const result =
       request.kind === "key"
         ? readKey({ ...request.input, harmony: audioAt(request.harmony) })
-        : detectChords({ ...request.input, harmony: request.harmony.length === 1 ? audioAt(request.harmony[0]) : sumAudio(request.harmony.map(audioAt)) });
+        : (await readChords({ ...request.input, harmony: request.harmony.length === 1 ? audioAt(request.harmony[0]) : sumAudio(request.harmony.map(audioAt)) })).chords;
     self.postMessage({ id: request.id, result } satisfies HarmonyReply);
   } catch (error) {
     self.postMessage({ id: request.id, error: String(error) } satisfies HarmonyReply);

@@ -1,11 +1,14 @@
 import { expect, it, vi } from "vitest";
+
+// The bundled chord model is not run here: the worker falls back to the templates, whose results these tests compare.
+vi.mock("./chord-model-session", () => ({ chordModel: () => Promise.reject(new Error("no model in tests")) }));
 import { readKey } from "../performance/key";
 import { detectChords } from "../performance/chords";
 import { sumAudio } from "../band/request";
 import type { HarmonyRequest } from "./harmony-worker";
 
 it("runs both existing estimators from one stored harmony with unchanged results", async () => {
-  const self = { onmessage: null as null | ((event: { data: HarmonyRequest }) => void), postMessage: vi.fn() };
+  const self = { onmessage: null as null | ((event: { data: HarmonyRequest }) => void | Promise<void>), postMessage: vi.fn() };
   vi.stubGlobal("self", self);
   try {
     await import("./harmony-worker");
@@ -20,7 +23,7 @@ it("runs both existing estimators from one stored harmony with unchanged results
     self.onmessage!({ data: { kind: "audio", index: 0, audio } });
     self.onmessage!({ data: { kind: "key", id: 1, harmony: 0, input: keyInput } });
     expect(self.postMessage).toHaveBeenLastCalledWith({ id: 1, result: readKey({ ...keyInput, harmony: audio }) });
-    self.onmessage!({ data: { kind: "chords", id: 2, harmony: [0], input: chordInput } });
+    await self.onmessage!({ data: { kind: "chords", id: 2, harmony: [0], input: chordInput } });
     expect(self.postMessage).toHaveBeenLastCalledWith({ id: 2, result: detectChords({ ...chordInput, harmony: audio }) });
     expect(audio.channels[0]).toBe(channel);
     expect(channel).toHaveLength(16000);
@@ -30,7 +33,7 @@ it("runs both existing estimators from one stored harmony with unchanged results
 });
 
 it("derives the key stem and the summed chord harmony from stems posted once", async () => {
-  const self = { onmessage: null as null | ((event: { data: HarmonyRequest }) => void), postMessage: vi.fn() };
+  const self = { onmessage: null as null | ((event: { data: HarmonyRequest }) => void | Promise<void>), postMessage: vi.fn() };
   vi.stubGlobal("self", self);
   vi.resetModules();
   try {
@@ -45,7 +48,7 @@ it("derives the key stem and the summed chord harmony from stems posted once", a
     self.onmessage!({ data: { kind: "audio", index: 1, audio: other } });
     self.onmessage!({ data: { kind: "key", id: 1, harmony: 0, input: keyInput } });
     expect(self.postMessage).toHaveBeenLastCalledWith({ id: 1, result: readKey({ ...keyInput, harmony: guitar }) });
-    self.onmessage!({ data: { kind: "chords", id: 2, harmony: [1, 0], input: chordInput } });
+    await self.onmessage!({ data: { kind: "chords", id: 2, harmony: [1, 0], input: chordInput } });
     expect(self.postMessage).toHaveBeenLastCalledWith({ id: 2, result: detectChords({ ...chordInput, harmony: sumAudio([other, guitar]) }) });
   } finally {
     vi.unstubAllGlobals();
@@ -53,7 +56,7 @@ it("derives the key stem and the summed chord harmony from stems posted once", a
 });
 
 it("ignores an audio message whose index is not a slot number", async () => {
-  const self = { onmessage: null as null | ((event: { data: HarmonyRequest }) => void), postMessage: vi.fn() };
+  const self = { onmessage: null as null | ((event: { data: HarmonyRequest }) => void | Promise<void>), postMessage: vi.fn() };
   vi.stubGlobal("self", self);
   vi.resetModules();
   try {

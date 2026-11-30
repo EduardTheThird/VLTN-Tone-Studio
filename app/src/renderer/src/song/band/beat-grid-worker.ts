@@ -4,29 +4,17 @@
 import { analyseBeats, gridFromModelBeats } from "./beat-grid";
 import type { BeatGridMessage, BeatTracker } from "./beat-grid-client";
 import { CHUNK, MEL_BINS, trackWithModel, type RunWindow } from "./beat-model";
+import { openOnnxSession } from "../analysis/onnx-session";
 
 declare const self: DedicatedWorkerGlobalScope;
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** Loads the model with onnxruntime-web (WebGPU, else WebAssembly) and returns the call that scores one window. */
+/** Loads the model and returns the call that scores one window. */
 async function loadModel(onnx: Uint8Array): Promise<RunWindow> {
-  // The asyncify runtime files, as the split and lyrics workers load them, from their own URLs so the runtime's threads start properly.
-  const [ort, wasm, mjs] = await Promise.all([
-    import("onnxruntime-web/webgpu"),
-    import("onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url"),
-    import("onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url"),
-  ]);
-  ort.env.wasm.wasmPaths = { wasm: wasm.default, mjs: mjs.default };
-  ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(8, navigator.hardwareConcurrency || 4) : 1;
-  let session: Awaited<ReturnType<typeof ort.InferenceSession.create>> | null = null;
-  if ("gpu" in navigator) {
-    session = await ort.InferenceSession.create(onnx, { executionProviders: ["webgpu"] }).catch(() => null);
-  }
-  session ??= await ort.InferenceSession.create(onnx, { executionProviders: ["wasm"] });
-  const ready = session;
+  const { ort, session } = await openOnnxSession(onnx);
   return async (spect) => {
-    const out = await ready.run({ spect: new ort.Tensor("float32", spect, [1, CHUNK, MEL_BINS]) });
+    const out = await session.run({ spect: new ort.Tensor("float32", spect, [1, CHUNK, MEL_BINS]) });
     return { beat: out.beat.data as Float32Array, downbeat: out.downbeat.data as Float32Array };
   };
 }

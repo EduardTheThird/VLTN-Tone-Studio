@@ -5,6 +5,7 @@
 import type { MissingParts } from "../band/detect";
 import type { SilenceEnds } from "./silence";
 import type { Chord } from "../performance/chords";
+import type { ChordDetector } from "../performance/chords-read";
 import type { KeyEstimate, KeySection } from "../performance/key";
 import type { DetectedSection } from "./sections";
 import type { BassLine, BassLineBeat } from "./bass-line";
@@ -24,10 +25,11 @@ export const METER_CERTAIN = 0.6;
  * song of version 1 is analysed once more, which fills in its sections. Version 3 reads the chords from the harmony and the bass with
  * harmonic templates, decoded over the song, on the beats (spec 81). Version 4 reads the bass note of each beat from the bass stem (spec 86).
  * Version 5 reads it by harmonic summation on the stem's tuning, and stores the tuning with it. Version 6 hears the key's third in the
- * vocals and over the bass (spec 181), and tracks the beats with the trained tracker when it is downloaded (spec 183).
+ * vocals and over the bass (spec 181), and tracks the beats with the trained tracker when it is downloaded (spec 183). Version 7 reads
+ * the chords with the trained chord model (spec 184).
  * What the performer set is kept (see `planWriteBack`).
  */
-export const ANALYSIS_VERSION = 6;
+export const ANALYSIS_VERSION = 7;
 
 /** The tempo the analysis found. `firstBeat` is the time of the first beat, in seconds, when the grid fits a straight line. */
 export interface TempoResult {
@@ -54,6 +56,8 @@ export interface KeyResult {
 export interface ChordsResult {
   source: string;
   chords: Chord[];
+  /** Which reader found the chords: the trained model or the templates. Missing on analyses from before spec 184. */
+  detector?: ChordDetector;
 }
 
 /** What the analysis saved for one song. It is keyed on the audio it was run on, so a re-split runs it again. */
@@ -239,7 +243,7 @@ export function parseAnalysis(value: unknown): SongAnalysis | null {
   const key = record.key as { source?: unknown; estimate?: { name?: unknown } } | undefined;
   const validKey = typeof key?.source === "string" && typeof key.estimate?.name === "string";
   const keySections = Array.isArray(record.keySections) && record.keySections.every(isKeySection) ? (record.keySections as KeySection[]) : undefined;
-  const chords = record.chords as { source?: unknown; chords?: unknown } | undefined;
+  const chords = record.chords as { source?: unknown; chords?: unknown; detector?: unknown } | undefined;
   const validChords = typeof chords?.source === "string" && Array.isArray(chords.chords);
   const meter = record.meter as Record<string, unknown> | undefined;
   const validMeter = !!meter && (meter.beatsPerBar === 3 || meter.beatsPerBar === 4) && typeof meter.confidence === "number";
@@ -265,7 +269,15 @@ export function parseAnalysis(value: unknown): SongAnalysis | null {
     ...(validLoudness ? { loudness: { lufs: loudness!.lufs as number, peakDb: loudness!.peakDb as number } } : {}),
     ...(validKey ? { key: { source: key!.source as string, estimate: key!.estimate as KeyEstimate } } : {}),
     ...(keySections ? { keySections } : {}),
-    ...(validChords ? { chords: { source: chords!.source as string, chords: chords!.chords as Chord[] } } : {}),
+    ...(validChords
+      ? {
+          chords: {
+            source: chords!.source as string,
+            chords: chords!.chords as Chord[],
+            ...(chords!.detector === "model" || chords!.detector === "templates" ? { detector: chords!.detector } : {}),
+          },
+        }
+      : {}),
     ...(sections ? { sections } : {}),
     ...(bassLine ? { bassLine } : {}),
     ...(failed?.length ? { failed } : {}),
@@ -321,7 +333,8 @@ export function describeAnalysis(analysis: SongAnalysis): string {
   const absent = (["drums", "bass"] as const).filter((part) => analysis.parts?.[part] === "absent");
   const parts = absent.length ? `. Missing ${absent.join(" and ")}` : "";
   const key = analysis.key ? `. Key ${analysis.key.estimate.name}` : "";
-  const chords = analysis.chords ? `. ${analysis.chords.chords.length} chords` : "";
+  const chordReader = analysis.chords?.detector === "model" ? " from the trained chord model" : "";
+  const chords = analysis.chords ? `. ${analysis.chords.chords.length} chords${chordReader}` : "";
   const sections = analysis.sections ? `. ${analysis.sections.length} section${analysis.sections.length === 1 ? "" : "s"}` : "";
   const sectionKeys = analysis.keySections?.length ? `. ${analysis.keySections.length} section key${analysis.keySections.length === 1 ? "" : "s"}` : "";
   const failed = analysis.failed?.length ? `. Could not work out: ${analysis.failed.join(", ")}` : "";

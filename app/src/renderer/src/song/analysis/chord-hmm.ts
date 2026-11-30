@@ -48,9 +48,6 @@ export function diatonicStates(key: string | null | undefined, states: readonly 
  * `diatonic[s]` says whether a state belongs to the key. Returns the state of each span, and how sure the emissions were of that state.
  */
 export function decodeChords(scores: readonly Float64Array[], diatonic: readonly boolean[]): { path: number[]; posterior: number[] } {
-  const frames = scores.length;
-  const states = CHORD_STATES.length;
-  if (!frames) return { path: [], posterior: [] };
   // Emission log-probabilities: each span's scores, softmaxed at the temperature.
   const logEmission = scores.map((row) => {
     const scaled = Array.from(row, (v) => v / EMISSION_TEMPERATURE);
@@ -58,13 +55,24 @@ export function decodeChords(scores: readonly Float64Array[], diatonic: readonly
     const normaliser = top + Math.log(scaled.reduce((sum, v) => sum + Math.exp(v - top), 0));
     return scaled.map((v) => v - normaliser);
   });
+  return decodeChordLogs(logEmission, diatonic);
+}
+
+/**
+ * The most likely chord state for every span, given each span's emission log-probabilities (`logEmission[t][s]`, such as the trained
+ * model's). Returns the state of each span, and the probability its emission gave that state.
+ */
+export function decodeChordLogs(logEmission: readonly ArrayLike<number>[], diatonic: readonly boolean[]): { path: number[]; posterior: number[] } {
+  const frames = logEmission.length;
+  const states = CHORD_STATES.length;
+  if (!frames) return { path: [], posterior: [] };
   // A change into state s is spread over the states, with the diatonic ones weighted up.
   const weight = diatonic.map((d) => (d ? KEY_TRANSITION_WEIGHT : 1));
   const totalWeight = weight.reduce((a, b) => a + b, 0);
   const logChange = weight.map((w) => Math.log(((1 - STAY_PROBABILITY) * w) / totalWeight));
   const logStay = Math.log(STAY_PROBABILITY);
 
-  let delta = Float64Array.from(logEmission[0]);
+  let delta = Float64Array.from(logEmission[0] as ArrayLike<number>);
   const back: Int32Array[] = [];
   for (let t = 1; t < frames; t++) {
     // The best and second-best previous states, so a change from the best state can use the runner-up when it is the same state.

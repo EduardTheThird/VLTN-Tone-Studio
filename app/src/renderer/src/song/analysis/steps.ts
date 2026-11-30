@@ -5,7 +5,8 @@ import { startBeatGrid } from "../band/beat-grid-client";
 import { loadBeatModel } from "../band/beat-model-files";
 import { chordChangeTimesOf, withChordDownbeat, type BeatGrid, type TempoHintOptions } from "../band/beat-grid";
 import { tempoFromGrid } from "../performance/tempo-source";
-import type { Chord, ChordsInput } from "../performance/chords";
+import type { ChordsInput } from "../performance/chords";
+import type { ChordReading } from "../performance/chords-read";
 import type { KeyEstimate, KeyInput, KeySection } from "../performance/key";
 import { hasSignal } from "../performance/sources";
 import { measureLoudnessInWorker } from "../audio/loudness-client";
@@ -184,7 +185,7 @@ export function chordsStep(gridOf: () => BeatGrid | null = () => null, onGrid?: 
       // passes it on here instead.
       const grid = gridOf();
       const input: ChordsInput = { harmony: audio.harmony.audio, bass: audio.bass, beats: grid?.beats ?? null, key: soFar.key?.estimate.name ?? null };
-      const { chords } = await runWorker<{ chords: Chord[] }>(
+      const { chords, detector } = await runWorker<ChordReading>(
         () => new Worker(new URL("../performance/chords-worker.ts", import.meta.url), { type: "module" }),
         input,
         signal,
@@ -195,7 +196,7 @@ export function chordsStep(gridOf: () => BeatGrid | null = () => null, onGrid?: 
         const regridded = withChordDownbeat(grid, chordChangeTimesOf(chords));
         if (regridded !== grid) onGrid(regridded);
       }
-      return { chords: { source: audio.harmony.name, chords } };
+      return { chords: { source: audio.harmony.name, chords, detector } };
     },
   };
 }
