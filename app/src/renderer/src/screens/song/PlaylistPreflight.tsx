@@ -15,7 +15,8 @@ import { Button } from "@/components/ui/button";
 import { useNav } from "@/state/nav";
 import { useBluetooth } from "@/bluetooth/connection";
 import { useOutputSettings } from "@/song/audio/output-settings";
-import { separateClickPair } from "@/song/audio/outputs";
+import { listOutputDevices, separateClickPair } from "@/song/audio/outputs";
+import { mixerRouteIssues } from "@/song/audio/mixer-profiles";
 import { sharedPlaybackEngine } from "@/song/audio/playback-engine";
 import { isMetronomeMode, readGlobalMetronome } from "@/song/performance/rhythm";
 import { rememberedPort, useMidiConfiguration } from "@/song/performance/midi-configuration";
@@ -62,6 +63,12 @@ async function verifyRoutes(snapshot: Awaited<ReturnType<NonNullable<typeof host
       return (isMetronomeMode(mode) ? mode : globalClick) !== "off" || songCountIn(song.settings, defaults).countInBars > 0;
     });
     if (usesClick && !outputs.clickDevice && !separateClickPair(outputs)) warnings.push("Click or count-in shares Main and will reach the PA if Main feeds it.");
+    // A known mixer gets its own checks: plugged in, opened with all its outputs, the click on its own return, never its Bluetooth input.
+    const mixer = mixerRouteIssues({ devices: (await listOutputDevices()) ?? [], config: outputs, outputChannels: router.channels, usesClick });
+    for (const issue of mixer) {
+      if (issue.code === "mixer-click-shared") warnings.splice(warnings.indexOf("Click or count-in shares Main and will reach the PA if Main feeds it."), 1);
+      (issue.level === "error" ? errors : warnings).push(issue.text);
+    }
   } catch {
     warnings.push("Audio outputs could not be checked. Open Audio outputs and test the main and click routes.");
   }

@@ -15,6 +15,7 @@ import { selectArmed, selectOutput, useSession, type PerformanceSession } from "
 import { savedSongSettings } from "@/song/performance/settings";
 import { useDevice } from "@/state/device";
 import { useKnownPresetNames } from "./use-preset-names";
+import { MixerSheetSection, useSavedMixer } from "./MixerSetup";
 import "./my-rig-print.css";
 
 const CHECKS_KEY = "vltn.my-rig.checks.v1";
@@ -37,6 +38,7 @@ function localDate(iso: string): string {
 }
 
 function SetupSheet({ setup, onClose }: { setup: RigSetup; onClose: () => void }) {
+  const mixer = useSavedMixer();
   return (
     <Dialog
       open
@@ -64,6 +66,7 @@ function SetupSheet({ setup, onClose }: { setup: RigSetup; onClose: () => void }
               </ul>
             </section>
           ))}
+          {mixer && <MixerSheetSection profile={mixer} />}
         </div>
         <Button data-rig-sheet-control variant="outline" onClick={() => window.print()}>
           Print setup sheet

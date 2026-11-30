@@ -6,6 +6,7 @@ import { findPedalOutput } from "@/song/audio/pedal-output";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useOutputSettings } from "@/song/audio/output-settings";
+import { MixerSetup } from "./MixerSetup";
 import { BUS_LABELS, BUS_NAMES, listOutputDevices, separateClickPair, type BusName, type OutputDevice } from "@/song/audio/outputs";
 
 /** The devices the system lists, refreshed when one is plugged in or removed. */
@@ -193,6 +194,7 @@ function RigAudioCheck({ player, clickEnabled, devices }: {
           {issue.text}
         </p>
       ))}
+      <MixerSetup devices={devices} outputChannels={player?.outputChannels} clickEnabled={clickEnabled} />
       {gp && !gpSelected && (
         <Button variant="outline" size="sm" disabled={busy} onClick={() => update({ ...config, deviceId: gp.deviceId, label: gp.label })}>
           Use {gp.label} for Main
