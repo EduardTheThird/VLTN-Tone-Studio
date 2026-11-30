@@ -901,6 +901,11 @@ export class StemPlayer {
     this.router.testTone(bus);
   }
 
+  /** Numbered beeps on one side of a bus, for the line check. */
+  identify(bus: BusName, side: "left" | "right" | "both", count: number): void {
+    this.router.identify(bus, side, count);
+  }
+
   /**
    * Volume, mute, solo and pan, all ramped so a change is heard without a click. `master` scales every track: the song's loudness gain,
    * when the song is normalised.

@@ -281,6 +281,36 @@ export class OutputRouter {
     void ctx.resume();
   }
 
+  /**
+   * Beeps that say which output is which: `count` short tones on one bus, panned to its left or right output or played on both. The
+   * line check plays one beep on Main left, two on Main right and three on the click, so each can be named at the desk by ear.
+   */
+  identify(name: BusName, side: "left" | "right" | "both", count: number): void {
+    const { ctx, bus } = name === "click" ? this.clickTarget() : { ctx: this.ctx, bus: this.buses[name] };
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = side === "left" ? -1 : side === "right" ? 1 : 0;
+    panner.connect(bus);
+    const first = ctx.currentTime + 0.05;
+    const beeps = Math.max(1, Math.min(5, Math.round(count)));
+    for (let n = 0; n < beeps; n++) {
+      const start = first + n * 0.3;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.setValueAtTime(name === "click" ? 1320 : 660, start);
+      gain.gain.setValueAtTime(0.25, start);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.18);
+      osc.connect(gain).connect(panner);
+      osc.onended = () => {
+        osc.disconnect();
+        gain.disconnect();
+        if (n === beeps - 1) panner.disconnect();
+      };
+      osc.start(start);
+      osc.stop(start + 0.2);
+    }
+    void ctx.resume();
+  }
+
   /** Plays two seconds of calibrated pink noise through the main bus at its configured gain. */
   testMainLevel(): void {
     if (this.levelTest || !this.active || this.active.main === "Unverified") return;

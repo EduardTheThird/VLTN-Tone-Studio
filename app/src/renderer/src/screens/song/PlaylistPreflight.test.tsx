@@ -132,6 +132,8 @@ it("requests full checksum verification and counts warnings from live routes", a
   fireEvent.click(screen.getByRole("button", { name: "Verify for show" }));
   expect(await screen.findByRole("region", { name: "Verified show routes" })).toBeTruthy();
   expect(api.preflight).toHaveBeenCalledWith(["one"], true);
-  expect(screen.getByText(/1 entries checked · 1 errors · 1 performance warnings/)).toBeTruthy();
+  // The live route warning plus the missing line check.
+  expect(screen.getByText(/1 entries checked · 1 errors · 2 performance warnings/)).toBeTruthy();
+  expect(screen.getByText(/No line check in the last 12 hours/)).toBeTruthy();
   expect(screen.getByText(/source.flac: checksum mismatch/)).toBeTruthy();
 });

@@ -16,6 +16,7 @@ import { savedSongSettings } from "@/song/performance/settings";
 import { useDevice } from "@/state/device";
 import { useKnownPresetNames } from "./use-preset-names";
 import { MixerSheetSection, useSavedMixer } from "./MixerSetup";
+import { LineCheck } from "./LineCheck";
 import "./my-rig-print.css";
 
 const CHECKS_KEY = "vltn.my-rig.checks.v1";
@@ -189,6 +190,7 @@ export function MyRig({ session }: { session: PerformanceSession }) {
           <li key={instruction}>{instruction}</li>
         ))}
       </ul>
+      <LineCheck session={session} cards={setup.cards} />
       {setup.skippedSongs.length > 0 && <p>Check the MIDI charts for {setup.skippedSongs.join(", ")} to include their pedal requirements.</p>}
       {!armed && <p>Select a connected MIDI output and enable Send cues to test your pedals.</p>}
       {setup.cards.map((card) => {
