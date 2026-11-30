@@ -1,4 +1,5 @@
 import { rigTempoLoadKey } from "./rig-tempo";
+import { readCueDelay } from "@/song/audio/loopback-delay";
 import { CLOCK_PPQN } from "./beat-clock";
 import { StemPlayer } from "@/song/stems/player";
 import { useSongLibrary } from "@/song/library";
@@ -413,6 +414,9 @@ export class SessionEffects {
       this.core.startPosition = null;
       const rate = player.playbackRate;
       const origin = midiNow() - (position * 1000) / rate;
+      // The audio leaves the interface later than the audio clock reads, so scheduled cues wait by the measured output delay (see
+      // loopback-delay.ts) to reach the pedals with the beat that is heard. Zero until the delay is measured or set.
+      const cueDelay = readCueDelay(globalThis.localStorage ?? null);
       const playTriggers = this.core.startPlay ?? [];
       this.core.startPlay = null;
       // Timecode replaces app clock: a receiver gets one source of time. The offset is checked here as well as at Play.
@@ -446,7 +450,7 @@ export class SessionEffects {
         (message) => {
           // A replaced output object (same port id) is never sent to; the statechange handler disarms.
           if (this.core.output !== output) return;
-          this.core.sendPerformance(message.bytes, message.due - performance.timeOrigin, message.label);
+          this.core.sendPerformance(message.bytes, message.due - performance.timeOrigin + cueDelay, message.label);
           if (message.bytes[0] === 248) {
             const length = lastPulse === undefined ? 0 : message.due - lastPulse;
             if (length > 0) useMidiDiagnostics.getState().recordClockTempo(songKey, Math.round(600_000 / (CLOCK_PPQN * length)) / 10);

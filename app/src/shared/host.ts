@@ -16,6 +16,7 @@ import type { SessionLogApi } from "./host/log";
 import type { AudienceHostApi } from "./host/audience";
 import type { BandSyncHostApi } from "./host/band-sync";
 import type { ClickSamplesApi } from "./host/click-samples";
+import type { RecordingsApi } from "./host/recordings";
 
 import type { Rc10rApi } from "./host/rc10r";
 
@@ -37,6 +38,8 @@ export interface HostApi {
   audience: AudienceHostApi;
   /** The metronome's own sample files (spec 103). */
   clickSamples: ClickSamplesApi;
+  /** Show and practice recordings from a USB mixer's inputs. In the desktop app only. */
+  recordings?: RecordingsApi;
   /** Band sync (spec 44) is in the desktop app only. The browser build has no server to start. */
   bandSync?: BandSyncHostApi;
   /** Native macOS pairing uses CoreMIDI ports and keeps discovery outside the app process. */

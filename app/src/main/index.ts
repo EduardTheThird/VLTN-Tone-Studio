@@ -19,6 +19,7 @@ import { registerGp200CatalogIpc } from "./ipc/gp200-catalog";
 import { registerLogIpc } from "./ipc/log";
 import { isRc10rBusy, registerRc10rIpc } from "./ipc/rc10r";
 import { registerClickSamplesIpc } from "./ipc/click-samples";
+import { registerRecordingsIpc } from "./ipc/recordings";
 import type { AppEvent } from "@shared/ipc";
 import { registerBluetoothSetupIpc } from "./bluetooth-setup";
 import { installBluetoothChooser } from "./bluetooth";
@@ -468,6 +469,7 @@ app.whenReady().then(async () => {
   const bluetoothSetup = registerBluetoothSetupIpc(getWindow);
   registerLogIpc(getWindow);
   registerClickSamplesIpc();
+  const recordings = registerRecordingsIpc();
   registerRc10rIpc(getWindow);
   registerAppIpc(getWindow);
   registerFilesIpc(getWindow);
@@ -485,6 +487,8 @@ app.whenReady().then(async () => {
     bluetoothSetup.dispose();
     displayIpc?.dispose();
     bandSyncIpc?.dispose();
+    // A recording still open when the app quits keeps what was written, with its header corrected.
+    void recordings.finishAll();
   });
   buildMenu(getWindow);
   await openWindow();

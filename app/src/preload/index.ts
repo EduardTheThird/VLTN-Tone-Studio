@@ -14,6 +14,7 @@ import { audienceApi } from "./audience";
 import { bandSyncApi } from "./band-sync";
 import { invoke } from "./invoke";
 import { clickSamplesApi } from "./click-samples";
+import { recordingsApi } from "./recordings";
 
 import { rc10rApi } from "./rc10r";
 
@@ -33,6 +34,7 @@ const host: HostApi = {
   log: logApi,
   audience: audienceApi,
   clickSamples: clickSamplesApi,
+  recordings: recordingsApi,
   bandSync: bandSyncApi,
   ...(process.platform === "darwin"
     ? {
