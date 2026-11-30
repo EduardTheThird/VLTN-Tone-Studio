@@ -9,6 +9,7 @@ import { host } from "@/host";
 import { cn } from "@/lib/utils";
 import { useSong } from "@/song/store";
 import { findQuality, relativeTime, SPLIT_QUALITIES, type QualityId } from "@/song/stems/options";
+import { durationWords, estimateSplitSeconds } from "@/song/stems/split-timing";
 import { missingBytes, modelBytes, modelFiles, SEPARATION_MODELS, type SeparationModel, type SeparationModelId } from "@shared/host/song";
 
 /** Megabytes, as download sizes are shown. */
@@ -48,6 +49,9 @@ export function SplitOptions({ className }: { className?: string }) {
   const { downloaded, refresh } = useDownloadedFiles();
   const quality = findQuality(choice.quality) ?? SPLIT_QUALITIES[0];
   const factor = relativeTime(quality);
+  const songSeconds = useSong((s) => (s.source ? (s.source.audio.channels[0]?.length ?? 0) / s.source.audio.sampleRate : 0));
+  // Splitting for quality can take a while, so the last split with this choice on this computer says how long (spec 182).
+  const expected = songSeconds ? estimateSplitSeconds(choice.model, choice.quality, songSeconds) : null;
 
   async function remove(model: SeparationModel) {
     try {
@@ -120,6 +124,7 @@ export function SplitOptions({ className }: { className?: string }) {
       </div>
       <p className="text-[12px] text-pretty text-silkscreen-3">
         {quality.description} {factor > 1 ? `Takes about ${factor}× as long as Fast.` : "The quickest split."}
+        {expected !== null && ` This song should take ${durationWords(expected)} on this computer, from the last split with this choice.`}
       </p>
     </div>
   );

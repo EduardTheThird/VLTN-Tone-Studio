@@ -1,4 +1,5 @@
 import { BAND_PARTS, type BandPart } from "./band/arrangement";
+import { recordSplitTime } from "./stems/split-timing";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import { findModel } from "@shared/host/song";
 import { decodeSong } from "./decode";
@@ -255,6 +256,7 @@ export function createSongStore(deps: SongDeps): UseBoundStore<StoreApi<SongStor
         for (const [key, pcm] of kept) stems[key] = pcm;
         // Detected on the part that was split, since the stems are only that long.
         const missingParts = detectMissingParts(audio, stems);
+        recordSplitTime(model.id, quality.id, (audio.channels[0]?.length ?? 0) / audio.sampleRate, res.seconds);
         set({
           stems,
           lastSplit: { model: model.id, quality: quality.id, backends: res.backends, seconds: res.seconds, ...(range && { range }) },
