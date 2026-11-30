@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { findModel, SEPARATION_MODELS, STEM_NAMES, type SeparationModel } from "@shared/host/song";
-import { assembleStems, orderPasses, passRows, relativeTime, SPLIT_QUALITIES } from "./options";
+import { assembleStems, DEFAULT_CHOICE, loadSplitChoice, orderPasses, passRows, relativeTime, saveSplitChoice, SPLIT_QUALITIES } from "./options";
 
 const model = (id: string) => findModel(id) as SeparationModel;
 /** A pass result whose rows are filled with their own (pass, row) tag, so the assembly is traceable. */
@@ -75,5 +75,37 @@ describe("separation model registry", () => {
     expect(m.passes.flatMap((p) => p.take).sort()).toEqual([...m.stems].sort());
     const files = m.passes.map((p) => p.file.file);
     expect(new Set(files).size).toBe(files.length);
+  });
+});
+
+describe("split choice defaults (spec 182)", () => {
+  function memoryStorage(entries: Record<string, string> = {}) {
+    const map = new Map(Object.entries(entries));
+    return {
+      getItem: (key: string) => map.get(key) ?? null,
+      setItem: (key: string, value: string) => void map.set(key, value),
+      removeItem: (key: string) => void map.delete(key),
+    };
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("starts a new profile on Best and Max", () => {
+    vi.stubGlobal("localStorage", memoryStorage());
+    expect(loadSplitChoice()).toEqual({ model: "hybrid", quality: "max" });
+    expect(DEFAULT_CHOICE).toEqual({ model: "hybrid", quality: "max" });
+  });
+
+  it("moves the old untouched default (Standard, Fast) to Best and Max once", () => {
+    const storage = memoryStorage({ "gp5.song.split.v1": JSON.stringify({ model: "htdemucs_6s", quality: "fast" }) });
+    vi.stubGlobal("localStorage", storage);
+    expect(loadSplitChoice()).toEqual({ model: "hybrid", quality: "max" });
+    // Choosing Standard and Fast again afterwards is kept.
+    saveSplitChoice({ model: "htdemucs_6s", quality: "fast" });
+    expect(loadSplitChoice()).toEqual({ model: "htdemucs_6s", quality: "fast" });
+  });
+
+  it("keeps a choice made by hand", () => {
+    vi.stubGlobal("localStorage", memoryStorage({ "gp5.song.split.v1": JSON.stringify({ model: "htdemucs_ft", quality: "balanced" }) }));
+    expect(loadSplitChoice()).toEqual({ model: "htdemucs_ft", quality: "balanced" });
   });
 });

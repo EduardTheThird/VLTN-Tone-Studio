@@ -26,7 +26,15 @@ export interface SplitChoice {
 }
 
 const CHOICE_KEY = "gp5.song.split.v1";
-export const DEFAULT_CHOICE: SplitChoice = { model: DEFAULT_MODEL_ID, quality: "fast" };
+/** Set once the stored choice has been moved to the quality defaults, so a later choice of Standard + Fast is kept. */
+const MIGRATED_KEY = "gp5.song.split.quality-defaults";
+/**
+ * New splits favour quality over speed (spec 182): the fine-tuned drums, bass and vocals with Standard's guitar and piano, and the
+ * slowest, most careful preset. Every stem the analysis reads (key, chords, bass notes, drums, lyrics) gets better with them.
+ */
+export const DEFAULT_CHOICE: SplitChoice = { model: "hybrid", quality: "max" };
+/** The defaults before spec 182. A stored choice equal to these was never changed by hand, so it moves to the new defaults once. */
+const OLD_DEFAULT: SplitChoice = { model: DEFAULT_MODEL_ID, quality: "fast" };
 
 export function findQuality(id: string): SplitQuality | undefined {
   return SPLIT_QUALITIES.find((q) => q.id === id);
@@ -37,14 +45,23 @@ export function relativeTime(q: SplitQuality): number {
   return (Math.max(1, q.shifts) * (1 - OVERLAP)) / (1 - q.overlap);
 }
 
-/** The model and quality chosen last; survives missing or corrupt storage and models that no longer exist. */
+/**
+ * The model and quality chosen last; survives missing or corrupt storage and models that no longer exist. A stored choice that is still
+ * the old default (Standard, Fast) moves to the new default once; any choice made after that is kept.
+ */
 export function loadSplitChoice(): SplitChoice {
   try {
     const stored = JSON.parse(localStorage.getItem(CHOICE_KEY) ?? "null");
-    return {
+    const choice = {
       model: findModel(stored?.model)?.id ?? DEFAULT_CHOICE.model,
       quality: findQuality(stored?.quality)?.id ?? DEFAULT_CHOICE.quality,
     };
+    if (localStorage.getItem(MIGRATED_KEY)) return choice;
+    localStorage.setItem(MIGRATED_KEY, "1");
+    const untouched = choice.model === OLD_DEFAULT.model && choice.quality === OLD_DEFAULT.quality;
+    if (!untouched) return choice;
+    localStorage.setItem(CHOICE_KEY, JSON.stringify(DEFAULT_CHOICE));
+    return DEFAULT_CHOICE;
   } catch {
     return DEFAULT_CHOICE;
   }
