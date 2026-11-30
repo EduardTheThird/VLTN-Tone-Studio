@@ -4,6 +4,13 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+## [0.9.62] — 2026-11-30
+
+### Fixed
+
+- The trained beat tracker no longer reads a song in double time when it counts eighth notes through an intro or a chorus: in a stretch where the beats come twice as fast as in the rest of the song, every other beat is dropped, in step with the bars around it. The trained models also run on the processor now, where their results match the reference runtime. Songs are analysed again the next time they open.
+- A tempo the analysis reads no longer replaces the grid it tracked with an even one, so the grid keeps following the song's own timing.
+
 ## [0.9.61] — 2026-11-30
 
 ### Added

@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PcmAudio } from "@/song/types";
 import type { BeatGrid } from "@/song/band/beat-grid";
-import { fixedBeatGrid } from "@/song/band/beat-grid";
+import { fixedBeatGrid, parseBeatGrid } from "@/song/band/beat-grid";
+import { tempoFromGrid } from "@/song/performance/tempo-source";
 import { parseSmf } from "@/song/performance/smf";
 import type { Section } from "@/song/performance/sections";
 import { useBandPanel } from "./band-panel-state";
@@ -239,6 +240,18 @@ describe("Band panel", () => {
     expect(mocks.startBandRender).toHaveBeenCalledTimes(1);
     expect(mocks.startBandRender.mock.calls[0][0].grid.bpm).toBe(140);
     expect(savedOptions().bandOutOfDate).toBe(false);
+  });
+
+  it("keeps the grid an analysis saved with its tempo instead of evening it out", async () => {
+    existingParts();
+    const view = renderPanel();
+    // The analysis writes a grid that follows the song's own timing, and the tempo it read from that grid.
+    const tracked = parseBeatGrid({ beatsPerBar: 4, downbeat: 0, beats: Array.from({ length: 40 }, (_, i) => 0.2 + i * 0.75 + (i % 3) * 0.004) })!;
+    const tempo = tempoFromGrid(tracked)!;
+    act(() => setSetting(KEY, ":options", JSON.stringify({ ...savedOptions(), beatGrid: tracked, beatGridSource: "analysis" })));
+    view.rerender(<BandPanel {...view.props} bpm={tempo.bpm} firstBeat={tempo.firstBeat} />);
+    expect(savedOptions().beatGrid.beats).toEqual(tracked.beats);
+    expect(savedOptions().beatGridSource).toBe("analysis");
   });
 
   it("keeps deliberately stale parts between playlist songs", async () => {

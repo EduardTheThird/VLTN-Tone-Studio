@@ -26,10 +26,10 @@ export const METER_CERTAIN = 0.6;
  * harmonic templates, decoded over the song, on the beats (spec 81). Version 4 reads the bass note of each beat from the bass stem (spec 86).
  * Version 5 reads it by harmonic summation on the stem's tuning, and stores the tuning with it. Version 6 hears the key's third in the
  * vocals and over the bass (spec 181), and tracks the beats with the trained tracker when it is downloaded (spec 183). Version 7 reads
- * the chords with the trained chord model (spec 184).
+ * the chords with the trained chord model (spec 184). Version 8 takes the trained beat tracker's double-time stretches out.
  * What the performer set is kept (see `planWriteBack`).
  */
-export const ANALYSIS_VERSION = 7;
+export const ANALYSIS_VERSION = 8;
 
 /** The tempo the analysis found. `firstBeat` is the time of the first beat, in seconds, when the grid fits a straight line. */
 export interface TempoResult {

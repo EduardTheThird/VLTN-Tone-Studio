@@ -838,11 +838,84 @@ export function analyseBeats(
   return { grid, meter: estimateMeter(grid.beats, low, frameRate, chordChanges) };
 }
 
+/** A beat gap shorter than this share of the song's usual beat is a half beat: the tracker is counting eighth notes there. */
+const HALF_BEAT_SHARE = 0.7;
+
+/**
+ * The trained tracker's beats with its double-time stretches taken out. On some songs the tracker counts eighth notes for a while, often
+ * in a quiet intro or a busy chorus, and marks bars half as long there. The song's usual beat is the gap that covers most of the song's
+ * time. In a stretch of gaps shorter than HALF_BEAT_SHARE of it, every other beat is dropped, keeping the ones in step with the beats
+ * next to the stretch, and the downbeats there are kept every `beatsPerBar` kept beats, in step with the downbeat before or after it.
+ */
+export function withoutDoubleTime(
+  model: { beats: readonly number[]; downbeats: readonly number[] },
+  beatsPerBar: number,
+): { beats: number[]; downbeats: number[] } {
+  const beats = model.beats;
+  const unchanged = { beats: [...beats], downbeats: [...model.downbeats] };
+  if (beats.length < 3) return unchanged;
+  const gaps = beats.slice(1).map((time, i) => time - beats[i]);
+  // The usual beat: the gap at the middle of the song's time, with the gaps sorted by length.
+  const sorted = [...gaps].sort((a, b) => a - b);
+  const total = sorted.reduce((sum, gap) => sum + gap, 0);
+  let covered = 0;
+  let usual = sorted[sorted.length - 1];
+  for (const gap of sorted) {
+    covered += gap;
+    if (covered >= total / 2) {
+      usual = gap;
+      break;
+    }
+  }
+  const half = gaps.map((gap) => gap < HALF_BEAT_SHARE * usual);
+  if (!half.some(Boolean)) return unchanged;
+  const keep = new Array<boolean>(beats.length).fill(true);
+  const runs: { from: number; to: number; anchor: number }[] = [];
+  for (let g = 0; g < gaps.length; ) {
+    if (!half[g]) {
+      g++;
+      continue;
+    }
+    let end = g;
+    while (end + 1 < gaps.length && half[end + 1]) end++;
+    // The run's beats are from beat g to beat end + 1. One short gap alone is a beat placed early or late, not double time.
+    const from = g;
+    const to = end + 1;
+    g = end + 1;
+    if (to - from < 2) continue;
+    // Keep the beat that meets the following steady stretch, else the one that meets the stretch before.
+    const anchor = to < beats.length - 1 || from === 0 ? to : from;
+    for (let i = from; i <= to; i++) if ((anchor - i) % 2 !== 0) keep[i] = false;
+    runs.push({ from, to, anchor });
+  }
+  const keptIndex = new Map<number, number>();
+  const kept: number[] = [];
+  beats.forEach((time, i) => {
+    if (!keep[i]) return;
+    keptIndex.set(time, kept.length);
+    kept.push(time);
+  });
+  const downs = model.downbeats.filter((time) => keptIndex.has(time));
+  const inRun = (time: number) => runs.find((run) => time >= beats[run.from] && time <= beats[run.to]);
+  const downbeats = downs.filter((time) => {
+    const run = inRun(time);
+    if (!run) return true;
+    // The nearest downbeat outside the run, on the side the run was anchored to, sets which of its downbeats are bar lines.
+    const outside = downs.filter((other) => !inRun(other));
+    const after = run.anchor === run.to;
+    const reference = after ? outside.find((other) => other > beats[run.to]) : [...outside].reverse().find((other) => other < beats[run.from]);
+    if (reference === undefined) return true;
+    const distance = keptIndex.get(reference)! - keptIndex.get(time)!;
+    return distance % beatsPerBar === 0;
+  });
+  return { beats: kept, downbeats };
+}
+
 /** Model downbeats may disagree with the meter on at most this share of bars before the bar lines are kept regular instead. */
 const MODEL_IRREGULAR_SHARE = 0.1;
 
 /**
- * A grid from the trained tracker's beats and downbeats (spec 183). The beats are snapped to their attacks as the classic tracker's are.
+ * A grid from the trained tracker's beats and downbeats (spec 183), with its double-time stretches taken out first. The beats are snapped to their attacks as the classic tracker's are.
  * The meter is the bar length most of the model's bars have. When the model's bars match `beatsPerBar` but a few are shorter or longer
  * (a bar of two beats in a 4/4 song), they become the grid's bar starts; when many disagree, the bars stay regular from the first downbeat.
  */
@@ -852,6 +925,7 @@ export function gridFromModelBeats(
   sampleRate: number,
   beatsPerBar: number,
 ): { grid: BeatGrid; meter: MeterEstimate } {
+  model = withoutDoubleTime(model, beatsPerBar);
   const snapped = snapToAttack(mono, sampleRate, model.beats);
   // Snapping never reorders beats, but two beats could land on one attack: keep each later beat only when it is after the one before.
   const beats: number[] = [];

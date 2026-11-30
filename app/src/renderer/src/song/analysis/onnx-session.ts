@@ -1,6 +1,8 @@
 /// <reference lib="webworker" />
-// Opens an ONNX model with onnxruntime-web inside a worker: on the GPU (WebGPU) when it can, else on the processor (WebAssembly). The
-// runtime's asyncify files are loaded from their own URLs, as the split and lyrics workers load them, so its threads start properly.
+// Opens an ONNX model with onnxruntime-web inside a worker, on the processor (WebAssembly). The analysis models run there, not on the GPU:
+// in the app the trained beat tracker read a song far off its tempo, mostly in double time, while WebAssembly and the reference runtime
+// both read the same audio at its tempo, so WebGPU's results are not trusted for analysis. The runtime's asyncify files are loaded from their own URLs, as the split and lyrics workers load them, so its threads
+// start properly.
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -16,10 +18,6 @@ export async function openOnnxSession(onnx: Uint8Array): Promise<{ ort: OnnxRunt
   ]);
   ort.env.wasm.wasmPaths = { wasm: wasm.default, mjs: mjs.default };
   ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(8, navigator.hardwareConcurrency || 4) : 1;
-  let session: OnnxSession | null = null;
-  if ("gpu" in navigator) {
-    session = await ort.InferenceSession.create(onnx, { executionProviders: ["webgpu"] }).catch(() => null);
-  }
-  session ??= await ort.InferenceSession.create(onnx, { executionProviders: ["wasm"] });
+  const session = await ort.InferenceSession.create(onnx, { executionProviders: ["wasm"] });
   return { ort, session };
 }

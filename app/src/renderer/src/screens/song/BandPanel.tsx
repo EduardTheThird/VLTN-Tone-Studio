@@ -74,6 +74,7 @@ import { fromStoredNotes, updatedBandNotes, type BandNotes } from "@/song/band/s
 import { useSongSettingsRevision } from "@/song/performance/use-song-settings";
 import { registerBandRefresh, useBandRefreshStatus } from "@/song/band/refresh";
 import { readOptions } from "@/song/performance/settings";
+import { tempoFromGrid } from "@/song/performance/tempo-source";
 import { useSongLibrary } from "@/song/library";
 import { bandAudioId } from "@/song/band/dependencies";
 import { chartChordEvents } from "@/song/band/harmony";
@@ -665,6 +666,14 @@ function BandBody({
     musicalTempo.current = { bpm, firstBeat, beats };
     // Opening a saved song is not a tempo edit. A drummer grid can intentionally differ from the metronome.
     if (previous.bpm === bpm && previous.firstBeat === firstBeat && previous.beats === beats) return;
+    // An analysis saves the grid it tracked together with the tempo it read from that grid. Keep that grid, which follows the song's own
+    // timing, instead of replacing it with an even one.
+    const latest = readStoredBand(songKey).grid;
+    const tracked = latest ? tempoFromGrid(latest) : null;
+    if (latest && tracked && Math.abs(tracked.bpm - bpm) < 0.05 && Math.abs(tracked.firstBeat - firstBeat) < 0.01) {
+      if (JSON.stringify(latest) !== JSON.stringify(grid)) setGrid(latest);
+      return;
+    }
     if (source && grid && bpm > 0) applyGrid(fixedGrid());
   }, [bpm, firstBeat, beats, source, songEnd, typedTempo]);
   const musicalInputs = generationInputs(settings);

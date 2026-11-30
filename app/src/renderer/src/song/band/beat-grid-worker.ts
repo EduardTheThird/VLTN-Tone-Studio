@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
-// Beat tracking off the window's thread. With the trained tracker's files (spec 183) it runs the model on the mix, on the GPU when it can
-// and else on the processor; if the model fails, or without its files, the built-in tracker runs as before.
+// Beat tracking off the window's thread. With the trained tracker's files (spec 183) it runs the model on the mix, on the
+// processor; if the model fails, or without its files, the built-in tracker runs as before.
 import { analyseBeats, gridFromModelBeats } from "./beat-grid";
 import type { BeatGridMessage, BeatTracker } from "./beat-grid-client";
 import { CHUNK, MEL_BINS, trackWithModel, type RunWindow } from "./beat-model";
