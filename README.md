@@ -2,7 +2,7 @@
 
 <br>
 
-# VLTN Tone Studio
+<img src="assets/banner.png" alt="VLTN Tone Studio" width="100%">
 
 A desktop editor and librarian for Valeton multi-effects:<br>
 **GP-5 · GP-50 · GP-150 · GP-180 · GP-200 · GP-200LT · GP-200JR**
@@ -23,7 +23,7 @@ Then play your set: stems, lyrics and chords, a generated band, and MIDI cues th
 
 This is Eduard's fork of [VLTN Tone Studio](https://github.com/grzmol/VLTN-Tone-Studio) by grzmol. Every editor and librarian feature of the original is still here, and the fork adds a live-performance layer: a saved song library with playlists and backups, a stems player with metronome, lyrics and chords with a stage mode, timed MIDI cues over USB or Bluetooth, key and chord analysis, and generated drums and bass.<br>
 **Releases come from this fork:** [download them here](https://github.com/EduardTheThird/VLTN-Tone-Studio/releases).
-**New in v0.9.58** · Check the RC-10R's own MIDI settings against your cues, see its memories and loops, add a loop to a song, and send with much smaller backups. [Performance](PERFORMANCE.md).
+**New in v0.9.58** · Check the RC-10R's own MIDI settings against your cues, see its memories and loops, add a loop to a song, and send with much smaller backups. [Performance](docs/PERFORMANCE.md).
 
 <br>
 
@@ -313,7 +313,7 @@ A transport bar stays in view on every Performance tab, and a full-width timelin
 <br>
 
 Open **Songs & sets** to import a backing track and audition it in the player. Save it on its own or add it to a set in the same step.<br>
-Songs are stored as lossless FLAC, a save never touches the old copy until the new one is on disk, and a deleted song goes to the Trash. Use a portable backup to take a song library or a single set offline. [Song library guide](SONG-LIBRARY.md) · [Performance guide](PERFORMANCE.md).
+Songs are stored as lossless FLAC, a save never touches the old copy until the new one is on disk, and a deleted song goes to the Trash. Use a portable backup to take a song library or a single set offline. [Song library guide](docs/SONG-LIBRARY.md) · [Performance guide](docs/PERFORMANCE.md).
 
 <br>
 <br>
@@ -344,7 +344,7 @@ Named commands for the GP-150 and GP-180 and other popular pedals save you looki
 <br>
 
 Connect a GP-150 or GP-180 over Bluetooth MIDI and lose the cable on stage.<br>
-The link packs messages that go out together, reconnects by itself when it drops, and switches Send cues back on when it's back. Editing stays on USB. See the [Performance guide](PERFORMANCE.md) and [Bluetooth MIDI](BLUETOOTH.md).
+The link packs messages that go out together, reconnects by itself when it drops, and switches Send cues back on when it's back. Editing stays on USB. See the [Performance guide](docs/PERFORMANCE.md) and [Bluetooth MIDI](docs/BLUETOOTH.md).
 
 <br>
 <br>
@@ -432,7 +432,7 @@ See the drums and bass bar by bar, mark a bar for a stop, a fill, a crash or a r
 <br>
 
 For a careful map of a song, export a song brief, have an assistant fill in its sections, drums, bass, chords and lyrics, and import the song map.<br>
-You see what each part changes before it's applied, and Undo puts the song back. See [Song maps](SONG-MAP.md).
+You see what each part changes before it's applied, and Undo puts the song back. See [Song maps](docs/SONG-MAP.md).
 
 <br>
 
@@ -521,7 +521,7 @@ The GP-200 (also R and X), GP-200LT and GP-200JR get the same screens, shaped to
 
 **Which pedal is connected?** Tone Studio works it out by itself and names it everywhere.<br>
 **Presets across models.** A GP-5 preset goes onto a GP-50 unchanged. A GP-50 preset loses its GP-50-only models, its expression pedal settings and synced Time/Rate values on a GP-5, and the app lists what changes before writing. The GP-200, LT and JR share one `.prst` file. Presets don't move between the GP-5 and GP-200 families.<br>
-**GP-150 and GP-180.** Both speak one protocol and use one `.prst` file, known from USB captures of a GP-180 published by [Valeton-GP180-Rev-Eng](https://github.com/majabojarska/Valeton-GP180-Rev-Eng) (GPL-3.0). Tone Studio tells them apart by the MIDI port name. All 12 modules in any order, with the models and knob ranges of Valeton Suite 2.1.0's GP-150 list built in. The library shows 200 slots, `001` to `200`. A preset's expression pedal and knob 1–3 assignments are kept as they are, not edited. The `.prst` files carry a checksum whose algorithm isn't known: Tone Studio clears it when it changes a preset (the pedal is reported to accept that) and checks imported files by their layout only. The GP-180 has a third footswitch (FS C) in the footswitch assignments. The Device screen can also open a Bluetooth MIDI link to either pedal; editing stays on USB, see [BLUETOOTH.md](BLUETOOTH.md). Both also send performance MIDI (timed program changes and tempo) over USB or Bluetooth, see [Performance](PERFORMANCE.md).
+**GP-150 and GP-180.** Both speak one protocol and use one `.prst` file, known from USB captures of a GP-180 published by [Valeton-GP180-Rev-Eng](https://github.com/majabojarska/Valeton-GP180-Rev-Eng) (GPL-3.0). Tone Studio tells them apart by the MIDI port name. All 12 modules in any order, with the models and knob ranges of Valeton Suite 2.1.0's GP-150 list built in. The library shows 200 slots, `001` to `200`. A preset's expression pedal and knob 1–3 assignments are kept as they are, not edited. The `.prst` files carry a checksum whose algorithm isn't known: Tone Studio clears it when it changes a preset (the pedal is reported to accept that) and checks imported files by their layout only. The GP-180 has a third footswitch (FS C) in the footswitch assignments. The Device screen can also open a Bluetooth MIDI link to either pedal; editing stays on USB, see [BLUETOOTH.md](docs/BLUETOOTH.md). Both also send performance MIDI (timed program changes and tempo) over USB or Bluetooth, see [Performance](docs/PERFORMANCE.md).
 
 <br>
 

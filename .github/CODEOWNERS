@@ -1,0 +1,4 @@
+# Pull requests that touch these paths ask the owner for review.
+*                @EduardTheThird
+/.github/        @EduardTheThird
+/app/src/main/   @EduardTheThird

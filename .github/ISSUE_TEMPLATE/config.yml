@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: The original project
+    url: https://github.com/grzmol/VLTN-Tone-Studio
+    about: Editor and librarian questions that are not about this fork's performance features can also go to the original project.
