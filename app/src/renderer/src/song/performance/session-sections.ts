@@ -47,7 +47,9 @@ export class SessionSections {
 
   /** The MIDI clock time at which the audio clock reads `ctx`. Both clocks are in step while playing. */
   clockOf(ctx: number): number {
-    return midiNow() + (ctx - (this.core.state.player?.audioNow ?? 0)) * 1000;
+    const player = this.core.state.player;
+    if (player?.clockOf) return player.clockOf(ctx);
+    return midiNow() + (ctx - (player?.audioNow ?? 0)) * 1000;
   }
 
   /** The sections as they fall inside the part of the audio that plays: a trim cuts them. */

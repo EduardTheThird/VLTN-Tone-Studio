@@ -1358,3 +1358,18 @@ it("fades the generated drums to zero at the next bar for Band out", async () =>
   expect(begin + duration).toBeCloseTo(12.02);
   await player.dispose();
 });
+
+it("maps audio times onto the MIDI clock from the output timestamp, less the output latency (spec 186)", async () => {
+  vi.stubGlobal("AudioContext", Context);
+  const player = new StemPlayer({ other: { sampleRate: 100, channels: [new Float32Array(1000)] } });
+  await player.play();
+  const ctx = Context.instances.at(-1)! as Context & { outputLatency?: number };
+  // The output timestamp says audio time 10 s is heard at performance time 10,000 ms; with 10 ms of output latency it was rendered at 9,990.
+  ctx.outputLatency = 0.01;
+  expect(player.clockOf(12) - performance.timeOrigin).toBeCloseTo(10_000 - 10 + 2_000, 6);
+  // One matched pair: the position and the clock time it plays at.
+  const checkpoint = player.checkpoint();
+  expect(checkpoint.at - performance.timeOrigin).toBeCloseTo(10_000 - 10, 6);
+  expect(checkpoint.position).toBeCloseTo(player.position, 6);
+  player.dispose();
+});

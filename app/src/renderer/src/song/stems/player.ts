@@ -432,6 +432,31 @@ export class StemPlayer {
     return this.ctx.currentTime;
   }
 
+  /**
+   * The MIDI clock time (performance.timeOrigin + performance.now(), in ms) at which the audio clock reads `ctxTime` (spec 186). It is
+   * read from the browser's output timestamp, one matched pair of audio and performance time, less the reported output latency, so it
+   * means the same as the older two-read mapping (the audio clock now against the performance clock now) without its jitter: the two
+   * reads were taken at different moments and the audio clock only moves once per render block. The loop-back cue delay still adds the
+   * time to the speakers on top. Falls back to the two reads when the browser gives no timestamp yet.
+   */
+  clockOf(ctxTime: number): number {
+    const stamp = typeof this.ctx.getOutputTimestamp === "function" ? this.ctx.getOutputTimestamp() : null;
+    const contextTime = stamp?.contextTime ?? 0;
+    const performanceTime = stamp?.performanceTime ?? 0;
+    if (contextTime > 0 && performanceTime > 0) {
+      const latencyMs = (Number.isFinite(this.ctx.outputLatency) ? this.ctx.outputLatency : 0) * 1000;
+      return performance.timeOrigin + performanceTime - latencyMs + (ctxTime - contextTime) * 1000;
+    }
+    return performance.timeOrigin + performance.now() + (ctxTime - this.ctx.currentTime) * 1000;
+  }
+
+  /** The song position and the MIDI clock time it plays at, as one consistent pair (see `clockOf`). For the MIDI scheduler's checkpoints. */
+  checkpoint(): { position: number; at: number } {
+    if (!this.playing) return { position: this.offset, at: performance.timeOrigin + performance.now() };
+    const now = this.ctx.currentTime;
+    return { position: Math.min(this.duration, songTimeAt(this.segments, now)), at: this.clockOf(now) };
+  }
+
   /** The audio time at which song time `at` plays on the current timeline. Only meaningful while playing. */
   audioTimeOf(at: number): number {
     return audioTimeOf(this.segments, at);

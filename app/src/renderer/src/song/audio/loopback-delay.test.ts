@@ -30,4 +30,17 @@ describe("loop-back delay", () => {
     localStorage.setItem("vltn.performance.cue-delay.v1", "nonsense");
     expect(readCueDelay(localStorage)).toBe(0);
   });
+
+  it("keeps a delay for each output, and uses the single old delay for outputs not measured yet (spec 186)", () => {
+    localStorage.setItem("vltn.performance.cue-delay.v1", "14");
+    expect(readCueDelay(localStorage, "Onyx8")).toBe(14);
+    saveCueDelay(localStorage, 9, "Onyx8");
+    expect(readCueDelay(localStorage, "Onyx8")).toBe(9);
+    // The old delay stays with the system default output.
+    expect(readCueDelay(localStorage, "")).toBe(14);
+    saveCueDelay(localStorage, 30, "MacBook Pro Speakers");
+    expect(readCueDelay(localStorage, "Onyx8")).toBe(9);
+    expect(readCueDelay(localStorage, "MacBook Pro Speakers")).toBe(30);
+    expect(readCueDelay(localStorage, "Unmeasured")).toBe(0);
+  });
 });

@@ -199,8 +199,9 @@ export function startMidiScheduler(
   }
   return {
     stop,
-    sync(position: number) {
-      post({ type: "sync", position, at: midiNow() });
+    /** A checkpoint: song time `position` plays at clock time `at` (defaults to now, for callers without a matched pair). */
+    sync(position: number, at: number = midiNow()) {
+      post({ type: "sync", position, at });
     },
     /** Holds cues after song time `cap` and moves the schedule at a planned jump. See `MidiSchedule.plan`. */
     plan(cap: number | null, jump: SchedulerJump | null) {

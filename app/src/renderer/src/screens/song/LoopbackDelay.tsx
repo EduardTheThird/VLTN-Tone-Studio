@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useReducer, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CUE_DELAY_LIMIT_MS, findOnsets, loopbackDelay, readCueDelay, saveCueDelay, type DelayResult } from "@/song/audio/loopback-delay";
 import { MixerInput } from "@/song/audio/mixer-input";
+import { useOutputSettings } from "@/song/audio/output-settings";
 import { sharedPlaybackEngine } from "@/song/audio/playback-engine";
 
 const BEEPS = 5;
@@ -57,11 +58,15 @@ export function LoopbackDelay({
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<DelayResult | null>(null);
   const [note, setNote] = useState("");
-  const [delay, setDelay] = useState(() => readCueDelay(storage()));
+  // Each output keeps its own delay (spec 186): the one songs play on now is the one measured and set here.
+  const output = useOutputSettings((s) => s.config.label);
+  // Storage is read on every render; saving bumps this so the new value shows.
+  const [, refresh] = useReducer((n: number) => n + 1, 0);
+  const delay = readCueDelay(storage(), output);
 
   const apply = (ms: number) => {
-    saveCueDelay(storage(), ms);
-    setDelay(readCueDelay(storage()));
+    saveCueDelay(storage(), ms, output);
+    refresh();
   };
 
   const measure = async () => {
@@ -110,7 +115,8 @@ export function LoopbackDelay({
       <h4 className="text-[11px] tracking-wide text-silkscreen-3 uppercase">Audio delay</h4>
       <p className="text-xs text-silkscreen-3">
         Run a cable from the output that carries the click (on the Onyx8, the monitor out) into a free input, turn the PA down, then measure. MIDI cues then
-        wait this long so pedal changes land with the beat you hear.
+        wait this long so pedal changes land with the beat you hear. Each output keeps its own delay; this one is for{" "}
+        {output || "the system default output"}.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <select

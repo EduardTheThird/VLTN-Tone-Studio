@@ -53,19 +53,49 @@ export function loopbackDelay(scheduled: readonly number[], arrived: readonly (n
 export const CUE_DELAY_LIMIT_MS = 250;
 export const CUE_DELAY_KEY = "vltn.performance.cue-delay.v1";
 
-/** The saved delay for MIDI cues, in whole milliseconds within the limit; 0 when none is saved. */
-export function readCueDelay(storage: Storage | null): number {
+/** The name the delay of the system default output is saved under. */
+const DEFAULT_OUTPUT = "default";
+
+const clampDelay = (ms: number) => Math.max(0, Math.min(CUE_DELAY_LIMIT_MS, Math.round(ms)));
+
+/**
+ * The saved delays, by output label (spec 186). Each audio output has its own delay, since an interface's buffer is not the computer's
+ * speakers'. A plain number is the single delay earlier versions saved, kept under `legacy` and used for an output with none of its own.
+ */
+function readDelays(storage: Storage | null): { byOutput: Record<string, number>; legacy: number | null } {
   try {
-    const value = Number(storage?.getItem(CUE_DELAY_KEY));
-    return Number.isFinite(value) ? Math.max(0, Math.min(CUE_DELAY_LIMIT_MS, Math.round(value))) : 0;
+    const raw = storage?.getItem(CUE_DELAY_KEY);
+    if (raw === null || raw === undefined || raw === "") return { byOutput: {}, legacy: null };
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed === "number") return { byOutput: {}, legacy: Number.isFinite(parsed) ? clampDelay(parsed) : null };
+    if (!parsed || typeof parsed !== "object") return { byOutput: {}, legacy: null };
+    const byOutput: Record<string, number> = {};
+    for (const [label, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value === "number" && Number.isFinite(value)) byOutput[label] = clampDelay(value);
+    }
+    return { byOutput, legacy: null };
   } catch {
-    return 0;
+    return { byOutput: {}, legacy: null };
   }
 }
 
-export function saveCueDelay(storage: Storage | null, ms: number): void {
+/**
+ * The saved delay for MIDI cues on the output called `output` (its label; "" is the system default), in whole milliseconds within the
+ * limit. An output measured on its own uses its own delay; otherwise the single delay from before per-output delays; else 0.
+ */
+export function readCueDelay(storage: Storage | null, output = ""): number {
+  const { byOutput, legacy } = readDelays(storage);
+  return byOutput[output || DEFAULT_OUTPUT] ?? legacy ?? 0;
+}
+
+/** Saves `ms` as the cue delay of the output called `output`, keeping the other outputs' delays. */
+export function saveCueDelay(storage: Storage | null, ms: number, output = ""): void {
   try {
-    storage?.setItem(CUE_DELAY_KEY, String(Math.max(0, Math.min(CUE_DELAY_LIMIT_MS, Math.round(ms)))));
+    const { byOutput, legacy } = readDelays(storage);
+    // An old single delay was measured on whatever output was in use then; it stays with the system default.
+    const next: Record<string, number> = legacy !== null && !(DEFAULT_OUTPUT in byOutput) ? { [DEFAULT_OUTPUT]: legacy } : {};
+    Object.assign(next, byOutput, { [output || DEFAULT_OUTPUT]: clampDelay(ms) });
+    storage?.setItem(CUE_DELAY_KEY, JSON.stringify(next));
   } catch {
     // Without storage the delay lasts for this run only.
   }

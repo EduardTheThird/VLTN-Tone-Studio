@@ -1,5 +1,6 @@
 import { rigTempoLoadKey } from "./rig-tempo";
 import { readCueDelay } from "@/song/audio/loopback-delay";
+import { useOutputSettings } from "@/song/audio/output-settings";
 import { CLOCK_PPQN } from "./beat-clock";
 import { StemPlayer } from "@/song/stems/player";
 import { useSongLibrary } from "@/song/library";
@@ -407,16 +408,19 @@ export class SessionEffects {
     };
     this.core.set({ lateNotice: null });
     try {
-      const position = player.position;
+      // One matched (position, clock time) pair from the audio output (spec 186), not two reads at different moments.
+      const start = checkpointOf(player);
+      const position = start.position;
       // Select opening cues from the requested offset, not a later render.
       // Keep the live audio clock as the origin so overdue starts still fault.
       const cuePosition = this.core.startPosition ?? position;
       this.core.startPosition = null;
       const rate = player.playbackRate;
-      const origin = midiNow() - (position * 1000) / rate;
+      const origin = start.at - (position * 1000) / rate;
       // The audio leaves the interface later than the audio clock reads, so scheduled cues wait by the measured output delay (see
       // loopback-delay.ts) to reach the pedals with the beat that is heard. Zero until the delay is measured or set.
-      const cueDelay = readCueDelay(globalThis.localStorage ?? null);
+      // Each audio output has its own delay (spec 186); the one the songs play on now applies.
+      const cueDelay = readCueDelay(globalThis.localStorage ?? null, useOutputSettings.getState().config.label);
       const playTriggers = this.core.startPlay ?? [];
       this.core.startPlay = null;
       // Timecode replaces app clock: a receiver gets one source of time. The offset is checked here as well as at Play.
@@ -468,7 +472,10 @@ export class SessionEffects {
       this.core.sendPlan();
       // Audio position is a checkpoint, not the scheduling clock. A missing or
       // frozen checkpoint makes the worker stop producing new batches.
-      const timer = setInterval(() => handle.sync(player.position), 50);
+      const timer = setInterval(() => {
+        const checkpoint = checkpointOf(player);
+        handle.sync(checkpoint.position, checkpoint.at);
+      }, 50);
       return () => {
         clearInterval(timer);
         handle.stop();
@@ -478,4 +485,9 @@ export class SessionEffects {
       fault(e instanceof Error ? e.message : String(e));
     }
   }
+}
+
+/** The player's matched (position, clock time) pair, or the position against the clock now for a player that cannot give one. */
+function checkpointOf(player: Pick<StemPlayer, "position"> & Partial<Pick<StemPlayer, "checkpoint">>): { position: number; at: number } {
+  return player.checkpoint ? player.checkpoint() : { position: player.position, at: midiNow() };
 }
