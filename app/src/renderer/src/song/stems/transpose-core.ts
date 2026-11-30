@@ -19,10 +19,28 @@ const OPTIONS = RubberBandOption.RubberBandOptionProcessOffline | RubberBandOpti
  */
 export function shiftChannels(rb: RubberBandInterface, channels: readonly Float32Array[], sampleRate: number, semitones: number, onProgress?: (fraction: number) => void): Float32Array[] {
   const length = channels[0]?.length ?? 0;
-  const out = channels.map(() => new Float32Array(length));
-  if (!length || semitones === 0) return semitones === 0 ? channels.map((c) => c.slice()) : out;
+  if (semitones === 0) return channels.map((c) => c.slice());
+  return processChannels(rb, channels, sampleRate, { timeRatio: 1, pitchScale: pitchScale(semitones), length }, onProgress);
+}
 
-  const state = rb.rubberband_new(sampleRate, channels.length, OPTIONS, 1, pitchScale(semitones));
+/** What one offline Rubber Band pass does: stretch time by `timeRatio` (output / input length), scale pitch, and give `length` frames. */
+export interface RubberBandPass {
+  timeRatio: number;
+  pitchScale: number;
+  /** Output frames. Rubber Band's own output is cut or padded with silence to this. */
+  length: number;
+}
+
+/**
+ * One offline pass of the finer engine over `channels`: a study pass over the whole input first, then the processing. Used for pitch
+ * shifts (transpose) and for speed changes (spec 187). `onProgress` gets 0..1.
+ */
+export function processChannels(rb: RubberBandInterface, channels: readonly Float32Array[], sampleRate: number, pass: RubberBandPass, onProgress?: (fraction: number) => void): Float32Array[] {
+  const length = channels[0]?.length ?? 0;
+  const out = channels.map(() => new Float32Array(pass.length));
+  if (!length || !pass.length) return out;
+
+  const state = rb.rubberband_new(sampleRate, channels.length, OPTIONS, pass.timeRatio, pass.pitchScale);
   const block = Math.max(1, rb.rubberband_get_samples_required(state));
   const listPtr = rb.malloc(channels.length * 4);
   const dataPtrs = channels.map(() => rb.malloc(block * 4));
@@ -45,7 +63,7 @@ export function shiftChannels(rb: RubberBandInterface, channels: readonly Float3
         const available = rb.rubberband_available(state);
         if (available < 1 || (!all && available < block)) return;
         const got = rb.rubberband_retrieve(state, listPtr, Math.min(block, available));
-        const keep = Math.min(got, length - write);
+        const keep = Math.min(got, pass.length - write);
         if (keep > 0) dataPtrs.forEach((ptr, i) => out[i].set(rb.memReadF32(ptr, keep), write));
         write += got;
       }
