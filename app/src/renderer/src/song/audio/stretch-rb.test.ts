@@ -36,7 +36,8 @@ function onsetAfter(samples: Float32Array, from: number): number | null {
   return null;
 }
 
-describe("stretchPcmRubberBand", () => {
+// Rubber Band renders several seconds of audio per test, which a busy CI runner can take longer than the default 5 s for.
+describe("stretchPcmRubberBand", { timeout: 30_000 }, () => {
   it("gives exactly the stretched length at 0.8, 0.9 and 1.1", () => {
     const { pcm } = clickTrain();
     for (const rate of [0.8, 0.9, 1.1]) {
