@@ -32,16 +32,29 @@ export interface LyricsChoice {
 }
 
 const CHOICE_KEY = "gp5.song.lyrics.v1";
-export const DEFAULT_LYRICS_CHOICE: LyricsChoice = { model: DEFAULT_LYRICS_MODEL_ID, quality: "fast" };
+/** Set once the stored choice has been moved to the accuracy defaults, so a later choice of Better + Fast is kept. */
+const MIGRATED_KEY = "gp5.song.lyrics.accuracy-defaults";
+/** The most accurate model with three beams (spec 185): slower, with fewer wrong words. */
+export const DEFAULT_LYRICS_CHOICE: LyricsChoice = { model: DEFAULT_LYRICS_MODEL_ID, quality: "balanced" };
+/** The defaults before spec 185. A stored choice equal to these was never changed by hand, so it moves to the new defaults once. */
+const OLD_DEFAULT: LyricsChoice = { model: "small", quality: "fast" };
 
-/** The model and quality chosen last. Survives missing or corrupt storage, models that no longer exist, and the old `{ language }` shape. */
+/**
+ * The model and quality chosen last. Survives missing or corrupt storage, models that no longer exist, and the old `{ language }` shape. A
+ * stored choice that is still the old default (Better, Fast) moves to the new default once; any choice made after that is kept.
+ */
 export function loadLyricsChoice(): LyricsChoice {
   try {
     const stored = JSON.parse(localStorage.getItem(CHOICE_KEY) ?? "null");
-    return {
+    const choice: LyricsChoice = {
       model: findLyricsModel(stored?.model)?.id ?? DEFAULT_LYRICS_CHOICE.model,
       quality: findLyricsQuality(stored?.quality)?.id ?? DEFAULT_LYRICS_CHOICE.quality,
     };
+    if (localStorage.getItem(MIGRATED_KEY)) return choice;
+    localStorage.setItem(MIGRATED_KEY, "1");
+    if (choice.model !== OLD_DEFAULT.model || choice.quality !== OLD_DEFAULT.quality) return choice;
+    localStorage.setItem(CHOICE_KEY, JSON.stringify(DEFAULT_LYRICS_CHOICE));
+    return DEFAULT_LYRICS_CHOICE;
   } catch {
     return DEFAULT_LYRICS_CHOICE;
   }

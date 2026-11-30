@@ -5,7 +5,7 @@ describe("lyrics models", () => {
   it("has unique ids and a default that exists", () => {
     const ids = LYRICS_MODELS.map((m) => m.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(findLyricsModel(DEFAULT_LYRICS_MODEL_ID)?.id).toBe("small");
+    expect(findLyricsModel(DEFAULT_LYRICS_MODEL_ID)?.id).toBe("turbo");
   });
 
   it("looks models up by id and ignores unknown values", () => {

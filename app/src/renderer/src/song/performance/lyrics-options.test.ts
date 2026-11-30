@@ -23,7 +23,7 @@ beforeEach(() => {
 
 describe("lyrics choice", () => {
   it("starts from the defaults and remembers what was saved", () => {
-    expect(loadLyricsChoice()).toEqual({ model: "small", quality: "fast" });
+    expect(loadLyricsChoice()).toEqual({ model: "turbo", quality: "balanced" });
     saveLyricsChoice({ model: "turbo", quality: "max" });
     expect(loadLyricsChoice()).toEqual({ model: "turbo", quality: "max" });
   });
@@ -35,9 +35,23 @@ describe("lyrics choice", () => {
 
   it("falls back per field when a model was removed or the stored value is the old shape", () => {
     localStorage.setItem("gp5.song.lyrics.v1", JSON.stringify({ model: "distil-en", quality: "balanced" }));
-    expect(loadLyricsChoice()).toEqual({ model: "small", quality: "balanced" });
+    expect(loadLyricsChoice()).toEqual({ model: "turbo", quality: "balanced" });
     localStorage.setItem("gp5.song.lyrics.v1", JSON.stringify({ language: "english" }));
     expect(loadLyricsChoice()).toEqual(DEFAULT_LYRICS_CHOICE);
+  });
+});
+
+describe("lyrics choice defaults (spec 185)", () => {
+  it("moves the old untouched default (Better, Fast) to Best with three beams once, then keeps later choices", () => {
+    localStorage.setItem("gp5.song.lyrics.v1", JSON.stringify({ model: "small", quality: "fast" }));
+    expect(loadLyricsChoice()).toEqual({ model: "turbo", quality: "balanced" });
+    saveLyricsChoice({ model: "small", quality: "fast" });
+    expect(loadLyricsChoice()).toEqual({ model: "small", quality: "fast" });
+  });
+
+  it("keeps a choice made by hand", () => {
+    localStorage.setItem("gp5.song.lyrics.v1", JSON.stringify({ model: "base", quality: "max" }));
+    expect(loadLyricsChoice()).toEqual({ model: "base", quality: "max" });
   });
 });
 

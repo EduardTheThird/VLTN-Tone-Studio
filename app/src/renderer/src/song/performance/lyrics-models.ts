@@ -45,7 +45,8 @@ export const LYRICS_MODELS: readonly LyricsModel[] = [
   },
 ];
 
-export const DEFAULT_LYRICS_MODEL_ID: LyricsModelId = "small";
+/** Accuracy over speed (spec 185): the most accurate model on singing is the default. */
+export const DEFAULT_LYRICS_MODEL_ID: LyricsModelId = "turbo";
 
 export function findLyricsModel(id: unknown): LyricsModel | undefined {
   return LYRICS_MODELS.find((m) => m.id === id);
