@@ -36,16 +36,16 @@ describe("keyFramesOf", () => {
     expect(frames.frames[0].bass).toBeNull();
   });
 
-  it("marks the first and last chords and the chords that end a section as anchors", () => {
+  it("marks the first chord and the chords that start a section as anchors, not the last chord", () => {
     const chords = [
       { time: 0, name: "G", confidence: 1 },
       { time: 2, name: "D", confidence: 1 },
       { time: 4, name: "Em", confidence: 1 },
       { time: 6, name: "C", confidence: 1 },
     ];
-    // The section ends at 4 s, where D stops and Em starts.
+    // A section starts at 4 s, where D stops and Em starts.
     const keyFrames = keyFramesOf(silence(8), null, chords, [4]);
-    expect(keyFrames.chords.map((chord) => chord.anchor)).toEqual([true, true, false, true]);
+    expect(keyFrames.chords.map((chord) => chord.anchor)).toEqual([true, false, true, false]);
   });
 });
 
@@ -87,15 +87,15 @@ describe("combinedProfile", () => {
   const A: Float64Array = Float64Array.from({ length: 12 }, (_, i) => (i === 9 ? 1 : 0));
 
   it("mixes the sources with the weights, scaling the weights that are present to sum to one", () => {
-    const evidence: KeyEvidence = { chroma: C, bass: A, chordTones: null, runs: [] };
+    const evidence: KeyEvidence = { chroma: C, bass: A, vocals: null, chordTones: null, runs: [], thirds: null };
     const profile = combinedProfile(evidence)!;
-    // Chroma 0.5 and bass 0.2 with no chords: scaled to 0.5 / 0.7 and 0.2 / 0.7.
-    expect(profile[0]).toBeCloseTo(0.5 / 0.7);
-    expect(profile[9]).toBeCloseTo(0.2 / 0.7);
+    // Chroma 0.4 and bass 0.2 with no chords or vocals: scaled to 0.4 / 0.6 and 0.2 / 0.6.
+    expect(profile[0]).toBeCloseTo(0.4 / 0.6);
+    expect(profile[9]).toBeCloseTo(0.2 / 0.6);
     expect(profile.reduce((a, b) => a + b, 0)).toBeCloseTo(1);
   });
 
   it("is null when no source has any weight", () => {
-    expect(combinedProfile({ chroma: new Float64Array(12), bass: null, chordTones: null, runs: [] })).toBeNull();
+    expect(combinedProfile({ chroma: new Float64Array(12), bass: null, vocals: null, chordTones: null, runs: [], thirds: null })).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import type { PcmAudio, Stems } from "../types";
 import { hasSignal } from "./sources";
 import type { Chord } from "./chords";
-import { combinedProfile, evidenceIn, keyFramesOf, type KeyEvidence } from "../analysis/key-evidence";
+import { combinedProfile, evidenceIn, keyFramesOf, type ChordRun, type KeyEvidence } from "../analysis/key-evidence";
 
 export const KEY_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
 export const SONG_KEYS = KEY_NAMES.flatMap((root) => [`${root} major`, `${root} minor`]);
@@ -93,8 +93,10 @@ export function keyFromChroma(chroma: ArrayLike<number>): KeyEstimate | null {
 export interface KeyInput {
   harmony: PcmAudio;
   bass: PcmAudio | null;
+  /** The vocals stem, when the song has one. Its melody carries the third that power chords leave out (spec 181). */
+  vocals?: PcmAudio | null;
   chords: Chord[];
-  /** The song's sections, as bounds in seconds. Their ends are where a chord counts as an anchor, and each one's key is read. */
+  /** The song's sections, as bounds in seconds. A chord that starts one counts as an anchor, and each one's key is read. */
   sections: readonly { start: number; end: number }[];
   /** The song's key name, such as "G major". When given, each section's key is read and reported where it differs from this one. */
   songKey?: string;
@@ -116,7 +118,8 @@ export interface KeyReading {
  * read over its own frames, with the chords that fall in it; only a strong reading that differs from the song's key is reported.
  */
 export function readKey(input: KeyInput): KeyReading {
-  const frames = keyFramesOf(input.harmony, input.bass, input.chords, input.sections.map((section) => section.end));
+  const bounds = input.sections.flatMap((section) => [section.start, section.end]);
+  const frames = keyFramesOf(input.harmony, input.bass, input.chords, bounds, input.vocals ?? null);
   const estimate = detectKeyFrom(evidenceIn(frames, 0, Infinity));
   const keySections: KeySection[] = [];
   if (input.songKey) {
@@ -181,12 +184,30 @@ function hasShape(values: readonly number[]): boolean {
   return Math.sqrt(variance / 12) >= mean * 0.12;
 }
 
-/** The chords at the anchors (the first and last chord and the ones ending a section) that name the candidate's tonic chord, and its bass. */
+/** A power chord (or another chord with no third) on the candidate's tonic counts this much of a tonic chord at an anchor. */
+const THIRDLESS_SHARE = 0.5;
+
+/**
+ * How well the evidence supports the candidate's tonic (spec 181): the anchor chords (the first chord and the ones starting a section) that
+ * are its tonic chord, with power chords on the tonic counted half, since they name the root but not the mode; the bass on the tonic; and
+ * the candidate's own third sounding over that bass note more than the other third. The last chord is not an anchor, so a song that ends
+ * on the relative major is not pulled to it.
+ */
 function tonicSupport(evidence: KeyEvidence, candidate: KeyScore): number {
   const anchors = evidence.runs.filter((run) => run.anchor);
   const wanted = candidate.mode === "major" ? "major" : "minor";
-  const chords = anchors.length ? anchors.filter((run) => run.root === candidate.tonic && run.quality === wanted).length / anchors.length : 0;
-  return chords + (evidence.bass ? evidence.bass[candidate.tonic] : 0);
+  const credit = (run: ChordRun) => (run.root !== candidate.tonic ? 0 : run.quality === wanted ? 1 : run.quality === "other" ? THIRDLESS_SHARE : 0);
+  const chords = anchors.length ? anchors.reduce((sum, run) => sum + credit(run), 0) / anchors.length : 0;
+  const bass = evidence.bass ? evidence.bass[candidate.tonic] : 0;
+  return chords + bass + thirdSupport(evidence, candidate);
+}
+
+/** How much more the candidate's third sounds over its tonic in the bass than the other third does, as a share of the bass frames. Never negative. */
+function thirdSupport(evidence: KeyEvidence, candidate: KeyScore): number {
+  if (!evidence.thirds) return 0;
+  const own = candidate.mode === "minor" ? evidence.thirds.minor : evidence.thirds.major;
+  const other = candidate.mode === "minor" ? evidence.thirds.major : evidence.thirds.minor;
+  return Math.max(0, own[candidate.tonic] - other[candidate.tonic]);
 }
 
 /** The flavour of a key, from the share of the chord time on the modal chord: bVII in a major key, IV in a minor key. */

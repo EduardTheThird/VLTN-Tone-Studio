@@ -17,6 +17,8 @@ export interface ChromaFrames {
   treble: Float32Array[];
   /** One bass chroma vector per span, or null when no bass audio was given. */
   bass: Float32Array[] | null;
+  /** One vocals chroma vector per span, read in the harmony's band with the harmony's tuning, or null when no vocals audio was given. */
+  vocals: Float32Array[] | null;
   /** The song's tuning relative to A440, in cents, clamped to −50 to +50. Zero when no clear tuning was found. */
   tuningCents: number;
 }
@@ -238,10 +240,11 @@ export function estimateTuningCents(audio: PcmAudio, spans: readonly ChromaSpan[
  * The chroma of each span. `harmony` is read for the treble chroma (110 Hz to 2 kHz); `bass`, when given, is read for the bass chroma
  * (40 to 250 Hz). Both use the tuning found in `harmony`. Spans are in seconds, so the caller decides the timing (beats, or a fixed hop).
  */
-export function chromaFrames(harmony: PcmAudio, spans: readonly ChromaSpan[], bass: PcmAudio | null = null): ChromaFrames {
+export function chromaFrames(harmony: PcmAudio, spans: readonly ChromaSpan[], bass: PcmAudio | null = null, vocals: PcmAudio | null = null): ChromaFrames {
   const tuningCents = estimateTuningCents(harmony, spans);
   const tuning = tuningCents / 100;
   const treble = spans.map((span) => chromaOf(logLevels(harmony, span), TREBLE_HZ, tuning));
   const bassChroma = bass ? spans.map((span) => chromaOf(logLevels(bass, span), BASS_HZ, tuning)) : null;
-  return { treble, bass: bassChroma, tuningCents };
+  const vocalChroma = vocals ? spans.map((span) => chromaOf(logLevels(vocals, span), TREBLE_HZ, tuning)) : null;
+  return { treble, bass: bassChroma, vocals: vocalChroma, tuningCents };
 }

@@ -108,7 +108,7 @@ describe("keyStep and chordsStep", () => {
     const found = { audioId: "", version: 0, chords: { source: "other", chords } } as unknown as SongAnalysis;
     const result = await keyStep().run({ ...audio, harmony: { name: "other", audio: sounding }, bass }, new AbortController().signal, found);
     expect(result).toEqual({ key: { source: "other", estimate } });
-    expect(ReplyingWorker.posted).toEqual({ harmony: sounding, bass, chords, sections: [] });
+    expect(ReplyingWorker.posted).toEqual({ harmony: sounding, bass, vocals: null, chords, sections: [] });
   });
 
   it("reads nothing when the harmony has no signal", async () => {

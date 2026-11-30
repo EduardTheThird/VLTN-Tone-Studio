@@ -92,7 +92,7 @@ describe("effectiveSongKey", () => {
 
 /** Evidence with a fixed chroma, and optionally a bass and anchored chords. */
 function evidence(chroma: number[], options: Partial<Omit<KeyEvidence, "chroma">> = {}): KeyEvidence {
-  return { chroma: Float64Array.from(chroma), bass: null, chordTones: null, runs: [], ...options };
+  return { chroma: Float64Array.from(chroma), bass: null, vocals: null, chordTones: null, runs: [], thirds: null, ...options };
 }
 const diatonicC = [1, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1];
 const pitchClass = (pc: number) => Array.from({ length: 12 }, (_, i) => (i === pc ? 1 : 0));
@@ -243,4 +243,65 @@ it("reports only the section in another key, a whole tone up, when the song's ke
   expect(reading.keySections.map((entry) => [entry.sectionId, entry.key.name])).toEqual([["1", "A major"]]);
   // With no song key to compare with, no section is reported.
   expect(readKey({ harmony: song.audio, bass: null, chords: song.chords, sections }).keySections).toEqual([]);
+});
+
+describe("power chords and the third (spec 181)", () => {
+  /** Two-second chords: the harmony plays power chords, the bass the root, and the vocals one held note over each. */
+  function powerSong(spec: { name: string; harmony: number[]; bass: number; voice: number }[]) {
+    return {
+      harmony: progression(spec.map((chord) => chord.harmony)),
+      bass: progression(spec.map((chord) => [chord.bass])),
+      vocals: progression(spec.map((chord) => [chord.voice])),
+      chords: spec.map((chord, i) => ({ time: i * 2, name: chord.name, confidence: 1 })),
+      duration: spec.length * 2,
+    };
+  }
+  const fSharp5 = { name: "F#5", harmony: [54, 61, 66], bass: 42 };
+  const cSharp5 = { name: "C#5", harmony: [49, 56, 61], bass: 37 };
+  const a5 = { name: "A5", harmony: [57, 64, 69], bass: 45 };
+  const e5 = { name: "E5", harmony: [52, 59, 64], bass: 40 };
+
+  it("reads F# minor from F#5 and C#5 with the minor third sung, even when the song ends on A", () => {
+    // Verse F#5 C#5, then a chorus of A F#5 A C#5 that ends on A, as Silence does.
+    const aMajor = { name: "A", harmony: [57, 61, 64], bass: 45, voice: 73 };
+    const song = powerSong([
+      { ...fSharp5, voice: 69 },
+      { ...cSharp5, voice: 68 },
+      { ...fSharp5, voice: 69 },
+      { ...cSharp5, voice: 68 },
+      aMajor,
+      { ...fSharp5, voice: 69 },
+      aMajor,
+      { ...cSharp5, voice: 68 },
+      aMajor,
+    ]);
+    const reading = readKey({ harmony: song.harmony, bass: song.bass, vocals: song.vocals, chords: song.chords, sections: [{ start: 0, end: 8 }, { start: 8, end: song.duration }] });
+    expect(reading.estimate?.name).toBe("F# minor");
+  });
+
+  it("reads A major from A5 and E5 with the major third sung, even when the song ends on F#m", () => {
+    const song = powerSong([
+      { ...a5, voice: 73 },
+      { ...e5, voice: 68 },
+      { ...a5, voice: 73 },
+      { ...e5, voice: 68 },
+      { ...a5, voice: 73 },
+      { ...e5, voice: 68 },
+      { name: "F#m", harmony: [54, 57, 61], bass: 42, voice: 69 },
+    ]);
+    const reading = readKey({ harmony: song.harmony, bass: song.bass, vocals: song.vocals, chords: song.chords, sections: [{ start: 0, end: song.duration }] });
+    expect(reading.estimate?.name).toBe("A major");
+  });
+
+  it("counts a power chord on the tonic at an anchor as half a tonic chord", () => {
+    const rotate = (profile: number[], tonic: number) => Array.from({ length: 12 }, (_, i) => profile[(i - tonic + 12) % 12]);
+    // A chroma between A major and F# minor (44% of the A major profile), within the relative margin, with A major a little ahead.
+    const tie = rotate(major, 9).map((v, i) => 0.44 * v + 0.56 * rotate(minor, 6)[i]);
+    const runs = [
+      { root: 6, quality: "other" as const, tones: [0, 7], seconds: 2, anchor: true },
+      { root: 1, quality: "other" as const, tones: [0, 7], seconds: 2, anchor: false },
+    ];
+    expect(detectKeyFrom(evidence(tie))?.name).toBe("A major");
+    expect(detectKeyFrom(evidence(tie, { runs }))?.name).toBe("F# minor");
+  });
 });

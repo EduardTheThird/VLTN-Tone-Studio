@@ -118,7 +118,7 @@ export function partsStep(): AnalysisStep {
 }
 
 /**
- * Estimates the song's key from its harmony and bass, with the chords the run found before it (the key runs after the chords) and the
+ * Estimates the song's key from its harmony, bass and vocals, with the chords the run found before it (the key runs after the chords) and the
  * song's section ends. Nothing is saved when the harmony has no signal or no clear key is found.
  */
 export function keyStep(): AnalysisStep {
@@ -126,7 +126,7 @@ export function keyStep(): AnalysisStep {
     name: "key",
     async run(audio, signal, soFar) {
       if (!hasSignal(audio.harmony.audio)) return {};
-      const input: KeyInput = { harmony: audio.harmony.audio, bass: audio.bass, chords: soFar.chords?.chords ?? [], sections: audio.sections };
+      const input: KeyInput = { harmony: audio.harmony.audio, bass: audio.bass, vocals: audio.stems?.vocals ?? null, chords: soFar.chords?.chords ?? [], sections: audio.sections };
       const { estimate } = await runWorker<{ estimate: KeyEstimate | null }>(
         () => new Worker(new URL("../performance/key-worker.ts", import.meta.url), { type: "module" }),
         input,
@@ -151,6 +151,7 @@ export function sectionKeysStep(): AnalysisStep {
       const input: KeyInput = {
         harmony: audio.harmony.audio,
         bass: audio.bass,
+        vocals: audio.stems?.vocals ?? null,
         chords: soFar.chords?.chords ?? [],
         sections: sections.map(({ start, end }) => ({ start, end })),
         songKey,
