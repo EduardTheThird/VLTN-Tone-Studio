@@ -4,6 +4,8 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+## [0.9.61] — 2026-11-30
+
 ### Changed
 
 - Key detection hears the third: the vocals' melody now counts, a power chord on the tonic counts as half a tonic chord, the chord that starts each section counts instead of the song's last chord, and the third sounding over each bass note decides between a minor key and its relative major. A rock song in F# minor that ends on A no longer reads as A major.
