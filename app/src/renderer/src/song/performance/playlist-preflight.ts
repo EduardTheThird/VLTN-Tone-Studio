@@ -30,6 +30,10 @@ import { bindingClaiming, triggerClashes, type SongEntry } from "./song-triggers
 import { pedalDrumsOffWarning } from "../band/drum-source";
 import { currentRhythmAutomation } from "./rhythm-automation";
 import type { RhythmControls } from "./rhythm-automation";
+import { rc10rSettingChecks, songRc10rExpectations, type SavedRc10rReading } from "../band/rc10r-pedal-state";
+
+/** A pedal reading older than this may not match the pedal any more, so Check playlist gives its date. */
+const RC10R_READING_STALE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** The part of a song that plays, when its stored options trim it. Null for a song that plays whole. */
 function trimRange(duration: number, options: object): { start: number; end: number } | undefined {
@@ -87,6 +91,13 @@ export function playlistPreflight(
     rigLibrary?: RigLibrary;
     /** Whether the cues are armed now. Unset skips the pedal drums check; false warns about every song that chose RC-10R drums. */
     cuesArmed?: boolean;
+    /**
+     * The RC-10R settings last read in a storage session (spec 191). Null means never read. Unset skips the check. Songs that chose RC-10R
+     * drums are checked against it.
+     */
+    rc10rReading?: SavedRc10rReading | null;
+    /** The time now, for the age of the RC-10R reading. */
+    now?: number;
   },
 ): PlaylistCheck[] {
   const byId = new Map(songs.map((s) => [s.id, s]));
@@ -217,6 +228,12 @@ export function playlistPreflight(
         });
         warnings.push(...report.warnings.map((i) => i.text));
         advice.push(...report.advice.map((i) => i.text));
+        if (config.rc10rReading && choosesPedalDrums(song.settings[":options"])) {
+          const saved = (options.rhythmAutomation as { controls?: Partial<RhythmControls> } | undefined)?.controls;
+          const checks = rc10rSettingChecks(config.rc10rReading, songRc10rExpectations([saved, config.rhythmControls], cued.cues)) ?? [];
+          for (const check of checks.filter((item) => !item.ok))
+            warnings.push(`RC-10R: ${check.label} is ${check.pedal} on the pedal; this song sends ${check.app}.`);
+        }
         try {
           // An invalid tempo already has its own actionable error above. Do not encode it as MIDI.
           const tempo =
@@ -257,6 +274,17 @@ export function playlistPreflight(
   if (config.cuesArmed === false && checks.length > 0) {
     const chosen = checks.filter((check) => choosesPedalDrums(byId.get(check.id)?.song?.settings[":options"])).length;
     if (chosen > 0) checks[0].warnings.push(pedalDrumsOffWarning(chosen));
+  }
+  // The RC-10R reading is the same for every song, so whether it exists and how old it is is said once, on the first entry.
+  if (config.rc10rReading !== undefined && checks.length > 0) {
+    const pedalSongs = checks.some((check) => choosesPedalDrums(byId.get(check.id)?.song?.settings[":options"]));
+    const readAt = config.rc10rReading ? Date.parse(config.rc10rReading.readAt) : NaN;
+    if (pedalSongs && !config.rc10rReading?.reading.system)
+      checks[0].advice.push("Read the RC-10R (MIDI → RC-10R pedal → Read) so Check playlist can compare its settings with the songs.");
+    else if (pedalSongs && Number.isFinite(readAt) && (config.now ?? Date.now()) - readAt > RC10R_READING_STALE_MS)
+      checks[0].notes.push(
+        `The RC-10R settings were last read on ${new Date(readAt).toLocaleDateString()}. Read the pedal again if it was changed since.`,
+      );
   }
   // The pedal's settings are the same for every song, so they are reported once, on the first entry.
   if (config.rig && checks.length > 0) {

@@ -59,14 +59,13 @@ import { PerformanceMidiSetup, SessionMidiHealth, setSendCues } from "./Performa
 import { Rc10rSetupCard } from "./Rc10rSetupCard";
 import { Rc10rPedalPanel } from "./Rc10rPedalPanel";
 import { Rc10rReadDialog } from "./Rc10rReadDialog";
-import { rc10rExpectations, rc10rSettingChecks, useRc10rPedalReading } from "@/song/band/rc10r-pedal-state";
-import { DEFAULT_PEDAL_CHANNELS } from "@/song/performance/pedal-profiles";
+import { rc10rSettingChecks, songRc10rExpectations, useRc10rPedalReading } from "@/song/band/rc10r-pedal-state";
 import { RhythmTransferStatus } from "./RhythmTransferStatus";
 import { rhythmTransferStatus } from "@/song/band/rhythm-transfer";
 import { RhythmAutomationSetup } from "./RhythmAutomationSetup";
 import { useSongSettingsRevision } from "@/song/performance/use-song-settings";
 import { usePedalLibrary } from "@/song/performance/pedal-library";
-import { currentRhythmAutomation, rhythmControlOverrides, RHYTHM_DYNAMICS_CONTROLS, RHYTHM_PEDAL_ID, type RhythmControls } from "@/song/performance/rhythm-automation";
+import { currentRhythmAutomation, rhythmControlOverrides, RHYTHM_DYNAMICS_CONTROLS, type RhythmControls } from "@/song/performance/rhythm-automation";
 import { PerformanceAnalysis, useChordAnalysis } from "./PerformanceAnalysis";
 import { preparationSettings, usePreparationDefaults } from "@/song/performance/start-preparation";
 import { pedalDrumMix } from "@/song/performance/pedal-drums";
@@ -1007,20 +1006,9 @@ function PerformanceView({ stage, setStage, shown, requestedView }: { stage: boo
                     readAt: pedalReading?.readAt ?? null,
                     checks: rc10rSettingChecks(
                       pedalReading,
-                      rc10rExpectations(
-                        {
-                          channel: DEFAULT_PEDAL_CHANNELS[RHYTHM_PEDAL_ID],
-                          start: 80,
-                          division: 81,
-                          fill: 82,
-                          stop: 83,
-                          ...(cueOptions.rhythmAutomation as { controls?: Partial<RhythmControls> } | undefined)?.controls,
-                          ...rhythmControls,
-                        },
-                        {
-                          break: parsed.cues.some((cue) => cue.managed === "rhythm" && !!cue.label?.startsWith("RC-10R: Rhythm break")),
-                          level: parsed.cues.some((cue) => cue.managed === "rhythm" && !!cue.label?.startsWith("RC-10R: Rhythm level")),
-                        },
+                      songRc10rExpectations(
+                        [(cueOptions.rhythmAutomation as { controls?: Partial<RhythmControls> } | undefined)?.controls, rhythmControls],
+                        parsed.cues,
                       ),
                     ),
                   },

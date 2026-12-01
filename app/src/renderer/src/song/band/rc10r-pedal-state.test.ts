@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Rc10rMemorySummary } from "@shared/rc10r-memory-map";
 import type { Rc10rSystemSettings } from "@shared/rc10r-system";
-import { friendlyRc10rError, loopSeconds, memoryNotes, memoryUsers, rc10rExpectations, rc10rSettingChecks, useRc10rPedalReading } from "./rc10r-pedal-state";
+import { friendlyRc10rError, loopSeconds, memoryNotes, memoryUsers, rc10rExpectations, rc10rSettingChecks, songRc10rExpectations, useRc10rPedalReading } from "./rc10r-pedal-state";
 
 const system: Rc10rSystemSettings = {
   controlChannel: 2,
@@ -59,5 +59,23 @@ describe("RC-10R pedal reading helpers (specs 174, 177, 179)", () => {
     expect(friendlyRc10rError("Command failed: diskutil eject: Unmount of disk8 failed: at least one volume could not be unmounted")).toMatch(/Eject BOSS RC-10R in Finder/);
     expect(friendlyRc10rError("Something else")).toBe("Something else");
     expect(loopSeconds(44 + 44100 * 8 * 16)).toBe(16);
+  });
+});
+
+describe("songRc10rExpectations", () => {
+  const breakCue = { managed: "rhythm", label: "RC-10R: Rhythm break" };
+  it("checks break with its default CC when the song's cues send breaks and nothing overrides it", () => {
+    const expected = songRc10rExpectations([undefined, {}], [breakCue]);
+    expect(expected).toMatchObject({ channel: 2, rhythmStart: 80, rhythmStop: 83, rhythmBreak: 84 });
+    expect(expected.rhythmLevel).toBeUndefined();
+    const failed = rc10rSettingChecks({ readAt: "2026-11-27T10:00:00Z", reading: { system, storageBytes: 0, loopBytes: 0, backupCopyBytes: 0 } }, expected)!.filter((c) => !c.ok);
+    expect(failed.map((c) => [c.label, c.pedal, c.app])).toEqual([["Rhythm break", "OFF", "CC#84"]]);
+  });
+  it("takes the song's saved controls, then the library's, and ignores unreadable values", () => {
+    const expected = songRc10rExpectations([{ channel: 3, start: 90, stop: Number.NaN }, { start: 70 }], []);
+    expect(expected).toMatchObject({ channel: 3, rhythmStart: 70, rhythmStop: 83 });
+    expect(expected.rhythmBreak).toBeUndefined();
+    // Unmanaged cues with the same label (typed by hand) are not the automatic rhythm and do not count.
+    expect(songRc10rExpectations([], [{ label: "RC-10R: Rhythm level" }]).rhythmLevel).toBeUndefined();
   });
 });

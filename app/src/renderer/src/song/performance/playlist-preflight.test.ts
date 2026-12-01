@@ -1,5 +1,5 @@
 import { automaticRhythmSettings, suggestRhythmAutomation } from "./rhythm-automation";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { playlistPreflight } from "./playlist-preflight";
 import type { LibraryPreflightSong } from "@shared/song-library";
 const config = { tempoOnStart: true, tempoChannel: 16, outputName: "GP-180", pedals: [{ name: "TimeLine", channel: 1 }] };
@@ -347,4 +347,75 @@ it("checks the memory estimate for consecutive songs with no live band variants"
   const [first, last] = playlistPreflight(["one", "one"], [{ ...saved, song }], config);
   expect(first.warnings.join(" ")).toContain("next preload: about 1.80 GiB estimated decoded audio");
   expect(last.notes.join(" ")).toContain("0.90 GiB estimated decoded audio");
+});
+
+describe("RC-10R settings (spec 191)", () => {
+  const system = {
+    controlChannel: 2,
+    noteChannel: null,
+    transmitChannel: null,
+    programChangeOut: true,
+    clockOut: true,
+    syncClock: 2,
+    cc: { rhythmStart: 80, rhythmDivision: 81, rhythmFill: 82, rhythmStop: 83, rhythmBreak: null, rhythmLevel: null, loopStart: 70, loopStop: 71, loopUndoRedo: 72 },
+    counter: 1,
+  };
+  const reading = (patch: Partial<typeof system> = {}, readAt = "2026-11-27T10:00:00Z") => ({
+    readAt,
+    reading: { system: { ...system, ...patch }, storageBytes: 0, loopBytes: 0, backupCopyBytes: 0 },
+  });
+  const now = Date.parse("2026-12-01T12:00:00Z");
+  /** A song with automatic RC-10R cues; `marks` put band stops in it, which the cues play as rhythm breaks. */
+  function rhythmSong(id: string, drums: "pedal" | "generated", marks: { kind: string; time: number }[] = []): LibraryPreflightSong {
+    const input = {
+      key: id,
+      title: id,
+      duration: 10,
+      settings: {
+        ":bpm": "120",
+        ":options": JSON.stringify({
+          tempoSource: "manual",
+          analysis: { audioId: "x", version: 1 },
+          rhythmExport: { version: 1, bpm: 120, meter: "4/4", parts: {} },
+          sections: [{ id: "v", name: "Verse", start: 0, end: 10, mode: "continue" }],
+          band: { marks },
+          partChoice: { drums },
+        }),
+        "": "",
+      },
+    };
+    const draft = suggestRhythmAutomation(input, 1);
+    const options = { ...JSON.parse(input.settings[":options"]), rhythmAutomation: automaticRhythmSettings(input, draft, { channel: 2, start: 80, division: 81, fill: 82, stop: 83 }) };
+    return { ...saved, id, song: { ...saved.song!, id, title: id, settings: { ...input.settings, ":options": JSON.stringify(options) } } };
+  }
+  const allText = (check: { warnings: string[]; advice: string[]; notes: string[] }) => [...check.warnings, ...check.advice, ...check.notes].join(" ");
+
+  it("warns about a break that is OFF on the pedal only on the songs whose cues send breaks", () => {
+    const songs = [rhythmSong("breaks", "pedal", [{ kind: "stop", time: 6 }]), rhythmSong("plain", "pedal")];
+    const [withBreaks, plain] = playlistPreflight(["breaks", "plain"], songs, { ...config, rc10rReading: reading(), now });
+    expect(withBreaks.warnings).toContain("RC-10R: Rhythm break is OFF on the pedal; this song sends CC#84.");
+    expect(allText(plain)).not.toContain("RC-10R:");
+  });
+
+  it("warns about a wrong control channel on every pedal-drum song and leaves generated drums alone", () => {
+    const songs = [rhythmSong("a", "pedal"), rhythmSong("b", "pedal"), rhythmSong("c", "generated")];
+    const checks = playlistPreflight(["a", "b", "c"], songs, { ...config, rc10rReading: reading({ controlChannel: 3 }), now });
+    const text = "RC-10R: Control channel (RX CTRL CH) is channel 3 on the pedal; this song sends channel 2.";
+    expect(checks[0].warnings).toContain(text);
+    expect(checks[1].warnings).toContain(text);
+    expect(allText(checks[2])).not.toContain("RC-10R:");
+  });
+
+  it("asks for a reading once when there is none, notes an old one once, and says nothing without pedal-drum songs", () => {
+    const songs = [rhythmSong("a", "pedal"), rhythmSong("b", "pedal")];
+    const [first, second] = playlistPreflight(["a", "b"], songs, { ...config, rc10rReading: null, now });
+    expect(first.advice.filter((text) => text.startsWith("Read the RC-10R"))).toHaveLength(1);
+    expect(allText(second)).not.toContain("Read the RC-10R");
+    const old = playlistPreflight(["a", "b"], songs, { ...config, rc10rReading: reading({}, "2026-11-20T10:00:00Z"), now });
+    expect(old[0].notes.filter((text) => text.startsWith("The RC-10R settings were last read"))).toHaveLength(1);
+    expect(allText(old[1])).not.toContain("last read");
+    const recent = playlistPreflight(["a"], songs, { ...config, rc10rReading: reading(), now });
+    expect(allText(recent[0])).not.toContain("last read");
+    expect(allText(playlistPreflight(["one"], [saved], { ...config, rc10rReading: null, now })[0])).not.toContain("RC-10R");
+  });
 });
