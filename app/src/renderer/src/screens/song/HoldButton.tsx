@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { FollowerGate, STOP_SECOND_PRESS_MS } from "@/song/performance/band-control";
 
 /**
- * A button for something that must not happen by accident, such as stopping the song on stage. It acts after a hold of 0.6 s (a ring fills
+ * A button for something that must not happen by accident, such as stopping the song on stage. It acts after a hold of 0.6 s (the button fills
  * while it is held), or on a second press within 0.6 s of the first, by the same rule as a band follower's stop. A first press only arms it.
  */
 export function HoldButton({
@@ -66,30 +66,26 @@ export function HoldButton({
     <Button
       variant="outline"
       data-armed={armed || undefined}
-      className={`relative min-h-14 text-lg ${armed ? "border-amber-400 text-amber-300" : "border-red-400/60 text-red-300"} ${className ?? ""}`}
+      data-holding={holding || undefined}
+      className={`relative min-h-14 overflow-hidden text-lg font-semibold shadow-[0_0_0_2px_currentColor] hover:shadow-[0_0_0_2px_currentColor] ${armed ? "text-led-warn" : "text-led-fault"} ${className ?? ""}`}
       onPointerDown={pressDown}
       onPointerUp={release}
       onPointerLeave={release}
       onPointerCancel={release}
       onClick={click}
     >
-      <svg aria-hidden viewBox="0 0 24 24" className="size-6 -rotate-90">
-        <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
-        <circle
-          cx="12"
-          cy="12"
-          r="10"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeDasharray="62.8"
-          strokeDashoffset={holding ? 0 : 62.8}
-          style={{
-            transition: holding ? `stroke-dashoffset ${STOP_SECOND_PRESS_MS}ms linear` : "none",
-          }}
-        />
-      </svg>
-      {armed ? armedLabel : children}
+      {/* The button fills from the left while it is held; it acts when the fill reaches the right edge. */}
+      <span
+        aria-hidden
+        className="absolute inset-y-0 left-0 bg-current opacity-25"
+        style={{ width: holding ? "100%" : "0%", transition: holding ? `width ${STOP_SECOND_PRESS_MS}ms linear` : "none" }}
+      />
+      <span className="relative flex flex-col items-center leading-tight">
+        {armed ? armedLabel : children}
+        <span aria-hidden className="text-[11px] font-medium opacity-80">
+          {armed ? "or hold" : "hold, or press twice"}
+        </span>
+      </span>
     </Button>
   );
 }

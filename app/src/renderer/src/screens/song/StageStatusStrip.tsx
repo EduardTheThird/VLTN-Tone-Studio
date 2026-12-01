@@ -47,8 +47,9 @@ function SectionNow({ session, sections }: { session: PerformanceSession; sectio
   const next = (jumpId ? sections.find((s) => s.id === jumpId) : undefined) ?? sections[index + 1];
   if (!current) return null;
   return (
-    <p className="min-w-0 text-2xl leading-tight font-bold" aria-label="Section now and next">
-      <span style={{ color: sectionColour(current) }}>{current.name}</span>
+    <p className="min-w-0 text-3xl leading-tight font-bold" aria-label="Section now and next">
+      <span aria-hidden className="mr-2.5 inline-block size-3.5 rounded-[3px] align-middle" style={{ background: sectionColour(current) }} />
+      <span>{current.name}</span>
       {looping && !jumpId ? (
         <span className="ml-3 text-xl font-semibold text-foreground/80">Looping</span>
       ) : (
@@ -69,7 +70,7 @@ export function BarsLeft({ sections, grid, decorative = false }: { sections: rea
     const section = sections[sectionIndexAt(sections, s.position)];
     if (!section) return null;
     const bars = barsUntil(grid, s.position, section.end);
-    return bars === null ? `${clock(Math.ceil(section.end - s.position))}` : `${bars} ${bars === 1 ? "bar" : "bars"}`;
+    return bars === null ? `${clock(Math.ceil(section.end - s.position))} left` : `${bars} ${bars === 1 ? "bar" : "bars"} left`;
   });
   if (left === null) return null;
   return (
@@ -225,7 +226,7 @@ export function StageStatusStrip({
   return (
     <div
       aria-label="Stage status"
-      className={`flex min-h-16 shrink-0 flex-wrap items-center gap-x-6 gap-y-1 rounded-lg border bg-black/10 px-4 py-2 transition-colors duration-150 ${pulse ? "border-amber-400" : "border-seam"}`}
+      className={`flex min-h-16 shrink-0 flex-wrap items-center gap-x-6 gap-y-1 rounded-lg border bg-surface-solid px-4 py-2 transition-colors duration-150 ${pulse ? "border-amber-400" : "border-seam"}`}
       style={{ fontSize: `${(size / READER_TEXT.initial) * 100}%` }}
     >
       <div className="min-w-0 max-w-[22%]">
@@ -248,7 +249,7 @@ export function StageStatusStrip({
       <BarBeat grid={grid} beat={beat} />
       <ScheduledCue patches={patches} />
       {!!activeRoute?.warnings.length && (
-        <p role="alert" className="max-w-full text-sm font-semibold text-amber-300">
+        <p role="alert" className="max-w-full text-sm font-semibold text-led-warn">
           {activeRoute.warnings.join(" ")} Main: {activeRoute.main} · Click: {activeRoute.click}
         </p>
       )}
@@ -263,7 +264,7 @@ export function StageStatusStrip({
         <Button variant="outline" aria-label="Larger performance text" disabled={size >= READER_TEXT.max} onClick={() => useReaderText.getState().step(1)}>
           A+
         </Button>
-        <Button variant="outline" onClick={controls.onExit}>Exit Stage</Button>
+        <Button variant="outline" onClick={controls.onExit}>Exit stage</Button>
         <StageMenu controls={controls} line={autoscroll === "line"} />
       </div>
     </div>

@@ -73,6 +73,7 @@ export function PerformanceReader({
   title,
   transport,
   status,
+  stageEmpty,
   onEditStart,
   onSaveChart,
   onImportMetadata,
@@ -106,6 +107,8 @@ export function PerformanceReader({
   title: string;
   transport?: ReactNode;
   status?: ReactNode;
+  /** Shown in stage mode in place of the chart when the song has no lyrics or chords (the song's road map). */
+  stageEmpty?: ReactNode;
   onEditStart?: () => void;
   onSaveChart?: (chart: string) => void;
   /** Receives the song details an import read (key, tempo, capo and so on), once the imported chart has been saved. */
@@ -247,7 +250,7 @@ export function PerformanceReader({
       {!stage && (
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <div className="mr-auto">
-            <h2 className="font-semibold">Lyrics & chords · Perform</h2>
+            <h2 className="font-semibold">Lyrics & chords</h2>
             <p className="text-sm text-silkscreen-3">
               {title} · <ClockText />
             </p>
@@ -461,11 +464,14 @@ export function PerformanceReader({
               })}
             </div>
           ) : (
+            <div className="space-y-4">
             <p className="text-base text-silkscreen-3">
               {stage
-                ? "This song has no lyrics or chords. Exit Stage to add a chart."
+                ? "This song has no lyrics or chords. Leave stage mode to add a chart."
                 : "Generate lyrics from vocals or import a timed chart in the editors below. Lyrics and chords will appear together here and follow song playback."}
             </p>
+            {stage && stageEmpty}
+            </div>
           )}
         </div>
       )}
