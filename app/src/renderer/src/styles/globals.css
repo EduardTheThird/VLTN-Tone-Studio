@@ -86,8 +86,7 @@
     font-size: var(--text-base);
     line-height: 1.45;
     color: var(--foreground);
-    background: var(--ambient), var(--enclosure);
-    background-attachment: fixed;
+    background: var(--enclosure);
     -webkit-font-smoothing: antialiased;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.003em;
@@ -107,22 +106,18 @@
   option:disabled { color: var(--silkscreen-4); }
 }
 
-/* Liquid Glass by role (design/DESIGN.md › Elevation & Depth). */
+/* Surfaces by role: a flat panel, a floating panel (title-bar capsules, rail, popovers) and a dialog. */
 @utility glass {
-  background: var(--glass-fill);
-  box-shadow: var(--glass-shine), 0 0 0 1px var(--glass-edge);
+  background: var(--faceplate);
+  box-shadow: 0 0 0 1px var(--glass-edge);
 }
 @utility glass-float {
-  background: var(--glass-fill);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-shine), 0 0 0 1px var(--glass-edge), var(--glass-shadow);
+  background: var(--faceplate);
+  box-shadow: 0 0 0 1px var(--glass-edge), var(--glass-shadow);
 }
 @utility glass-strong {
-  background: var(--glass-fill-strong);
-  -webkit-backdrop-filter: blur(40px) saturate(180%);
-  backdrop-filter: blur(40px) saturate(180%);
-  box-shadow: var(--glass-shine), 0 0 0 1px var(--glass-edge), 0 30px 80px rgb(0 0 0 / 0.6);
+  background: var(--surface-solid);
+  box-shadow: 0 0 0 1px var(--glass-edge), 0 24px 64px rgb(0 0 0 / 0.6);
 }
 @utility drag-region { -webkit-app-region: drag; }
 @utility no-drag { -webkit-app-region: no-drag; }

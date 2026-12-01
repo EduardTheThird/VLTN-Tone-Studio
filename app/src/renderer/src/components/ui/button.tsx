@@ -3,17 +3,19 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
+const SECONDARY =
+  "bg-transparent text-silkscreen shadow-[0_0_0_1px_var(--seam-strong)] hover:bg-faceplate-raised hover:shadow-[0_0_0_1px_#56565f] active:bg-[#2a2a30]"
+
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-[7px] rounded-pill text-[13px] font-medium whitespace-nowrap transition-[transform,background-color,box-shadow,color] duration-[120ms] outline-none select-none active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40 aria-invalid:outline-led-fault [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-[7px] rounded-[var(--radius-control)] text-[13px] font-medium whitespace-nowrap transition-[background-color,box-shadow,color] duration-[120ms] outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-40 aria-invalid:outline-led-fault [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-lamp font-semibold text-lamp-ink hover:bg-white/88",
+        default: "bg-lamp font-semibold text-lamp-ink hover:bg-white active:bg-[#cfcfd6]",
         destructive: "bg-destructive-fill font-semibold text-white hover:bg-[color-mix(in_srgb,var(--destructive-fill)_88%,#000)]",
-        outline:
-          "bg-white/9 text-silkscreen shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_0_0_1px_var(--glass-edge)] hover:bg-white/15 hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.24),0_0_0_1px_rgb(255_255_255/0.2)]",
-        secondary:
-          "bg-white/9 text-silkscreen shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_0_0_1px_var(--glass-edge)] hover:bg-white/15",
+        // Secondary actions: a hairline box, no fill. "outline" is the same button under its older name.
+        outline: SECONDARY,
+        secondary: SECONDARY,
         ghost: "text-silkscreen-2 hover:bg-accent hover:text-silkscreen",
         link: "h-auto px-0 text-silkscreen-2 underline decoration-seam-strong underline-offset-[3px] hover:text-silkscreen",
       },
