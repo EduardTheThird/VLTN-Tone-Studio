@@ -3,6 +3,9 @@ import {
   chartSourceOf,
   lrcTexts,
   lyricsMadeOf,
+  lyricTimings,
+  lyricTimingsOf,
+  markLyricLineChecked,
   lyricsSaveValues,
   markLyricsEdited,
   previousChartOf,
@@ -91,5 +94,46 @@ describe("saving, editing and restoring a chart", () => {
     setSetting("old", ":lyrics", "[00:02.00] Heard before 0.9.2");
     markLyricsEdited("old");
     expect(readOptions<Record<string, unknown>>("old", {}).chartSource).toBe("user");
+  });
+});
+
+describe("lyric line timings (spec 189)", () => {
+  const chart = "[00:01.00] First line\n[00:04.00] \n[00:05.50] Second line\n[00:09.00] Third line";
+  const lines = [
+    { text: "First line", timing: "aligned" as const },
+    { text: "", timing: "heard" as const },
+    { text: "Second line", timing: "estimated" as const },
+    { text: "Third line", timing: "heard" as const },
+  ];
+
+  it("keys each sung line by its chart line, and gives breaks no mark", () => {
+    expect(lyricTimings(chart, lines)).toEqual({
+      "[00:01.00] First line": "aligned",
+      "[00:05.50] Second line": "estimated",
+      "[00:09.00] Third line": "heard",
+    });
+  });
+
+  it("reads only well-formed marks", () => {
+    expect(lyricTimingsOf({ lyricTimings: { a: "estimated", b: "guess", c: 3 } })).toEqual({ a: "estimated" });
+    expect(lyricTimingsOf({ lyricTimings: ["estimated"] })).toEqual({});
+    expect(lyricTimingsOf({})).toEqual({});
+  });
+
+  it("saves the marks with a timed chart, replaces them with the next chart and clears them on restore", () => {
+    saveLyricsChart("song", { text: chart, source: "aligned", timings: lyricTimings(chart, lines) });
+    expect(Object.keys(lyricTimingsOf(readOptions("song", {})))).toHaveLength(3);
+    saveLyricsChart("song", { text: "[00:02.00] Heard", source: "transcribed" });
+    expect(lyricTimingsOf(readOptions("song", {}))).toEqual({});
+    saveLyricsChart("song", { text: chart, source: "aligned", timings: lyricTimings(chart, lines) });
+    expect(restoreLyricsChart("song")).toBe(true);
+    expect(readOptions<Record<string, unknown>>("song", {}).lyricTimings).toBeUndefined();
+  });
+
+  it("removes one line's mark when it is checked, and leaves the chart text alone", () => {
+    saveLyricsChart("song", { text: chart, source: "aligned", timings: lyricTimings(chart, lines) });
+    markLyricLineChecked("song", " [00:05.50] Second line ");
+    expect(lyricTimingsOf(readOptions("song", {}))).toEqual({ "[00:01.00] First line": "aligned", "[00:09.00] Third line": "heard" });
+    expect(getSetting("song", ":lyrics")).toBe(chart);
   });
 });

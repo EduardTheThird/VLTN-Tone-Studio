@@ -9,7 +9,7 @@ import { highPass, normalisePeak } from "./lyrics-input";
 import { graphicsHeardNothing, rememberGraphicsHeardNothing, type LyricsOptions } from "./lyrics-options";
 import type { LyricsDiagnostic } from "./lyrics-passes";
 import { host } from "@/host";
-import { applyLineAlignment, linePieces, type AlignedWord } from "./lyrics-force-align";
+import { applyLineAlignment, linePieces, type AlignedWord, type LineTiming } from "./lyrics-force-align";
 import { ownedSpans, singingRegions, transcriptionWindows, type Region } from "./vocal-activity";
 
 export const LYRICS_RATE = 16000;
@@ -41,6 +41,8 @@ export interface LyricsResult {
   aligned?: number;
   /** Why the aligner did not run, when it failed; the lines then keep the transcript's times. */
   alignerError?: string;
+  /** Where each line of `text` got its time, in order (spec 189). Only set when timing pasted lyrics. */
+  lines?: { text: string; timing: LineTiming }[];
   /** How the transcriber ran, set when it ran. Explains an empty text. */
   diagnostic?: LyricsDiagnostic;
 }
@@ -210,6 +212,7 @@ export async function transcribeLyrics(request: LyricsRequest): Promise<LyricsRe
       text: lyricsLrc(lines),
       placed: lines.filter((line) => line.text && line.timing === "estimated").length,
       aligned: lines.filter((line) => line.timing === "aligned").length,
+      lines: lines.map((line) => ({ text: line.text, timing: line.timing as LineTiming })),
       ...(alignerError ? { alignerError } : {}),
     };
   }

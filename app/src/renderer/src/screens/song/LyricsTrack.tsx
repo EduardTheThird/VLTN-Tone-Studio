@@ -2,7 +2,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { PcmAudio } from "@/song/types";
 import { cancelLyrics, generateLyrics, useLyricsJobs } from "@/song/performance/lyrics-jobs";
-import { chartSourceOf, lrcTexts, markLyricsEdited, previousChartOf, restoreLyricsChart } from "@/song/performance/lyrics-chart";
+import {
+  chartSourceOf,
+  lineNeedsCheck,
+  lrcTexts,
+  lyricLineKey,
+  lyricTimingsOf,
+  markLyricLineChecked,
+  markLyricsEdited,
+  previousChartOf,
+  restoreLyricsChart,
+} from "@/song/performance/lyrics-chart";
 import { hasSignal } from "@/song/performance/sources";
 import { loadLyricsChoice, LYRIC_LANGUAGES, saveLyricsChoice, type LyricsChoice, type LyricsLanguage } from "@/song/performance/lyrics-options";
 import { lyricsOptions } from "@/song/performance/lyrics-song-options";
@@ -19,6 +29,12 @@ const SOURCE_NOTE = {
   aligned: "Your words, timed by the transcriber. Edit it and it becomes yours.",
   user: "Yours: typed, imported or edited by hand. Only you change it.",
   unknown: "Made before version 0.9.2, when Tone Studio did not record where it came from. Kept unless you replace it.",
+} as const;
+
+/** The mark a timed line shows (spec 189). A line placed by its sound needs no mark. */
+const TIMING_MARK = {
+  heard: { label: "transcript", title: "Timed from the transcript's words, not placed by its sound. Listen to check it." },
+  estimated: { label: "check", title: "No words were heard here, so the line sits between its neighbours. Listen and fix its time." },
 } as const;
 
 export function LyricsTrack({
@@ -41,12 +57,15 @@ export function LyricsTrack({
   const [confirming, setConfirming] = useState(false);
   const [pasted, setPasted] = useState("");
   const [choice, setChoice] = useState<LyricsChoice>(loadLyricsChoice);
+  // Bumped when a line is marked checked, since the marks live in the song's options rather than in state.
+  const [, setChecked] = useState(0);
   const activeLine = useRef<HTMLParagraphElement>(null);
   const available = useMemo(() => hasSignal(audio), [audio]);
   // Read on each render: the source and the replaced chart change when a job saves or the performer restores.
   const options = readOptions<Record<string, unknown>>(storageKey, {});
   const source = chartSourceOf(options);
   const previous = previousChartOf(options);
+  const timings = lyricTimingsOf(options);
   // The button names the model, so the choice above it is never a surprise.
   const modelLabel = findLyricsModel(choice.model)?.label ?? "Better";
   const lines = useMemo(
@@ -55,11 +74,12 @@ export function LyricsTrack({
         .split(/\r?\n/)
         .flatMap((line) => {
           const match = /^\[(\d+):([0-5]\d(?:\.\d+)?)\]\s*(.*)$/.exec(line);
-          return match ? [{ time: Number(match[1]) * 60 + Number(match[2]), text: match[3] }] : [];
+          return match ? [{ time: Number(match[1]) * 60 + Number(match[2]), text: match[3], key: lyricLineKey(line) }] : [];
         })
         .sort((a, b) => a.time - b.time),
     [text],
   );
+  const toCheck = lines.filter((line) => lineNeedsCheck(timings[line.key])).length;
   const active = useActiveIndex(useMemo(() => lines.map((line) => line.time), [lines]));
   useEffect(() => {
     if (follow) activeLine.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -225,13 +245,45 @@ export function LyricsTrack({
       )}
       {!!text && (
         <>
+          {toCheck > 0 && (
+            <p className="text-sm text-silkscreen-2">
+              {toCheck} line{toCheck === 1 ? "" : "s"} to check. “check” lines sit between their neighbours and “transcript” lines were timed from the
+              transcript. Listen to each, fix its time if needed, then mark it checked.
+            </p>
+          )}
           <div aria-label="Transcribed lyrics" className="max-h-64 overflow-auto text-2xl leading-relaxed">
             {lines.length ? (
-              lines.map((line, i) => (
-                <p key={i} ref={i === active ? activeLine : undefined} className={i === active ? "rounded bg-white/10 font-bold" : "text-silkscreen-3"}>
-                  {line.text}
-                </p>
-              ))
+              lines.map((line, i) => {
+                const timing = timings[line.key];
+                const mark = timing === "heard" || timing === "estimated" ? TIMING_MARK[timing] : null;
+                return (
+                  <p key={i} ref={i === active ? activeLine : undefined} className={i === active ? "rounded bg-white/10 font-bold" : "text-silkscreen-3"}>
+                    {line.text}
+                    {mark && line.text && (
+                      <span className="ml-3 inline-flex items-center gap-2 align-middle text-xs font-normal">
+                        <span title={mark.title} className="rounded border border-seam px-1.5 py-0.5 text-silkscreen-2">
+                          {mark.label}
+                        </span>
+                        <button
+                          type="button"
+                          className="underline"
+                          aria-label={`Mark “${line.text}” checked`}
+                          onClick={() => {
+                            try {
+                              markLyricLineChecked(storageKey, line.key);
+                              setChecked((n) => n + 1);
+                            } catch {
+                              setError("Could not save that the line was checked.");
+                            }
+                          }}
+                        >
+                          Checked
+                        </button>
+                      </span>
+                    )}
+                  </p>
+                );
+              })
             ) : (
               <p className="whitespace-pre-wrap">{text}</p>
             )}
