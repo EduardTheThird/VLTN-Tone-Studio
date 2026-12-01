@@ -119,9 +119,9 @@ it("shows the section now and the one next, and the bars left in it", () => {
   act(() => setClockPosition(65));
   expect(screen.getByLabelText("Section now and next").textContent).toBe("Verse 2→Pre-chorus 2");
   // Verse 2 runs from 64 s to 80 s: 8 bars at 120 BPM, and the playhead is in its first.
-  expect(screen.getByLabelText("Left in the section").textContent).toBe("8 bars");
+  expect(screen.getByLabelText("Left in the section").textContent).toBe("8 bars left");
   act(() => setClockPosition(77));
-  expect(screen.getByLabelText("Left in the section").textContent).toBe("2 bars");
+  expect(screen.getByLabelText("Left in the section").textContent).toBe("2 bars left");
 });
 
 it("identifies chart recalls as scheduled even when cues are disarmed", () => {
@@ -129,7 +129,7 @@ it("identifies chart recalls as scheduled even when cues are disarmed", () => {
   expect(screen.getByLabelText("Scheduled pedal cues").textContent).toContain("Next:");
   act(() => setClockPosition(78));
   expect(screen.getByLabelText("Scheduled pedal cues").textContent).toBe("Scheduled here: GP-180 011 CrunchNext: GP-180 014 Lead in 0:22");
-  expect(screen.getByRole("button", { name: "Exit Stage" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Exit stage" })).toBeTruthy();
 });
 
 it("shows one health word, and says why when something is wrong", () => {
@@ -143,7 +143,7 @@ it("shows one health word, and says why when something is wrong", () => {
 it("shows audio-only readiness and gives the performer a way to add the missing chart", () => {
   mount(fakeSession({ cues: [], bluetooth: null, armedOutput: null }));
   expect(screen.getByLabelText("Performance status").textContent).toBe("Audio ready");
-  expect(screen.getByText("This song has no lyrics or chords. Exit Stage to add a chart.")).toBeTruthy();
+  expect(screen.getByText("This song has no lyrics or chords. Leave stage mode to add a chart.")).toBeTruthy();
 });
 
 it("flags the missing output when the song sends MIDI clock", () => {
@@ -273,7 +273,7 @@ it("counts bars and bars left on the song's saved bar lines when they move", () 
   // Beat 132 is the second beat of the bar that starts on beat 131: the 34th. A steady grid would say bar 34, beat 1.
   expect(screen.getByLabelText("Stage status").textContent).toContain("Bar 34 · 2");
   // Verse 2 ends at 80 s: bar lines at 67.5 s, 69.5 s and so on, seven of them before the end, and a last bar of half a second.
-  expect(screen.getByLabelText("Left in the section").textContent).toBe("8 bars");
+  expect(screen.getByLabelText("Left in the section").textContent).toBe("8 bars left");
 });
 
 it("shows the current manual preset name in the stage cue chip after the preset is renamed", async () => {

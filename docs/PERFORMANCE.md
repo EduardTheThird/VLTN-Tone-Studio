@@ -6,12 +6,12 @@ Play a song or a whole set from one screen. You get stems, a metronome, lyrics a
 
 Open **Songs & sets**, import audio, and choose **Open player**. For a saved song, open it and choose **Performance**. Splitting into stems is optional.
 
-The transport stays at the bottom. Pick a view from the Performance tabs.
+The transport stays at the bottom: **Play song** (or **Play playlist**), **Rewind**, the song position and the time. Above it, the controls are grouped as **Tempo**, **Click**, **MIDI clock** and **Drums**. Pick a view from the Performance tabs.
 
 - **Play**: sections, the mixer and the lyrics reader. Use this on stage.
 - **This song**: speed and pitch, trim and fades, key, imported tracks, generated drums and bass, sections and cues. Saved with the song.
 - **Lyrics & chords**: lyrics, the chart editor and chords.
-- **MIDI**: the MIDI check, controller setup and the song's cues.
+- **MIDI**: **This song on your rig** (one line each for the audio outputs, the MIDI output, Send cues and the RC-10R, with the one thing to do next), the MIDI check, controller setup and the song's cues. The RC-10R cards show only when the RC-10R is in My rig or the song uses it.
 - **Setup**: audio outputs, audience display, band sync, remote control. These apply to every song.
 
 The desktop app has everything here. The browser build can play a song and send USB MIDI, but has no song library and no sleep prevention.
@@ -29,7 +29,7 @@ Related guides: [song library](SONG-LIBRARY.md) (saving, playlists, backups), [M
 
 - The analysis detects the tempo. **Detect** finds it again and offers the half or double if the beat was counted wrong.
 - If you set the tempo by hand, **Find the beat at N BPM** finds the beat from your number. Tick **Keep exactly N** to keep your number.
-- **Tap tempo** (or the **T** key) sets the BPM while stopped. **Undo** puts back the previous tempo and grid.
+- **Tap tempo** (or the **T** key) sets the BPM while stopped. **Undo** puts back the previous tempo and grid. **Confirm N BPM** keeps the detected tempo.
 
 ### Key and sections
 
@@ -235,13 +235,13 @@ Make playlists under **Songs & sets**. Sets, smart playlists, the queue and hist
 
 Prepare the song or set, arm MIDI if it uses cues, and choose **Enter stage mode**.
 
-- Large lyrics, a status strip (section, bars left, what is next) and a timeline. Setup, the mixer and seeking are locked.
-- **Play/Pause** is always there. **Stop playback** and **Panic / stop MIDI** need a 0.6 s hold or a second press.
+- Large lyrics, a status strip (section, bars left, what is next) and a timeline. Setup, the mixer and seeking are locked. A song without lyrics or chords shows its road map instead: one block per section, sized by its length, with the current section filled and the next one outlined.
+- **Play/Pause** is always there. **Stop playback** and **Panic / stop MIDI** need a 0.6 s hold or a second press. The button fills from left to right while you hold it.
 - **Panic / stop MIDI** pauses, clears queued MIDI, disarms and turns Send cues off.
 - Stage mode does not arm MIDI or change the BPM. It stays on across playlist songs.
 - **Audio ready** means the song can play without cues, MIDI clock, timecode or a tempo send. For songs that use MIDI, **No MIDI** asks for the assigned output and **Cues off** means it is connected but disarmed.
 - **Check audio outputs** shows the actual Main and Click routes when one falls back or disconnects. Scheduled cues show the chart plan. Rig state distinguishes commands the app sent from reports received from the pedal.
-- If the song has no lyrics or chords, choose **Exit Stage** to add a chart.
+- If the song has no lyrics or chords, choose **Exit stage** to add a chart.
 - On the desktop, stage playback keeps the screen awake until you pause or exit.
 
 ### Audience display

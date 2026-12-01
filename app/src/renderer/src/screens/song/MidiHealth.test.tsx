@@ -69,7 +69,7 @@ it("counts arrangement advice separately and leaves it collapsed below real MIDI
       sections={[{ id: "v", name: "Verse", start: 0.2, end: 8.2, mode: "continue" }]}
     />,
   );
-  expect(screen.getByText(/1 warnings · 1 arrangement notes/)).toBeTruthy();
+  expect(screen.getByText(/1 warning · 1 arrangement note/)).toBeTruthy();
   const advice = screen.getByLabelText("Arrangement advice");
   expect(advice instanceof HTMLDetailsElement && !advice.open).toBe(true);
   expect(advice.textContent).toContain("If you loop or jump there");

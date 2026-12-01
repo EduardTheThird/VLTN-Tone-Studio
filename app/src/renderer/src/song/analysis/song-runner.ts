@@ -6,6 +6,7 @@
 // The runner takes its song, settings, steps and playback as dependencies, so its logic is tested without the store, the workers or the
 // screen. The app's instance is wired in song-runner-app.ts.
 
+import { sentence } from "@/lib/plural";
 import { create } from "zustand";
 import type { BeatGrid, TempoHintOptions } from "../band/beat-grid";
 import { gridAtOctave, tempoOctaves } from "../performance/tempo-source";
@@ -236,7 +237,7 @@ export function createSongRunner(deps: RunnerDeps) {
     deps.write(key, { ...plan.values, ":options": JSON.stringify(options) });
     const notices = noticesFor(run, analysis, before, plan.tempoChange !== null);
     const lyricsLine = lyricsWrite ? "Lyrics made." : (run.captured.note ?? "");
-    const message = [describeAnalysis(analysis), lyricsLine].filter(Boolean).join(" ");
+    const message = [sentence(describeAnalysis(analysis)), sentence(lyricsLine)].filter(Boolean).join(" ");
     state.setState((current) => ({ message, notices, revision: current.revision + 1, running: false, waiting: false, endedAt: Date.now() }));
     deps.finished?.(key, analysis);
   }
@@ -309,7 +310,7 @@ export function createSongRunner(deps: RunnerDeps) {
     const saved = deps.read(target.key);
     const savedAnalysis = parseAnalysis(saved.options.analysis);
     if (automatic && isCurrent(savedAnalysis, target.audioId)) {
-      state.setState({ songKey: target.key, message: describeAnalysis(savedAnalysis!), notices: [] });
+      state.setState({ songKey: target.key, message: sentence(describeAnalysis(savedAnalysis!)), notices: [] });
       return;
     }
     const run: Run = {

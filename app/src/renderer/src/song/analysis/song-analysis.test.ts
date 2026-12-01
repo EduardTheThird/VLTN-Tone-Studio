@@ -268,3 +268,18 @@ describe("section keys in the saved analysis", () => {
     expect(describeAnalysis({ ...base, keySections: [] })).not.toContain("section key");
   });
 });
+
+describe("describeAnalysis words", () => {
+  it("counts one chord and one section in the singular", () => {
+    const text = describeAnalysis({
+      audioId: "x",
+      version: 1,
+      tempo: { bpm: 120, firstBeat: 0, steady: true },
+      chords: { chords: [{ start: 0, end: 4, chord: "A" }] },
+      sections: [{ name: "Verse", start: 0, end: 40 }],
+    } as unknown as Parameters<typeof describeAnalysis>[0]);
+    expect(text).toContain(". 1 chord.");
+    expect(text).not.toContain("1 chords");
+    expect(text).toMatch(/\. 1 section$/);
+  });
+});

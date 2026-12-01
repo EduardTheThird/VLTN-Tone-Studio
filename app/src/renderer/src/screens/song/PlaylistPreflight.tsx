@@ -1,3 +1,4 @@
+import { plural } from "@/lib/plural";
 import { gpReceiveChannel, ownedPedalChannels, rigChannelIssues, type RigChannelIssue } from "@/song/performance/my-rig";
 import { useRc10rPedalReading } from "@/song/band/rc10r-pedal-state";
 import { bindingRisks, drivenChannels } from "@/song/performance/binding-safety";
@@ -247,8 +248,9 @@ export function PlaylistPreflight({
             </section>
           )}
           <p role="status">
-            {report.length} entries checked · {report.reduce((n, r) => n + r.errors.length, verified?.errors.length ?? 0)} errors · {report.reduce((n, r) => n + r.warnings.length, rigWarnings.length + (verified?.warnings.length ?? 0))}{" "}
-            performance warnings · {report.reduce((n, r) => n + r.advice.length, 0)} arrangement notes
+            {plural(report.length, "entry", "entries")} checked · {plural(report.reduce((n, r) => n + r.errors.length, verified?.errors.length ?? 0), "error")} ·{" "}
+            {plural(report.reduce((n, r) => n + r.warnings.length, rigWarnings.length + (verified?.warnings.length ?? 0)), "performance warning")} ·{" "}
+            {plural(report.reduce((n, r) => n + r.advice.length, 0), "arrangement note")}
           </p>
           {!fullReport && (
             <Button variant="outline" onClick={() => setFullReport(true)}>

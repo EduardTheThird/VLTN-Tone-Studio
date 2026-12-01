@@ -49,7 +49,7 @@ it("shows the time, the section and the tempo in one row", () => {
 it("plays, pauses and rewinds through the session", () => {
   const session = fakeSession();
   const { rerender } = render(<TransportBar session={session} bpm={150} beats={4} firstBeat={0} />);
-  fireEvent.click(screen.getByRole("button", { name: "Play" }));
+  fireEvent.click(screen.getByRole("button", { name: "Play song" }));
   expect(session.startPlayback).toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Rewind" }));
   expect(session.seek).toHaveBeenCalledWith(0);

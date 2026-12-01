@@ -32,11 +32,26 @@ interface Line {
   fixes?: { label: string; run(): void }[];
 }
 
+/** What plays the drums, in the drums chip's words ("original", "app"), lower case. */
+export function drumsName(choice: PartChoice, drums: DrumSource): string {
+  return drumsChip(choice, drums, "").text.replace("Drums: ", "").replace(" (fallback)", "").toLowerCase();
+}
+
 /** The one-line answer in the card header, worded like the drums chip. */
 export function rc10rSummary({ choice, drums }: Pick<Rc10rSetupState, "choice" | "drums">): string {
   if (drums.plays === "pedal") return "Ready: the RC-10R plays drums";
-  const name = drumsChip(choice, drums, "").text.replace("Drums: ", "").replace(" (fallback)", "").toLowerCase();
-  return isFallback(choice, drums) ? `Not ready: playing ${name} drums (fallback)` : `Not ready: this song plays ${name} drums, not the RC-10R`;
+  const name = drumsName(choice, drums);
+  if (isFallback(choice, drums)) return `Not ready: playing ${name} drums (fallback)`;
+  // A song set to play its own or the app's drums is a choice, not a fault.
+  if (choice !== "pedal" && choice !== "both") return `RC-10R not used: this song plays the ${name} drums`;
+  return `Not ready: this song plays ${name} drums, not the RC-10R`;
+}
+
+/** The pedal transfer state in words: what to do next, not the internal status name. */
+export function transferText(transfer: Rc10rSetupState["transfer"]): string {
+  if (transfer === "Transfer confirmed") return "Rhythm transferred and confirmed on the pedal";
+  if (transfer === "Needs export") return "Export the rhythm, then confirm it on the pedal";
+  return "Confirm the transferred rhythm on the pedal";
 }
 
 /** Everything RC-10R in one place: a ready / not-ready checklist on top, the existing detailed controls under Details. */
@@ -72,7 +87,7 @@ export function Rc10rSetupCard({
     {
       id: "transfer",
       ok: transfer === "Transfer confirmed",
-      text: transfer === "Transfer confirmed" ? "Rhythm transferred and confirmed on the pedal" : `Rhythm not confirmed on the pedal: ${transfer}`,
+      text: transferText(transfer),
       fixes: transfer === "Transfer confirmed" ? undefined : [{ label: "Confirm transfer…", run: openDetails }],
     },
     {
@@ -95,7 +110,7 @@ export function Rc10rSetupCard({
     {
       id: "drums",
       ok: choice === "pedal",
-      text: choice === "pedal" ? "What plays → Drums is RC-10R pedal" : "What plays → Drums is not the RC-10R pedal",
+      text: choice === "pedal" ? "Drums for this song: the RC-10R" : "Drums for this song: not the RC-10R",
       fixes: choice === "pedal" ? undefined : [{ label: "Use pedal drums for this song", run: onChoosePedalDrums }],
     },
   ];
@@ -128,10 +143,12 @@ export function Rc10rSetupCard({
   return (
     <SettingsCard title="RC-10R drums" summary={summary} storageKey="rc10r-setup">
       <div className="space-y-3 text-sm">
-        <p role="status" className={drums.plays === "pedal" ? "text-led-on" : "text-led-warn"}>
-          {summary}
-          {drums.plays !== "pedal" && fallbackWhy ? ` (${fallbackWhy})` : ""}
-        </p>
+        {/* The header already says the summary; the body adds only why a fallback plays. */}
+        {drums.plays !== "pedal" && fallbackWhy && (
+          <p role="status" className="text-led-warn">
+            {fallbackWhy}
+          </p>
+        )}
         <ul aria-label="RC-10R checklist" className="space-y-1">
           {lines.map((line) => (
             <li key={line.id} data-line={line.id} data-ok={line.ok} className="flex flex-wrap items-center gap-2">

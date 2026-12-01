@@ -8,6 +8,7 @@ import { BeatIndicator, type BeatGrid } from "./BeatIndicator";
 import { PreparePedalsButton } from "./PreparePedalsButton";
 import { BandChangeStatus } from "./BandLiveControls";
 import { clock, tempo } from "./format";
+import { PositionSlider } from "./PlaybackDisplay";
 
 /** The time as `0:00 / 5:30`. It reads the playback clock itself, so the rest of the bar does not re-render while playing. */
 function TimeReadout({ duration }: { duration: number }) {
@@ -46,21 +47,29 @@ export function TransportBar({ session, ...beat }: BeatGrid & { session: Perform
   const duration = player?.duration ?? 0;
   const inPlaylist = queued && library.queue.length > 1;
   const next = library.index.songs.find((song) => song.id === library.queue[library.position + 1])?.title;
-  const label = playing ? "Pause" : starting ? "Cancel start" : "Play";
+  const label = playing
+    ? "Pause"
+    : starting
+      ? "Cancel start"
+      : queued && (library.queue.length > 1 || !!library.playingSet)
+        ? "Play playlist"
+        : "Play song";
   return (
-    <div aria-label="Transport" role="group" className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-seam px-5 py-2 min-h-14">
+    <div aria-label="Transport" role="group" className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-seam bg-surface-solid px-4 py-2 min-h-14">
       <Button
-        size="icon-sm"
-        aria-label={label}
+        className="min-w-[124px]"
         disabled={!player || !!parseError || library.busy}
         onClick={() => (playing ? session.pause() : starting ? session.cancelStart() : session.startPlayback())}
       >
         {playing ? <Pause /> : <Play />}
+        {label}
       </Button>
-      <Button size="icon-sm" variant="outline" aria-label="Rewind" disabled={!player} onClick={() => void session.seek(0)}>
+      <Button size="icon-sm" variant="outline" disabled={!player} onClick={() => void session.seek(0)}>
         <RotateCcw />
+        <span className="sr-only">Rewind</span>
       </Button>
       <TimeReadout duration={duration} />
+      <PositionSlider label="Song position" className="w-40 min-w-24" duration={duration} onSeek={(value) => void session.seek(value)} />
       <CurrentSection session={session} />
       <BandChangeStatus session={session} />
       <BeatIndicator {...beat} />
@@ -86,7 +95,7 @@ export function TransportBar({ session, ...beat }: BeatGrid & { session: Perform
         </>
       )}
       <div className="ml-auto flex items-center gap-3">
-        <PreparePedalsButton session={session} compact />
+        <PreparePedalsButton session={session} />
         <span
           role="img"
           aria-label={armed ? "MIDI armed" : "MIDI not armed"}

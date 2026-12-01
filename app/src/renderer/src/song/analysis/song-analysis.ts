@@ -10,6 +10,7 @@ import type { KeyEstimate, KeySection } from "../performance/key";
 import type { DetectedSection } from "./sections";
 import type { BassLine, BassLineBeat } from "./bass-line";
 import type { PcmAudio, Stems } from "../types";
+import { plural } from "@/lib/plural";
 
 /** The song's integrated loudness and sample peak, as the loudness control measures them. */
 export interface LoudnessResult {
@@ -324,19 +325,17 @@ function isSection(value: unknown): value is DetectedSection {
 
 /** One line for the status under the song: what was found, and what failed. */
 export function describeAnalysis(analysis: SongAnalysis): string {
-  const tracker = analysis.tempo?.tracker === "model" ? ", beats from the trained tracker" : "";
   const found = analysis.tempo
-    ? `Tempo ${analysis.tempo.bpm} BPM${analysis.tempo.steady ? "" : " (the tempo varies)"}${tracker}`
+    ? `Tempo ${analysis.tempo.bpm} BPM${analysis.tempo.steady ? "" : " (the tempo varies)"}`
     : "No steady tempo found";
   const meter = analysis.meter ? `. Meter ${analysis.meter.beatsPerBar}/4${analysis.meter.confidence < METER_CERTAIN ? " (not certain)" : ""}` : "";
   const loudness = analysis.loudness ? `. Loudness ${analysis.loudness.lufs.toFixed(1)} LUFS` : "";
   const absent = (["drums", "bass"] as const).filter((part) => analysis.parts?.[part] === "absent");
   const parts = absent.length ? `. Missing ${absent.join(" and ")}` : "";
   const key = analysis.key ? `. Key ${analysis.key.estimate.name}` : "";
-  const chordReader = analysis.chords?.detector === "model" ? " from the trained chord model" : "";
-  const chords = analysis.chords ? `. ${analysis.chords.chords.length} chords${chordReader}` : "";
-  const sections = analysis.sections ? `. ${analysis.sections.length} section${analysis.sections.length === 1 ? "" : "s"}` : "";
-  const sectionKeys = analysis.keySections?.length ? `. ${analysis.keySections.length} section key${analysis.keySections.length === 1 ? "" : "s"}` : "";
+  const chords = analysis.chords ? `. ${plural(analysis.chords.chords.length, "chord")}` : "";
+  const sections = analysis.sections ? `. ${plural(analysis.sections.length, "section")}` : "";
+  const sectionKeys = analysis.keySections?.length ? `. ${plural(analysis.keySections.length, "section key")}` : "";
   const failed = analysis.failed?.length ? `. Could not work out: ${analysis.failed.join(", ")}` : "";
   return `${found}${meter}${loudness}${parts}${key}${sectionKeys}${chords}${sections}${failed}`;
 }

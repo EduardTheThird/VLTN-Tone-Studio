@@ -1,3 +1,4 @@
+import { StageRoadMap } from "./StageRoadMap";
 import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { BeatIndicator } from "./BeatIndicator";
@@ -113,6 +114,7 @@ export function StageView({
         onEditStart={session.pause}
         onSaveChart={stage ? undefined : onSaveChart}
         onImportMetadata={stage ? undefined : onImportMetadata}
+        stageEmpty={<StageRoadMap sections={ordered} duration={duration} />}
         status={
           <>
             <p role="status">

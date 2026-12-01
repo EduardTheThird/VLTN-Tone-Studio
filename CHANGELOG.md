@@ -4,6 +4,21 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+## [0.9.64] — 2026-12-01
+
+### Added
+
+- The MIDI view opens with **This song on your rig**: one line each for the audio outputs, the MIDI output, Send cues and the RC-10R, a lamp for its state, and the one thing to do next. The headline says Ready, how many things to check, or what stops the song.
+- In stage mode, a song without lyrics or chords shows its road map: one block per section, sized by its length, with the current section filled and the next one outlined.
+
+### Changed
+
+- A calmer look: flat, opaque panels in place of the glass, squarer buttons and tabs, and colour kept for state.
+- The transport says what it does: **Play song**, **Play playlist** or **Pause**, with the song position next to the time. The controls above it are grouped as Tempo, Click, MIDI clock and Drums, and **Hear click**, **Hear count-in** and **Confirm 120 BPM** replace the old one-word buttons.
+- Plainer words across the app: analysis results, the MIDI check and Check playlist use singular and plural correctly and leave out counts of zero. A song that plays its own drums reads "RC-10R not used", not "Not ready". The RC-10R card describes the rhythm transfer as the next step to take.
+- The stage status strip shows a larger section name with its colour as a marker, and "8 bars left". Stop and Panic fill from left to right while held.
+- The RC-10R cards on the MIDI view show only when the RC-10R is in My rig, the song has RC-10R cues, or the song chose pedal drums.
+
 ## [0.9.63] — 2026-12-01
 
 ### Added

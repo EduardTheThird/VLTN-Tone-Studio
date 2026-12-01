@@ -87,7 +87,7 @@ export function SongScreen() {
             <SaveIndicator showAction={tab !== "songs" || !host.song.library} />
           </div>
           <div className="col-start-2 row-span-2 row-start-1 flex items-center gap-3">
-            <TabsList aria-label="Song">
+            <TabsList aria-label="Song" variant="line">
               <TabsTrigger value="songs">Songs & sets</TabsTrigger>
               <TabsTrigger value="stems">Stems</TabsTrigger>
               <TabsTrigger value="tone">Tone match</TabsTrigger>

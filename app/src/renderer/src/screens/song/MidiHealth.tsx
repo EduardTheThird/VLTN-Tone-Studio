@@ -1,3 +1,4 @@
+import { plural } from "@/lib/plural";
 import type { RigTempoPlan } from "@/song/performance/rig-tempo";
 import type { RigChannelIssue } from "@/song/performance/my-rig";
 import { ArrangementAdvice } from "./ArrangementAdvice";
@@ -140,8 +141,7 @@ export function MidiHealth({
   return (
     <details className="rounded border border-seam p-3" aria-label="MIDI health" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="cursor-pointer">
-        MIDI preflight & timing · {parseError ? "chart error" : `${report.warnings.length} warnings · ${report.advice.length} arrangement notes`} ·{" "}
-        {timing.failures} timing/dispatch failures
+        MIDI check: {midiCheckSummary(parseError, report.warnings.length, report.advice.length, timing.failures)}
       </summary>
       <div className="space-y-3 pt-3 text-sm">
         <p>
@@ -227,4 +227,15 @@ export function MidiHealth({
       </div>
     </details>
   );
+}
+
+/** The MIDI check in a few words. Counts of zero are left out, so a clean song reads "no problems". */
+export function midiCheckSummary(parseError: string, warnings: number, advice: number, failures: number): string {
+  if (parseError) return "the chart has an error";
+  const parts = [
+    warnings ? plural(warnings, "warning") : "",
+    advice ? plural(advice, "arrangement note") : "",
+    failures ? plural(failures, "late or failed cue") : "",
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "no problems";
 }

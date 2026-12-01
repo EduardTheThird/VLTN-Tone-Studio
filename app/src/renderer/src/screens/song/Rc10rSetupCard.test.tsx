@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { Rc10rSetupCard, rc10rSummary, type Rc10rSetupState } from "./Rc10rSetupCard";
+import { Rc10rSetupCard, rc10rSummary, transferText, type Rc10rSetupState } from "./Rc10rSetupCard";
 import { resolveDrums } from "@/song/band/drum-source";
 
 afterEach(cleanup);
@@ -41,7 +41,7 @@ it("marks missing cues and opens Details to build them", () => {
 it("marks an unconfirmed transfer", () => {
   show(ready({ transfer: "Needs transfer confirmation" }));
   expect(line("transfer").dataset.ok).toBe("false");
-  expect(line("transfer").textContent).toContain("Needs transfer confirmation");
+  expect(line("transfer").textContent).toContain("Confirm the transferred rhythm on the pedal");
   fireEvent.click(screen.getByRole("button", { name: "Confirm transfer…" }));
   expect(document.querySelector("details")!.open).toBe(true);
 });
@@ -90,6 +90,19 @@ it("summary follows resolveDrums", () => {
   expect(rc10rSummary({ choice: "both", drums: resolveDrums({ choice: "both", fallback: "original", hasRhythmCues: true, armed: true }) })).toBe(
     "Not ready: this song plays both drums, not the RC-10R",
   );
+});
+
+it("calls a song that plays its own drums a choice, not a fault", () => {
+  const choice = "original" as const;
+  expect(rc10rSummary({ choice, drums: resolveDrums({ choice, fallback: "original", hasRhythmCues: false, armed: false }) })).toBe(
+    "RC-10R not used: this song plays the original drums",
+  );
+});
+
+it("words the transfer state as the next step", () => {
+  expect(transferText("Needs export")).toBe("Export the rhythm, then confirm it on the pedal");
+  expect(transferText("Needs transfer confirmation")).toBe("Confirm the transferred rhythm on the pedal");
+  expect(transferText("Transfer confirmed")).toBe("Rhythm transferred and confirmed on the pedal");
 });
 
 it("marks a missing break assignment and opens the controls from the fix button", () => {
