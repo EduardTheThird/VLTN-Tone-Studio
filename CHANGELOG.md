@@ -4,6 +4,8 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+## [0.9.64] — 2026-12-01
+
 ### Added
 
 - The MIDI view opens with **This song on your rig**: one line each for the audio outputs, the MIDI output, Send cues and the RC-10R, a lamp for its state, and the one thing to do next. The headline says Ready, how many things to check, or what stops the song.
