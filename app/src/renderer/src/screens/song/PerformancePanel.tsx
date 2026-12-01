@@ -56,7 +56,10 @@ import { applyPartChoices, defaultPartChoices, muteSilencedParts, partKeysOf, pe
 import { PerformanceOutputs } from "./PerformanceOutputs";
 import { MixerInputs } from "./MixerInputs";
 import { PerformanceMidiSetup, SessionMidiHealth, setSendCues } from "./PerformanceMidiSetup";
-import { Rc10rSetupCard } from "./Rc10rSetupCard";
+import { drumsName, Rc10rSetupCard, transferText } from "./Rc10rSetupCard";
+import { SongReadinessList } from "./SongReadinessList";
+import { songReadiness } from "@/song/performance/song-readiness";
+import { useOutputSettings } from "@/song/audio/output-settings";
 import { Rc10rPedalPanel } from "./Rc10rPedalPanel";
 import { Rc10rReadDialog } from "./Rc10rReadDialog";
 import { rc10rSettingChecks, songRc10rExpectations, useRc10rPedalReading } from "@/song/band/rc10r-pedal-state";
@@ -98,6 +101,8 @@ import { useAudienceSettings } from "@/song/performance/audience-settings";
 import { useChartPage } from "@/song/performance/pdf/current-page";
 import { PerformanceViewSwitcher, readPerformanceView, savePerformanceView, type PerformanceView as ViewName } from "./PerformanceViews";
 import { ScreenBoundary } from "@/components/ScreenBoundary";
+
+const RC10R_ID = "boss-rc10r";
 
 function readNumber(raw: string, fallback: number, min: number, max: number): number {
   const n = raw === "" ? NaN : Number(raw);
@@ -774,12 +779,31 @@ function PerformanceView({ stage, setStage, shown, requestedView }: { stage: boo
   };
   const drumsChip = <DrumsChip choice={partChoice.drums} source={drums} fallbackWhy={fallbackReason(drums, outputConnected)} onOpen={openWhatPlays} />;
   /** A view's wrapper shows only when it is selected and stage mode is off. Stage mode hides every view except the reader. */
+  const transfer = rhythmTransferStatus(readSettings(key), (cueOptions.rhythmAutomation as { memory?: number } | undefined)?.memory ?? 1);
+  // Spec 198: the RC-10R cards only matter when the pedal is in My rig, the song has RC-10R cues, or the song chose pedal drums.
+  const rc10rRelevant = pedalSettings.owned.includes(RC10R_ID) || hasRhythmCues || partChoice.drums === "pedal" || partChoice.drums === "both";
+  const activeRoute = useOutputSettings((s) => s.activeRoute);
+  const readiness = songReadiness({
+    route: activeRoute,
+    hasCues: sessionCues.length > 0,
+    outputConnected,
+    outputName,
+    armed,
+    rc10r: {
+      relevant: rc10rRelevant,
+      notUsed: partChoice.drums !== "pedal" && partChoice.drums !== "both",
+      plays: drums.plays === "pedal" ? "RC-10R" : drumsName(partChoice.drums, drums),
+      fallback: isFallback(partChoice.drums, drums),
+      transferConfirmed: transfer === "Transfer confirmed",
+      transferText: transferText(transfer),
+    },
+  });
   const shownView = (name: ViewName) => (!stage && view === name ? "contents" : "none");
 
   return (
-    <section className="glass flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl" aria-label="Performance">
+    <section className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-seam" aria-label="Performance">
       {/* The scroll area ends where the transport bar starts, so the bar never covers the last card. */}
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1 pt-4 pb-5">
         <div style={{ display: stage ? "none" : "contents" }}>
           <ResumeBanner session={session} setStage={setStage} />
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -991,12 +1015,21 @@ function PerformanceView({ stage, setStage, shown, requestedView }: { stage: boo
         </div>
         <div style={{ display: shownView("midi") }}>
           <ScreenBoundary name="Performance MIDI">
+            <SongReadinessList
+              {...readiness}
+              onAction={(action) => {
+                if (action === "connect") void session.connectMidi();
+                else if (action === "send") setSendCues(session, true);
+                else if (action === "outputs") chooseView("setup");
+                else document.getElementById("rc10r-rig-settings")?.scrollIntoView({ block: "start" });
+              }}
+            />
             <SessionMidiHealth clickEnabled={metronome !== "off" || leadIn.countInBars > 0} session={session} firstBeat={firstBeat} pedalDrumsChosen={partChoice.drums === "pedal"} rigTempo={rigTempo} />
-            <div id="rc10r-rig-settings">
+            <div id="rc10r-rig-settings" hidden={!rc10rRelevant}>
               <Rc10rSetupCard
                 state={{
                   hasCues: hasRhythmCues,
-                  transfer: rhythmTransferStatus(readSettings(key), (cueOptions.rhythmAutomation as { memory?: number } | undefined)?.memory ?? 1),
+                  transfer,
                   outputName: outputConnected ? outputName : "",
                   armed,
                   choice: partChoice.drums,
