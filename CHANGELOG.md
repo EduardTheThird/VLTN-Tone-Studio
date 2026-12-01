@@ -4,6 +4,10 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+### Fixed
+
+- The MIDI click follows the audio output's own clock, like the MIDI cues, so a click and a cue on the same beat leave together and the click no longer runs ahead of the audio by the device's buffer.
+
 ## [0.9.62] — 2026-11-30
 
 ### Fixed
