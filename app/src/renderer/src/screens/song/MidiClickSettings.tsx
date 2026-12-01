@@ -39,7 +39,7 @@ export function useMidiClick(session: PerformanceSession, player: StemPlayer | n
   const active = settings.enabled && settings.portId !== "";
   useEffect(() => {
     if (!player) return;
-    player.setClickListener(active ? (event) => click.onClick(event, player.audioNow) : null, settings.alsoPlay);
+    player.setClickListener(active ? (event) => click.onClick(event, (audioTime) => player.clockOf(audioTime)) : null, settings.alsoPlay);
     player.onClicksStopped = active ? () => click.cancel() : null;
     return () => {
       player.setClickListener(null);

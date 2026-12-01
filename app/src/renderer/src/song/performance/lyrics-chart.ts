@@ -3,6 +3,7 @@
 
 import { readOptions, getSetting, setSetting } from "./settings";
 import type { LyricsOptions } from "./lyrics-options";
+import type { LineTiming } from "./lyrics-force-align";
 
 /**
  * `transcribed`: made by the transcriber and not touched since. `aligned`: the performer's own words, timed by the transcriber.
@@ -40,6 +41,46 @@ export function previousChartOf(options: Record<string, unknown>): PreviousChart
   return previous && typeof previous.text === "string" && previous.text.trim() ? { text: previous.text, source: chartSourceOf({ chartSource: previous.source }) } : null;
 }
 
+/**
+ * Where each line of a timed chart got its time (spec 189), keyed by the line exactly as the chart writes it (`[mm:ss.xx] words`). An
+ * edited line no longer matches its key, so it loses its mark: the performer has checked it.
+ */
+export type LyricTimings = Record<string, LineTiming>;
+
+const TIMINGS = new Set<string>(["aligned", "heard", "estimated"]);
+
+/** The line key: the LRC line without surrounding spaces. */
+export const lyricLineKey = (line: string): string => line.trim();
+
+export function lyricTimingsOf(options: Record<string, unknown>): LyricTimings {
+  const value = options.lyricTimings;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([, timing]) => typeof timing === "string" && TIMINGS.has(timing))) as LyricTimings;
+}
+
+/** The timings of a chart's sung lines, from the lines a run timed. Breaks carry no words and get no mark. */
+export function lyricTimings(chart: string, lines: readonly { text: string; timing: LineTiming }[]): LyricTimings {
+  const keys = chart.split(/\r?\n/).map(lyricLineKey);
+  const result: LyricTimings = {};
+  lines.forEach((line, index) => {
+    if (line.text && keys[index]) result[keys[index]] = line.timing;
+  });
+  return result;
+}
+
+/** The lines still worth a listen: placed between neighbours, or timed from the transcript rather than by their sound. */
+export const lineNeedsCheck = (timing: LineTiming | undefined): boolean => timing === "estimated" || timing === "heard";
+
+/** Removes one line's mark after the performer listened to it. The chart text is not touched. */
+export function markLyricLineChecked(songKey: string, line: string): void {
+  const options = readOptions<Record<string, unknown>>(songKey, {});
+  const timings = lyricTimingsOf(options);
+  const key = lyricLineKey(line);
+  if (!(key in timings)) return;
+  delete timings[key];
+  setSetting(songKey, ":options", JSON.stringify({ ...options, lyricTimings: timings }));
+}
+
 export function lyricsMadeRecord(options: LyricsOptions, at: string): LyricsMade {
   return { model: options.model, quality: options.quality, language: options.language, at };
 }
@@ -64,10 +105,13 @@ export function lrcTexts(lrc: string): string[] {
 export function withLyricsChart(
   options: Record<string, unknown>,
   previous: PreviousChart | null,
-  chart: { source: ChartSource; made?: LyricsMade },
+  chart: { source: ChartSource; made?: LyricsMade; timings?: LyricTimings },
 ): Record<string, unknown> {
   const next: Record<string, unknown> = { ...options, chartSource: chart.source };
   if (chart.made) next.lyricsMade = chart.made;
+  // A new chart has new lines, so marks for the old ones go.
+  if (chart.timings && Object.keys(chart.timings).length) next.lyricTimings = chart.timings;
+  else delete next.lyricTimings;
   if (previous && previous.text.trim()) next.previousChart = previous;
   return next;
 }
@@ -76,14 +120,14 @@ export function withLyricsChart(
 export function lyricsSaveValues(
   options: Record<string, unknown>,
   previousText: string,
-  chart: { text: string; source: ChartSource; made?: LyricsMade },
+  chart: { text: string; source: ChartSource; made?: LyricsMade; timings?: LyricTimings },
 ): Record<string, string> {
   const replaced = previousText.trim() && previousText !== chart.text ? { text: previousText, source: chartSourceOf(options) } : null;
   return { ":lyrics": chart.text, ":options": JSON.stringify(withLyricsChart(options, replaced, chart)) };
 }
 
 /** Saves a new lyrics chart on a song, keeping the chart it replaces. */
-export function saveLyricsChart(songKey: string, chart: { text: string; source: ChartSource; made?: LyricsMade }): void {
+export function saveLyricsChart(songKey: string, chart: { text: string; source: ChartSource; made?: LyricsMade; timings?: LyricTimings }): void {
   const values = lyricsSaveValues(readOptions<Record<string, unknown>>(songKey, {}), getSetting(songKey, ":lyrics"), chart);
   setSetting(songKey, ":lyrics", values[":lyrics"]);
   setSetting(songKey, ":options", values[":options"]);
@@ -104,6 +148,7 @@ export function restoreLyricsChart(songKey: string): boolean {
   const next: Record<string, unknown> = { ...options, chartSource: previous.source };
   delete next.previousChart;
   delete next.lyricsMade;
+  delete next.lyricTimings;
   setSetting(songKey, ":lyrics", previous.text);
   setSetting(songKey, ":options", JSON.stringify(next));
   return true;

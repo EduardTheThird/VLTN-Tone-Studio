@@ -5,7 +5,9 @@ import { create } from "zustand";
 import type { Rc10rPedalReading } from "@shared/host/rc10r";
 import { hasLoops, type Rc10rMemorySummary } from "@shared/rc10r-memory-map";
 import { checkRc10rSettings, type Rc10rExpectations, type Rc10rSettingCheck } from "@shared/rc10r-system";
-import type { RhythmControls } from "../performance/rhythm-automation";
+import { RHYTHM_CONTROLS, RHYTHM_PEDAL_ID, type RhythmControls } from "../performance/rhythm-automation";
+import { RHYTHM_BREAK_CC, RHYTHM_LEVEL_CC } from "../performance/rhythm-dynamics";
+import { DEFAULT_PEDAL_CHANNELS } from "../performance/pedal-profiles";
 
 const STORAGE_KEY = "vltn.rc10r.pedal.v1";
 
@@ -53,6 +55,32 @@ export function rc10rExpectations(controls: RhythmControls, uses: { break: boole
     ...(uses.break && controls.break !== undefined ? { rhythmBreak: controls.break } : {}),
     ...(uses.level && controls.level !== undefined ? { rhythmLevel: controls.level } : {}),
   };
+}
+
+/**
+ * What one song expects from the pedal, from the same controls its automatic cues are built with: the defaults, then the song's own saved
+ * controls, then the library's assignments. Break and level fall back to their default CCs, as the cues do, and count only when the
+ * song's managed rhythm cues send them.
+ */
+export function songRc10rExpectations(
+  layers: readonly (Partial<Record<keyof RhythmControls, unknown>> | undefined)[],
+  cues: readonly { managed?: string; label?: string }[],
+): Rc10rExpectations {
+  const controls: RhythmControls = {
+    channel: DEFAULT_PEDAL_CHANNELS[RHYTHM_PEDAL_ID],
+    ...Object.fromEntries(RHYTHM_CONTROLS.map(({ key, initial }) => [key, initial])),
+    break: RHYTHM_BREAK_CC,
+    level: RHYTHM_LEVEL_CC,
+  } as RhythmControls;
+  for (const layer of layers) {
+    for (const [key, value] of Object.entries(layer ?? {})) {
+      const number = Number(value);
+      // A missing or unreadable control keeps the layer below it.
+      if (value !== undefined && value !== null && value !== "" && Number.isInteger(number)) controls[key as keyof RhythmControls] = number;
+    }
+  }
+  const sends = (label: string) => cues.some((cue) => cue.managed === "rhythm" && !!cue.label?.startsWith(label));
+  return rc10rExpectations(controls, { break: sends("RC-10R: Rhythm break"), level: sends("RC-10R: Rhythm level") });
 }
 
 /** Checks against the saved reading, or null when the pedal's settings have not been read. */

@@ -171,4 +171,33 @@ it("times pasted lyrics from the heard word timings and keeps the typed words", 
   await act(async () => FakeWorker.current.onmessage?.({ data: { error: "offline" } }));
   await waitFor(() => expect(localStorage.getItem("song:lyrics")).toBe("[00:02.00] Hold on\n[00:06.00] I'm coming"));
   expect(screen.getByText(/The aligner did not run \(offline\)/)).toBeTruthy();
+  // Both lines were timed from the transcript, so both are marked for a listen.
+  await waitFor(() => expect(JSON.parse(localStorage.getItem("song:options") ?? "{}").lyricTimings).toEqual({ "[00:02.00] Hold on": "heard", "[00:06.00] I'm coming": "heard" }));
+  expect(screen.getByText(/2 lines to check/)).toBeTruthy();
+});
+
+it("marks the lines to check, counts them, and clears a mark when checked or when the line is edited", async () => {
+  const chart = "[00:01.00] Placed by sound\n[00:05.50] Sits between\n[00:09.00] From the transcript";
+  setSetting("song", ":lyrics", chart);
+  setSetting(
+    "song",
+    ":options",
+    JSON.stringify({
+      chartSource: "aligned",
+      lyricTimings: { "[00:01.00] Placed by sound": "aligned", "[00:05.50] Sits between": "estimated", "[00:09.00] From the transcript": "heard" },
+    }),
+  );
+  render(<LyricsTrack audio={audio} storageKey="song" />);
+  expect(screen.getByText(/2 lines to check/)).toBeTruthy();
+  expect(screen.getByText("check")).toBeTruthy();
+  expect(screen.getByText("transcript")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Mark “Placed by sound” checked" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Mark “Sits between” checked" }));
+  expect(screen.queryByText("check")).toBeNull();
+  expect(screen.getByText(/1 line to check/)).toBeTruthy();
+
+  fireEvent.change(screen.getByLabelText("Lyrics text track editor"), { target: { value: chart.replace("[00:09.00] From", "[00:09.40] From") } });
+  await waitFor(() => expect(screen.queryByText("transcript")).toBeNull());
+  expect(screen.queryByText(/to check/)).toBeNull();
 });

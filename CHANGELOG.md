@@ -4,6 +4,18 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+## [0.9.63] — 2026-12-01
+
+### Added
+
+- After you time pasted lyrics, the lyrics view marks the lines worth a listen: “check” for a line that sits between its neighbours and “transcript” for one timed from the transcript rather than placed by its sound, with a count above the lyrics. Mark a line checked once you have listened, or edit it and its mark goes.
+- Check playlist compares the RC-10R's settings, as last read from the pedal, with every song that uses RC-10R drums: a control channel or rhythm CC that does not match, or a break or level CC that is OFF while the song's cues send it, is a warning on that song. It asks you to read the pedal when it never was, and gives the date of a reading older than a week.
+
+### Fixed
+
+- The RC-10R drums card now checks the pedal's Rhythm break and Rhythm level CCs whenever the song's cues send them. Before, it only checked them when you had assigned your own CC numbers.
+- The MIDI click follows the audio output's own clock, like the MIDI cues, so a click and a cue on the same beat leave together and the click no longer runs ahead of the audio by the device's buffer.
+
 ## [0.9.62] — 2026-11-30
 
 ### Fixed

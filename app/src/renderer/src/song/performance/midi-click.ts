@@ -98,13 +98,16 @@ export class MidiClick {
 
   constructor(private deps: MidiClickDeps) {}
 
-  /** Handles one click from the player: `audioNow` is the audio clock at this moment, to turn the click's audio time into clock time. */
-  onClick(click: ClickEvent, audioNow: number): void {
+  /**
+   * Handles one click from the player. `clockOf` maps an audio time to the MIDI clock: the player's output-clock mapping (spec 190),
+   * the same one the cues use, so a click and a cue on one beat leave together.
+   */
+  onClick(click: ClickEvent, clockOf: (audioTime: number) => number): void {
     const settings = this.deps.settings();
     if (!settings.enabled || !settings.portId) return;
     const port = this.deps.output(settings.portId);
     if (!port || port.state === "disconnected") return;
-    const due = this.deps.now() + (click.when - audioNow) * 1000 + settings.offsetMs;
+    const due = clockOf(click.when) + settings.offsetMs;
     const session = this.session ?? this.begin(port, settings.portId);
     if (!session) return;
     this.lastClick = this.deps.now();

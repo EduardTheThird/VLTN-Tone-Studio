@@ -3,7 +3,7 @@ import type { PcmAudio } from "../types";
 import { pastedLines } from "./lyrics-align";
 import { LyricsCancelled, transcribeLyrics } from "./lyrics-run";
 import { noSingingMessage } from "./lyrics-passes";
-import { lyricsMadeRecord, saveLyricsChart } from "./lyrics-chart";
+import { lyricsMadeRecord, lyricTimings, saveLyricsChart } from "./lyrics-chart";
 import { flushSettings } from "./settings";
 import { type LyricsOptions } from "./lyrics-options";
 import { lyricsOptions } from "./lyrics-song-options";
@@ -79,7 +79,8 @@ export async function generateLyrics(key: string, audio: PcmAudio, options: Lyri
     update(task, { text: result.text, status });
     try {
       const made = lyricsMadeRecord(options, new Date().toISOString());
-      for (const alias of task.keys) saveLyricsChart(alias, { text: result.text, source: lines ? "aligned" : "transcribed", made });
+      const timings = result.lines ? lyricTimings(result.text, result.lines) : undefined;
+      for (const alias of task.keys) saveLyricsChart(alias, { text: result.text, source: lines ? "aligned" : "transcribed", made, timings });
       await flushSettings();
     } catch (e) {
       update(task, { error: `${lines ? "Lyrics timed" : "Lyrics generated"}, but saving failed: ${String(e)}. Export a copy.` });

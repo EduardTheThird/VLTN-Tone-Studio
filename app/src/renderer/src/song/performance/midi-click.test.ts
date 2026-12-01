@@ -18,6 +18,9 @@ const settings = (patch: Partial<MidiClickSettings> = {}): MidiClickSettings => 
 });
 const beat = (n: number, when = 10, sound: ClickEvent["sound"] = "sticks"): ClickEvent => ({ when: when + n * 0.5, beat: n, beats: 4, sound });
 
+/** The two-read mapping of an audio clock that reads `audioNow` at this moment, on the rig's MIDI clock. */
+const twoReads = (audioNow: number) => (audioTime: number) => performance.now() + 1000 + (audioTime - audioNow) * 1000;
+
 /** A fake scheduler that sends every timed message at once, as the worker would when it is due. */
 function rig(initial: MidiClickSettings) {
   const drums: ClickPort & { sent: [number[], number | undefined][] } = {
@@ -80,7 +83,7 @@ it("reads saved settings with every value checked", () => {
 it("sends each count-in beat as note on and off on channel 10 at the beat time plus the offset, to the chosen output only", () => {
   const r = rig(settings({ offsetMs: 40 }));
   // The audio clock reads 10 now, so a beat at audio time 10.5 is half a second from now on the MIDI clock.
-  for (let n = 0; n < 4; n++) r.click.onClick(beat(n), 10);
+  for (let n = 0; n < 4; n++) r.click.onClick(beat(n), twoReads(10));
   const now = performance.now() + 1000;
   expect(r.starts).toHaveBeenCalledTimes(1);
   expect(r.drums.sent.map(([bytes]) => bytes)).toEqual([
@@ -102,11 +105,11 @@ it("sends each count-in beat as note on and off on channel 10 at the beat time p
 
 it("sends nothing when the setting is off, no output is chosen, or the output is gone", () => {
   const off = rig(settings({ enabled: false }));
-  off.click.onClick(beat(0), 10);
+  off.click.onClick(beat(0), twoReads(10));
   const none = rig(settings({ portId: "" }));
-  none.click.onClick(beat(0), 10);
+  none.click.onClick(beat(0), twoReads(10));
   const gone = rig(settings({ portId: "missing" }));
-  gone.click.onClick(beat(0), 10);
+  gone.click.onClick(beat(0), twoReads(10));
   for (const r of [off, none, gone]) {
     expect(r.starts).not.toHaveBeenCalled();
     expect(r.drums.sent).toEqual([]);
@@ -115,17 +118,26 @@ it("sends nothing when the setting is off, no output is chosen, or the output is
 
 it("keeps the worker's session alive with a heartbeat, closes it when the clicks stop, and releases held notes on cancel", () => {
   const r = rig(settings());
-  r.click.onClick(beat(0), 10);
+  r.click.onClick(beat(0), twoReads(10));
   vi.advanceTimersByTime(200);
   expect(r.syncs.mock.calls.length).toBeGreaterThanOrEqual(3);
   vi.advanceTimersByTime(4000);
   expect(r.stop).toHaveBeenCalledTimes(1);
   // A note-on still open when playback is cut gets its note-off at once.
   const c = rig(settings());
-  c.click.onClick(beat(0), 10);
+  c.click.onClick(beat(0), twoReads(10));
   c.drums.sent.length = 0;
   (c.click as unknown as { held: Map<string, ClickPort> }).held.set("9:37", c.drums);
   c.click.cancel();
   expect(c.stop).toHaveBeenCalled();
   expect(c.drums.sent).toEqual([[[137, 37, 0], undefined]]);
+});
+
+it("puts each click at the player's output-clock time for its beat, plus the offset", () => {
+  const r = rig(settings({ offsetMs: 5 }));
+  // The output clock maps audio time 10.5 to 12 ms later than the two reads would, as the output latency does.
+  const clockOf = (audioTime: number) => 50_000 + audioTime * 1000 + 12;
+  r.click.onClick(beat(1), clockOf);
+  expect(r.timed[0].due).toBe(50_000 + 10_500 + 12 + 5);
+  expect(r.drums.sent[0][1]).toBe(50_000 + 10_500 + 12 + 5 - 1000);
 });

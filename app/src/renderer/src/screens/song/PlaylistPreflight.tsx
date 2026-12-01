@@ -1,4 +1,5 @@
 import { gpReceiveChannel, ownedPedalChannels, rigChannelIssues, type RigChannelIssue } from "@/song/performance/my-rig";
+import { useRc10rPedalReading } from "@/song/band/rc10r-pedal-state";
 import { bindingRisks, drivenChannels } from "@/song/performance/binding-safety";
 import { manualPresetProfiles } from "@/song/performance/pedal-preset-names";
 import { withToneWarnings } from "@/song/performance/tone-preflight";
@@ -187,6 +188,7 @@ export function PlaylistPreflight({
         rigLibrary: pedals,
         rhythmControls: rhythmControlOverrides(pedals),
         cuesArmed: useSongLibrary.getState().midiSession?.armed,
+        rc10rReading: useRc10rPedalReading.getState().saved,
       });
       // Reading the tone files is asynchronous, so the song's own checks are done first and the tone warnings are added to them.
       const [withTones, routes] = await Promise.all([
