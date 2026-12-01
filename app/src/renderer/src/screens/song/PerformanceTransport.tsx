@@ -1,5 +1,4 @@
 import type { ClockSource } from "@/song/performance/beat-clock";
-import { PreparePedalsButton } from "./PreparePedalsButton";
 import { SongPreparationStatus } from "./SongPreparationStatus";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -16,7 +15,6 @@ import { ClickSoundOptions } from "./ClickSoundOptions";
 import { ClickSampleSettings, useClickSampleSync } from "./ClickSampleSettings";
 import { MidiClickSettingsView, useMidiClick } from "./MidiClickSettings";
 import { parseSeconds } from "./format";
-import { ClockOverDuration, PositionSlider } from "./PlaybackDisplay";
 import { BeatIndicator } from "./BeatIndicator";
 import { HelpNote } from "@/components/ui/help-note";
 import { useMyRigMode } from "@/state/my-rig-mode";
@@ -148,10 +146,8 @@ export function PerformanceTransport({
   const starting = useSession(session, (s) => s.starting);
   const rhythmRestart = useSession(session, (s) => s.rhythmRestart);
   const queued = useSession(session, (s) => s.queued);
-  const parseError = useSession(session, (s) => s.parseError);
   const tempoOnStart = useSession(session, (s) => s.tempoOnStart);
   const clock = useSession(session, (s) => s.clock);
-  const duration = player?.duration ?? 0;
   const { firstBeat, onFirstBeat } = metronome;
   // The set is playing, but this song's entry asks to wait for Play, so nothing has started it yet.
   const waitingForPlay = library.playlistPlaying && !playing && library.queueOverrides[library.position]?.autoplay === false;
@@ -199,7 +195,7 @@ export function PerformanceTransport({
         disabled={playing || !player}
         onClick={() => void player?.previewClicks("metronome")}
       >
-        Listen
+        Hear click
       </Button>
       <span>
         Count-in{" "}
@@ -217,7 +213,7 @@ export function PerformanceTransport({
         </select>
       </span>
       <label>
-        <span className="sr-only">Count-in sound</span>
+        Count-in sound{" "}
         <select
           aria-label="Count-in sound"
           className={field}
@@ -241,7 +237,7 @@ export function PerformanceTransport({
         disabled={playing || !player}
         onClick={() => void player?.previewClicks("countIn")}
       >
-        Listen
+        Hear count-in
       </Button>
       <details className="relative">
         <summary className="cursor-pointer">Metronome settings</summary>
@@ -415,6 +411,10 @@ export function PerformanceTransport({
           </HelpNote>
         </div>
       </details>
+    </>
+  );
+  const clockControls = (
+    <>
       <label>
         <input
           type="checkbox"
@@ -515,44 +515,44 @@ export function PerformanceTransport({
       {queued && library.notice === "Playlist finished." && <p role="status">Playlist finished.</p>}
       <SongPreparationStatus session={session} />
       {rhythmRestart && <p role="status">RC-10R needs a restart to align its drums. Play from beginning.</p>}
-      <div className="flex flex-wrap items-center gap-3">
-        <PreparePedalsButton session={session} />
-        {rhythmRestart && (
-          <Button disabled={!player || library.busy || starting || stage} onClick={() => void session.playFromBeginning()}>
-            Play from beginning
-          </Button>
-        )}
-        <Button
-          disabled={!player || !!parseError || library.busy}
-          onClick={() => (playing ? session.pause() : starting ? session.cancelStart() : session.startPlayback())}
-        >
-          {playing ? "Pause" : starting ? "Cancel start" : queued && (library.queue.length > 1 || !!library.playingSet) ? "Play playlist" : "Play song"}
-        </Button>
-        <Button variant="outline" disabled={!player || stage} onClick={() => void session.seek(0)}>
-          Rewind
-        </Button>
-        <ClockOverDuration plain duration={duration} />
-        <PositionSlider label="Song position" duration={duration} onSeek={(value) => void session.seek(value)} />
-        {!source && <span>Open a song in Stems to perform.</span>}
-        <div className="ml-auto flex flex-wrap items-center gap-3 text-sm">
-          <label>
-            Song BPM <BpmField bpm={bpm} disabled={playing} onBpm={onBpm} />
-          </label>
-          {onConfirmTempo && (
-            <Button variant="outline" size="sm" disabled={playing} aria-label="Keep this tempo" title="Keep this tempo: analysing again will not change it." onClick={onConfirmTempo}>
-              This is right
+      {(rhythmRestart || !source) && (
+        <div className="flex flex-wrap items-center gap-3">
+          {rhythmRestart && (
+            <Button disabled={!player || library.busy || starting || stage} onClick={() => void session.playFromBeginning()}>
+              Play from beginning
             </Button>
           )}
-          {drumsChip}
+          {!source && <span>Open a song in Stems to perform.</span>}
+        </div>
+      )}
+      {/* Three groups in a fixed order: what the song's tempo is, what the click does, and the MIDI clock.
+          Play, rewind and the position live in the transport bar at the bottom. */}
+      <div className="flex flex-wrap items-start gap-x-8 gap-y-4 text-sm">
+        <ControlGroup label="Tempo">
+          <label className="flex items-center gap-2">
+            <span className="sr-only">Song BPM</span>
+            <BpmField bpm={bpm} disabled={playing} onBpm={onBpm} />
+            <span className="text-silkscreen-3">BPM</span>
+          </label>
+          <Button variant="outline" size="sm" disabled={playing} title="Tap the tempo (T). Sets the song BPM while stopped." onClick={onTap}>
+            Tap tempo
+          </Button>
           {onDetect && (
-            <Button variant="outline" disabled={detectDisabled} title="Detect the tempo from the audio" onClick={onDetect}>
+            <Button variant="outline" size="sm" disabled={detectDisabled} title="Detect the tempo from the audio" onClick={onDetect}>
               {detecting ? "Detecting…" : "Detect"}
             </Button>
           )}
+          {onConfirmTempo && (
+            <Button variant="ghost" size="sm" disabled={playing} aria-label="Keep this tempo" title="Keep this tempo: analysing again will not change it." onClick={onConfirmTempo}>
+              Confirm {tempoLabel(bpm)}
+            </Button>
+          )}
+          <BeatIndicator bpm={bpm} beats={metronome.beats} firstBeat={metronome.firstBeat} />
           {beatHint && (
             <>
               <Button
                 variant="outline"
+                size="sm"
                 disabled={detectDisabled || playing}
                 title={`Find the beat again from ${beatHint.bpm} BPM, so the click lines up with the recording`}
                 onClick={() => beatHint.onFind(keepExact)}
@@ -565,22 +565,40 @@ export function PerformanceTransport({
               </label>
             </>
           )}
-          <Button variant="outline" disabled={playing} title="Tap the tempo (T). Sets the song BPM while stopped." onClick={onTap}>
-            Tap tempo
-          </Button>
-          <BeatIndicator bpm={bpm} beats={metronome.beats} firstBeat={metronome.firstBeat} />
-          {myRig ? (
-            <details aria-label="Click & clock" className="w-full">
-              <summary className="cursor-pointer">
-                Click & clock: {clickSummary(metronome.metronome, countInBars, clock, timecodeOn)}
-              </summary>
-              <div className="mt-2 flex flex-wrap items-center gap-3">{clickControls}</div>
+        </ControlGroup>
+        {myRig ? (
+          <ControlGroup label="Click">
+            <details aria-label="Click & clock">
+              <summary className="cursor-pointer">{clickSummary(metronome.metronome, countInBars, clock, timecodeOn)}</summary>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                {clickControls}
+                {clockControls}
+              </div>
             </details>
-          ) : (
-            clickControls
-          )}
-        </div>
+          </ControlGroup>
+        ) : (
+          <>
+            <ControlGroup label="Click">{clickControls}</ControlGroup>
+            <ControlGroup label="MIDI clock">{clockControls}</ControlGroup>
+          </>
+        )}
+        {drumsChip && <ControlGroup label="Drums">{drumsChip}</ControlGroup>}
       </div>
     </>
   );
+}
+
+/** A labelled group of Play view controls. The label sits above the controls so the row never reflows around it. */
+function ControlGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="flex min-w-0 flex-col gap-1.5">
+      <span className="text-xs font-semibold text-silkscreen-3">{label}</span>
+      <div className="flex flex-wrap items-center gap-2.5">{children}</div>
+    </div>
+  );
+}
+
+function tempoLabel(bpm: number | string): string {
+  const value = Number(bpm);
+  return Number.isFinite(value) && value > 0 ? `${Math.round(value * 10) / 10} BPM` : "tempo";
 }
