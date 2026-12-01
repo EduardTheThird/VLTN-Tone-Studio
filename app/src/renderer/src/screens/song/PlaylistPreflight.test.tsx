@@ -101,7 +101,7 @@ it("puts errors before performance warnings and counts rig channel warnings in t
   ]);
   render(<PlaylistPreflight ids={["one", "missing"]} disabled={false} revision={1} songs={[]} />);
   fireEvent.click(screen.getByText("Check playlist"));
-  await waitFor(() => expect(screen.getByText(/2 entries checked · 1 errors · 4 performance warnings · 1 arrangement notes/)).toBeTruthy());
+  await waitFor(() => expect(screen.getByText(/2 entries checked · 1 error · 4 performance warnings · 1 arrangement note/)).toBeTruthy());
   const rig = screen.getByRole("region", { name: "Rig channel warnings" });
   expect(within(rig).getByText(/MIDI channel 1 is shared by Valeton GP-180, Strymon TimeLine/)).toBeTruthy();
   // The default CC 80 Play or pause binding listens on every channel, including the rig's.
@@ -119,7 +119,7 @@ it("puts errors before performance warnings and counts rig channel warnings in t
 it("automatically checks after an upgrade and offers the full report", async () => {
   api.preflight.mockResolvedValue([{ id: "missing", errors: ["Song is missing from the library."] }]);
   render(<PlaylistPreflight ids={["missing"]} disabled={false} revision={1} songs={[]} autoStart compact />);
-  await screen.findByText("1 entries checked · 1 errors · 0 performance warnings · 0 arrangement notes");
+  await screen.findByText("1 entry checked · 1 error · 0 performance warnings · 0 arrangement notes");
   expect(api.preflight).toHaveBeenCalledOnce();
   expect(screen.queryByText("Song is missing from the library.")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Open full report" }));
@@ -133,7 +133,7 @@ it("requests full checksum verification and counts warnings from live routes", a
   expect(await screen.findByRole("region", { name: "Verified show routes" })).toBeTruthy();
   expect(api.preflight).toHaveBeenCalledWith(["one"], true);
   // The live route warning plus the missing line check.
-  expect(screen.getByText(/1 entries checked · 1 errors · 2 performance warnings/)).toBeTruthy();
+  expect(screen.getByText(/1 entry checked · 1 error · 2 performance warnings/)).toBeTruthy();
   expect(screen.getByText(/No line check in the last 12 hours/)).toBeTruthy();
   expect(screen.getByText(/source.flac: checksum mismatch/)).toBeTruthy();
 });

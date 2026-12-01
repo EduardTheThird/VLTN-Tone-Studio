@@ -169,7 +169,7 @@ export function SongKey({
       {/* Confirming the estimate keeps it as the song's key: re-analysis then reports a different reading instead of replacing it. */}
       {!override && estimate && SONG_KEYS.includes(estimate.name) && (
         <Button type="button" size="sm" variant="outline" aria-label="Keep this key" onClick={() => setOverride(estimate.name)}>
-          This is right
+          Confirm {estimate.name}
         </Button>
       )}
       {override && estimate && estimate.name !== override && SONG_KEYS.includes(estimate.name) && (
