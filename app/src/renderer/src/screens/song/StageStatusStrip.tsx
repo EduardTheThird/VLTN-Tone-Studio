@@ -22,6 +22,7 @@ import { BeatIndicator, useBeatIndex, useBeatLit, type BeatGrid } from "./BeatIn
 import { clock } from "./format";
 import { ClockOverDuration } from "./PlaybackDisplay";
 import { sectionColours } from "./section-colours";
+import { needsPerformanceMidi } from "@/song/performance/song-readiness";
 
 /** The reader's settings that the "⋯" menu holds in stage mode. */
 export interface StageControls {
@@ -119,39 +120,41 @@ function stageReadiness(options: {
   error: string;
   loaded: boolean;
   routingIssue: boolean;
+  routingChecked: boolean;
   expectsMidi: boolean;
   connected: boolean;
   armed: boolean;
   late: string;
   resynced: boolean;
 }) {
-  const { error, loaded, routingIssue, expectsMidi, connected, armed, late, resynced } = options;
+  const { error, loaded, routingIssue, routingChecked, expectsMidi, connected, armed, late, resynced } = options;
   const warning = "bg-amber-400";
   const ready = "bg-emerald-500";
   if (error) return { dot: "bg-red-500", word: "Problem", why: error };
   if (!loaded) return { dot: "bg-silkscreen-3", word: "Load a song", why: "" };
   if (routingIssue) return { dot: warning, word: "Check audio outputs", why: "" };
-  if (!expectsMidi) return { dot: ready, word: "Audio ready", why: "" };
-  if (!connected) return { dot: warning, word: "No MIDI", why: "Connect the song’s MIDI output" };
-  if (!armed) return { dot: warning, word: "Cues off", why: "Cues disarmed" };
+  if (expectsMidi && !connected) return { dot: warning, word: "No MIDI", why: "Connect the song’s MIDI output" };
+  if (expectsMidi && !armed) return { dot: warning, word: "Cues off", why: "Cues disarmed" };
   if (late) return { dot: warning, word: "MIDI degraded", why: late };
+  if (!routingChecked) return { dot: "bg-silkscreen-3", word: "Audio not checked", why: "" };
+  if (!expectsMidi) return { dot: ready, word: "Audio ready", why: "" };
   return { dot: ready, word: resynced ? "MIDI resynced" : "Ready", why: "" };
 }
 
-function Health({ session, reason, routingIssue }: { session: PerformanceSession; reason: string; routingIssue: boolean }) {
+function Health({ session, reason, routingIssue, routingChecked }: { session: PerformanceSession; reason: string; routingIssue: boolean; routingChecked: boolean }) {
   const output = useSession(session, selectOutput);
   const armed = useSession(session, selectArmed);
   const loaded = useSession(session, (s) => s.player !== null);
-  const expectsMidi = useSession(session, (s) =>
-    s.clock || s.tempoOnStart || s.timecode?.enabled || s.cues.some((cue) => cue.messages.length > 0),
-  );
+  const expectsMidi = useSession(session, (s) => needsPerformanceMidi({
+    hasCues: s.cues.some((cue) => cue.messages.length > 0), clock: s.clock, tempoOnStart: s.tempoOnStart, timecode: s.timecode?.enabled,
+  }));
   const error = useSession(session, (s) => s.error || s.parseError);
   const lateNotice = useSession(session, (s) => s.lateNotice);
   const late = lateNotice && lateNotice.dropped > 0
     ? `${lateNotice.dropped} late MIDI command${lateNotice.dropped === 1 ? "" : "s"} dropped`
     : "";
   const state = stageReadiness({
-    error, loaded, routingIssue, expectsMidi: Boolean(expectsMidi), connected: output?.state === "connected",
+    error, loaded, routingIssue, routingChecked, expectsMidi, connected: output?.state === "connected",
     armed, late, resynced: Boolean(lateNotice?.resynced),
   });
   const why = [state.why, reason].filter(Boolean).join(" · ");
@@ -184,6 +187,7 @@ export function StageStatusStrip({
   title,
   setPosition,
   nextTitle,
+  betweenSongs = false,
   duration,
   grid,
   beat,
@@ -197,8 +201,9 @@ export function StageStatusStrip({
   title: string;
   /** "2 / 6" while a set plays */
   setPosition: string | null;
-  /** The song that plays next, shown in place of the section while a set card is up */
+  /** The song that plays next. */
   nextTitle: string | null;
+  betweenSongs?: boolean;
   duration: number;
   grid: AnalysedGrid | null;
   beat: BeatGrid;
@@ -235,17 +240,18 @@ export function StageStatusStrip({
         </p>
         {setPosition && <p className="text-sm text-silkscreen-3">{setPosition}</p>}
       </div>
-      {nextTitle ? <p className="text-2xl font-bold">Next: {nextTitle}</p> : (
+      {!betweenSongs && (
         <div className="min-w-0">
           <SectionNow session={session} sections={ordered} />
           {rigNext}
         </div>
       )}
-      {!nextTitle && (
+      {!betweenSongs && (
         <span className="[@media(max-height:719px)]:hidden">
           <BarsLeft sections={ordered} grid={grid} />
         </span>
       )}
+      {nextTitle && <p className="min-w-0 text-xl font-semibold">Next: {nextTitle}</p>}
       <BarBeat grid={grid} beat={beat} />
       <ScheduledCue patches={patches} />
       {!!activeRoute?.warnings.length && (
@@ -253,7 +259,7 @@ export function StageStatusStrip({
           {activeRoute.warnings.join(" ")} Main: {activeRoute.main} · Click: {activeRoute.click}
         </p>
       )}
-      <Health session={session} reason={notices} routingIssue={!!activeRoute?.warnings.length} />
+      <Health session={session} reason={notices} routingIssue={!!activeRoute?.warnings.length} routingChecked={!!activeRoute && activeRoute.main !== "Unverified"} />
       <div className="ml-auto flex items-center gap-2">
         {speedNote && <span className="rounded-md border border-seam px-2 py-1 text-sm tabular-nums">{speedNote}</span>}
         {extra}

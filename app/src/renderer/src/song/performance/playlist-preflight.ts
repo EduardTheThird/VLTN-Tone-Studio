@@ -20,6 +20,7 @@ import type { MidiMacro } from "./midi-macros";
 import { parseSections } from "./sections";
 import { midiFileFromOptions } from "./smf";
 import { songCues } from "./song-cues";
+import { needsPerformanceMidi } from "./song-readiness";
 import { playedTrimStart, storedShape } from "./song-shape";
 import { playRange } from "./transition";
 import { clampSpeed, effectiveBpm } from "./speed";
@@ -72,6 +73,7 @@ export function playlistPreflight(
     tempoOnStart: boolean;
     tempoChannel: number;
     outputName?: string;
+    timecode?: boolean;
     pedals: PreflightOptions["pedals"];
     /** The GP-150 / GP-180 preset names as last known, to warn about a cue that recalls a preset which has changed. */
     presetNames?: PreflightOptions["presetNames"];
@@ -138,6 +140,9 @@ export function playlistPreflight(
       const tempoOnStart = rigTempo?.gpTempo ?? config.tempoOnStart;
       const tempoChannel = rigTempo?.gpChannel ?? config.tempoChannel;
       const clock = rigTempo?.clock ?? options.clock === true;
+      if (!config.outputName && !config.tempoOnStart && needsPerformanceMidi({ hasCues: false, clock, tempoOnStart, timecode: config.timecode })) {
+        warnings.push("This song sends MIDI timing but has no saved MIDI output. Select and arm the intended output before performing.");
+      }
       const raw = song.settings[":bpm"];
       const bpm = raw ? Number(raw) : 120;
       if (!raw) warnings.push("No saved BPM; playback defaults to 120. Confirm the recording tempo.");

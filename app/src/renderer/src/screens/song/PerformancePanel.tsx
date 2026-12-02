@@ -786,6 +786,9 @@ function PerformanceView({ stage, setStage, shown, requestedView }: { stage: boo
   const readiness = songReadiness({
     route: activeRoute,
     hasCues: sessionCues.length > 0,
+    clock,
+    tempoOnStart,
+    timecode: timecode.enabled,
     outputConnected,
     outputName,
     armed,
@@ -1140,7 +1143,7 @@ function PerformanceView({ stage, setStage, shown, requestedView }: { stage: boo
         <div style={{ display: shownView("setup") }}>
           <ScreenBoundary name="Performance setup">
             <p className="text-xs text-silkscreen-3">These settings apply to every song.</p>
-            <PerformanceOutputs player={player} reveal={requestedView === "setup"} clickEnabled={metronome !== "off" || leadIn.countInBars > 0} />
+            <PerformanceOutputs player={player} reveal={requestedView === "setup" || view === "setup"} clickEnabled={metronome !== "off" || leadIn.countInBars > 0} />
             <MixerInputs session={session} songTitle={savedSong?.title || source?.name || ""} setPosition={queued ? library.position : undefined} />
             <AudienceSettings />
             <BandSyncSettings />

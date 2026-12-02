@@ -1,7 +1,16 @@
 // "This song on your rig" (spec 198): one list that answers whether the song will work tonight, built from checks that already exist
 // (the output route, the MIDI output, Send cues, the RC-10R card's state). Pure, so the MIDI view and its tests read the same rows.
 
-export type ReadinessState = "ready" | "attention" | "blocking" | "neutral";
+export type ReadinessState = "ready" | "attention" | "blocking" | "neutral" | "unchecked";
+
+export function needsPerformanceMidi({ hasCues, clock, tempoOnStart, timecode }: {
+  hasCues: boolean;
+  clock?: boolean;
+  tempoOnStart?: boolean;
+  timecode?: boolean;
+}): boolean {
+  return hasCues || !!clock || !!tempoOnStart || !!timecode;
+}
 
 export interface ReadinessRow {
   id: "audio" | "midi" | "send" | "rc10r";
@@ -17,6 +26,9 @@ export interface ReadinessInput {
   route: { main: string; click: string; clickMuted: boolean; warnings: readonly string[] } | null;
   /** The song sends MIDI cues (chart commands, MIDI file or RC-10R cues). */
   hasCues: boolean;
+  clock?: boolean;
+  tempoOnStart?: boolean;
+  timecode?: boolean;
   outputConnected: boolean;
   outputName: string;
   armed: boolean;
@@ -37,8 +49,8 @@ export function songReadiness(input: ReadinessInput): { headline: string; rows: 
   const rows: ReadinessRow[] = [];
   const { route } = input;
   rows.push(
-    !route
-      ? { id: "audio", label: "Audio outputs", state: "neutral", text: "Shown once the song has played", action: "outputs" }
+    !route || (route.main === "Unverified" && !route.warnings.length)
+      ? { id: "audio", label: "Audio outputs", state: "unchecked", text: "Not checked. Test your routes in Outputs.", action: "outputs" }
       : route.warnings.length
         ? { id: "audio", label: "Audio outputs", state: "attention", text: route.warnings.join(" "), action: "outputs" }
         : {
@@ -49,7 +61,7 @@ export function songReadiness(input: ReadinessInput): { headline: string; rows: 
             action: "outputs",
           },
   );
-  const needsMidi = input.hasCues || (input.rc10r.relevant && !input.rc10r.notUsed);
+  const needsMidi = needsPerformanceMidi(input) || (input.rc10r.relevant && !input.rc10r.notUsed);
   if (!needsMidi) rows.push({ id: "midi", label: "MIDI output", state: "neutral", text: "This song sends no MIDI" });
   else if (!input.outputConnected) rows.push({ id: "midi", label: "MIDI output", state: "blocking", text: "No MIDI output connected", action: "connect" });
   else rows.push({ id: "midi", label: "MIDI output", state: "ready", text: input.outputName });
@@ -68,6 +80,6 @@ export function songReadiness(input: ReadinessInput): { headline: string; rows: 
     ? `Not ready: ${blocking.text.charAt(0).toLowerCase()}${blocking.text.slice(1)}`
     : attention
       ? `${attention} ${attention === 1 ? "thing" : "things"} to check`
-      : "Ready";
+      : rows.some((row) => row.state === "unchecked") ? "Not checked" : "Ready";
   return { headline, rows };
 }

@@ -26,6 +26,17 @@ describe("songReadiness", () => {
     expect(row(input, "midi")).toMatchObject({ state: "blocking", action: "connect" });
   });
 
+  it("leaves an untested audio route unchecked", () => {
+    const result = songReadiness({ ...base, route: null });
+    expect(result.headline).toBe("Not checked");
+    expect(result.rows[0]).toMatchObject({ id: "audio", state: "unchecked" });
+  });
+
+  it.each(["clock", "timecode", "tempoOnStart"] as const)("requires MIDI for %s without authored cues", (option) => {
+    const result = songReadiness({ ...base, hasCues: false, outputConnected: false, [option]: true });
+    expect(result.rows.find(({ id }) => id === "midi")?.state).toBe("blocking");
+  });
+
   it("asks to turn on Send cues when the output is there but disarmed", () => {
     const input = { ...base, armed: false };
     expect(row(input, "send")).toMatchObject({ state: "attention", action: "send" });

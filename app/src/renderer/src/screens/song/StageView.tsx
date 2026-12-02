@@ -98,6 +98,7 @@ export function StageView({
   );
   // Between songs of a set the chart gives way to the card of the song that plays next.
   const card = stage && queued && !playing && !starting && atStart;
+  const nextSong = queued ? library.index?.songs.find((song) => song.id === library.queue[library.position + 1]) : undefined;
   const notices = [powerError, library.error, library.notice, parseError].filter(Boolean).join(" · ");
   return (
     <>
@@ -162,7 +163,8 @@ export function StageView({
               session={session}
               title={entry ? [entry.title, entry.artist].filter(Boolean).join(" · ") : title}
               setPosition={queued ? `${library.position + 1} / ${library.queue.length}` : null}
-              nextTitle={card ? title : null}
+              nextTitle={card ? title : nextSong?.title ?? null}
+              betweenSongs={card}
               duration={duration}
               grid={grid}
               beat={beat}

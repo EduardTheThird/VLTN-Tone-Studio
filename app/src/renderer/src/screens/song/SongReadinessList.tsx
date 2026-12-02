@@ -6,6 +6,7 @@ const LAMP: Record<ReadinessState, string> = {
   attention: "bg-led-warn",
   blocking: "bg-led-fault",
   neutral: "bg-led-off",
+  unchecked: "bg-led-off",
 };
 
 const ACTION_LABEL: Record<NonNullable<ReadinessRow["action"]>, string> = {
@@ -35,10 +36,10 @@ export function SongReadinessList({
       </header>
       <ul className="divide-y divide-seam">
         {rows.map((row) => (
-          <li key={row.id} data-row={row.id} data-state={row.state} className="grid grid-cols-[10px_9rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-sm">
+          <li key={row.id} data-row={row.id} data-state={row.state} className="grid grid-cols-[10px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2 text-sm sm:grid-cols-[10px_9rem_minmax(0,1fr)_auto]">
             <span aria-hidden className={`size-2.5 rounded-full ${LAMP[row.state]}`} />
             <span className="text-silkscreen-3">{row.label}</span>
-            <span className="min-w-0">{row.text}</span>
+            <span className="col-start-2 min-w-0 sm:col-start-auto">{row.text}</span>
             {row.action ? (
               <Button size="sm" variant="outline" onClick={() => onAction(row.action!)}>
                 {ACTION_LABEL[row.action]}

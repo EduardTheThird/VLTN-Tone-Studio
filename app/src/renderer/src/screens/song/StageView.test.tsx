@@ -124,6 +124,19 @@ it("shows the section now and the one next, and the bars left in it", () => {
   expect(screen.getByLabelText("Left in the section").textContent).toBe("2 bars left");
 });
 
+it("keeps the upcoming song visible beside the current section during playback", () => {
+  const index = useSongLibrary.getState().index;
+  useSongLibrary.setState({
+    index: { ...index, songs: [...index.songs, { ...index.songs[0], id: "silence", title: "Silence" }] },
+    queue: ["burn", "silence"],
+  });
+  mount(fakeSession({ queued: true, playing: true }));
+  act(() => setClockPosition(65));
+  expect(screen.getByLabelText("Stage status").textContent).toContain("Next: Silence");
+  expect(screen.getByLabelText("Section now and next").textContent).toContain("Verse 2");
+  expect(screen.getByLabelText("Left in the section").textContent).toBe("8 bars left");
+});
+
 it("identifies chart recalls as scheduled even when cues are disarmed", () => {
   mount(fakeSession({ armedOutput: null }));
   expect(screen.getByLabelText("Scheduled pedal cues").textContent).toContain("Next:");
@@ -133,6 +146,7 @@ it("identifies chart recalls as scheduled even when cues are disarmed", () => {
 });
 
 it("shows one health word, and says why when something is wrong", () => {
+  useOutputSettings.setState({ activeRoute: { main: "Main", click: "Click", clickMuted: false, warnings: [] } });
   mount(fakeSession());
   expect(screen.getByLabelText("Performance status").textContent).toBe("Ready");
   cleanup();
@@ -140,9 +154,9 @@ it("shows one health word, and says why when something is wrong", () => {
   expect(screen.getByLabelText("Performance status").textContent).toBe("Cues offCues disarmed");
 });
 
-it("shows audio-only readiness and gives the performer a way to add the missing chart", () => {
+it("shows unchecked audio and gives the performer a way to add the missing chart", () => {
   mount(fakeSession({ cues: [], bluetooth: null, armedOutput: null }));
-  expect(screen.getByLabelText("Performance status").textContent).toBe("Audio ready");
+  expect(screen.getByLabelText("Performance status").textContent).toBe("Audio not checked");
   expect(screen.getByText("This song has no lyrics or chords. Leave stage mode to add a chart.")).toBeTruthy();
 });
 
@@ -290,6 +304,7 @@ it("shows the current manual preset name in the stage cue chip after the preset 
 });
 
 it("shows degraded MIDI after drops and reports a clean resync", () => {
+  useOutputSettings.setState({ activeRoute: { main: "Main", click: "Click", clickMuted: false, warnings: [] } });
   const session = fakeSession();
   mount(session);
   act(() => session.store.setState({ lateNotice: { at: 0, position: 0, dropped: 2, resynced: true } }));
