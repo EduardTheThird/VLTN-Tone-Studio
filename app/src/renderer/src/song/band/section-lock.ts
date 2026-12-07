@@ -18,7 +18,7 @@ const inSection = (note: NoteEvent, span: Pick<SectionPlan, "start" | "end">): b
 
 /** Save the section's resolved settings and the actual notes so a different song seed or engine cannot redraw them. */
 export function lockSection(plan: SectionPlan, notes: BandNoteSet, settings: BandSettings): SectionLock {
-  const { name: _, sectionId: _section, start, end: _end, vamp: _vamp, locked: _locked, lock: _lock, lifted: _lifted, ...fields } = plan;
+  const { name: _, sectionId: _section, start, end: _end, vamp: _vamp, locked: _locked, lock: _lock, lifted: _lifted, styleBass: _styleBass, ...fields } = plan;
   const frozen: SectionLock["notes"] = {};
   for (const part of BAND_PARTS) {
     const source = notes[part];

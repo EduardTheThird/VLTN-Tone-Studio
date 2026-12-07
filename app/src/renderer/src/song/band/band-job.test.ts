@@ -6,7 +6,7 @@ import type { Section } from "../performance/sections";
 import { generateDrums } from "./drums";
 import { DRUM_PITCHES, KICK } from "./note";
 import { parseChordName, type ChordAtBeat } from "./harmony";
-import { sectionPreviewBars, previewWindow, runBandJob, runBandPreview, transferables, type BandRequest } from "./band-job";
+import { sectionPreviewBars, previewWindow, runBandJob, runBandPreview, runStyleAudition, transferables, type BandRequest } from "./band-job";
 import { loudnessOf } from "./level";
 import type { BassSample, DrumLayer, SampleSet } from "./samples";
 import type { PcmAudio } from "../types";
@@ -510,4 +510,96 @@ it("retains the locked section's exact notes and original engine across a saved 
     expect(after[part].filter(({ time }) => time >= 6 && time < 12)).toEqual(before[part].filter(({ time }) => time >= 6 && time < 12));
   }
   expect(after.drums.filter(({ time }) => time < 6)).not.toEqual(before.drums.filter(({ time }) => time < 6));
+});
+
+describe("generation from a recorded rhythm section", () => {
+  it("keeps the metronome kick on the beat and lifts the chorus in Build mode", () => {
+    const sections: Section[] = [
+      { id: "intro", name: "Intro", start: 0, end: 4, mode: "continue" },
+      { id: "verse", name: "Verse", start: 4, end: 8, mode: "continue" },
+      { id: "chorus", name: "Chorus", start: 8, end: 12, mode: "continue" },
+      { id: "bridge", name: "Bridge", start: 12, end: 16, mode: "continue" },
+    ];
+    const render = (drumPattern: BandSettings["drumPattern"]) => {
+      const settings = { ...DEFAULT_BAND_SETTINGS, drumPattern };
+      return runBandJob(request({ settings, plans: planSections(sections, SONG_SECONDS, settings) }), stubSamples()).notes.drums;
+    };
+    const beat = render("beat");
+    expect(beat.map(({ pitch }) => pitch)).toEqual(steadyGrid().beats.map(() => KICK));
+    expect(beat.map(({ time }) => time)).toEqual(steadyGrid().beats);
+    const build = render("build");
+    expect(build.filter(({ pitch }) => pitch === KICK)).toEqual(beat);
+    expect(build.some(({ time, pitch }) => time < 4 && pitch !== KICK)).toBe(false);
+    const extra = (start: number) => build.filter(({ time, pitch }) => time >= start && time < start + 4 && pitch !== KICK).length;
+    expect(extra(8)).toBeGreaterThan(extra(4));
+    expect(extra(12)).toBeLessThan(extra(4));
+  });
+
+  it("keeps recorded drum attacks off the grid and leaves the bars between them empty", () => {
+    const hits = [0.137, 0.741, 4.123, 6.181, 10.103, 14.118];
+    const channel = new Float32Array(SONG_SECONDS * RATE);
+    for (const time of hits) {
+      const start = Math.round(time * RATE);
+      for (let i = 0; i < RATE * 0.1; i++) channel[start + i] += Math.cos(i * Math.PI * 110 / RATE) * Math.exp(-i / (0.02 * RATE)) * 0.8;
+    }
+    const settings: BandSettings = { ...DEFAULT_BAND_SETTINGS, drumPattern: "performance" };
+    const drums = runBandJob(request({ settings, originals: { drums: { sampleRate: RATE, channels: [channel] } } }), stubSamples()).notes.drums;
+    const kicks = drums.filter(({ pitch }) => pitch === KICK);
+    expect(kicks).toHaveLength(hits.length);
+    expect(kicks.every(({ time }, i) => Math.abs(time - hits[i]) < 0.015)).toBe(true);
+  });
+
+  it("keeps the recorded bass entry and rest and lets Chords arrange a separate line", () => {
+    const channel = new Float32Array(SONG_SECONDS * RATE);
+    for (const [from, to, hz] of [[2.2, 2.54, 55], [2.85, 3.4, 65.406], [6.1, 6.7, 55], [8.1, 8.7, 55]]) {
+      for (let i = Math.round(from * RATE); i < Math.round(to * RATE); i++) channel[i] = Math.sin(i * 2 * Math.PI * hz / RATE) * 0.2;
+    }
+    const originals = { bass: { sampleRate: RATE, channels: [channel] } };
+    const render = (bassFrom: BandSettings["bassFrom"]) =>
+      runBandJob(request({ settings: { ...DEFAULT_BAND_SETTINGS, bassFrom }, originals }), stubSamples()).notes.bass;
+    const heard = render("auto");
+    expect(heard.map(({ pitch }) => pitch)).toEqual([33, 36, 33, 33]);
+    expect(heard[0].time).toBeCloseTo(2.2, 1);
+    expect(heard[0].time + heard[0].duration).toBeLessThan(2.6);
+    expect(heard[1].time).toBeCloseTo(2.85, 1);
+    expect(render("chords")[0].time).toBeLessThan(0.1);
+  });
+});
+
+it("uses the chord arrangement in Auto when the bass mirrors a guitar an octave down", () => {
+  const part = (octave: number): PcmAudio => {
+    const channel = new Float32Array(RATE * SONG_SECONDS);
+    for (let note = 0; note < 16; note++) {
+      const from = Math.round((note + 0.2) * RATE);
+      const to = from + Math.round(0.3 * RATE);
+      const hz = (note % 2 === 0 ? 55 : 65.406) * octave;
+      for (let frame = from; frame < to; frame++) channel[frame] = Math.sin(frame * 2 * Math.PI * hz / RATE) * 0.2;
+    }
+    return { sampleRate: RATE, channels: [channel] };
+  };
+  const render = (bassFrom: BandSettings["bassFrom"]) => runBandJob(request({
+    settings: { ...DEFAULT_BAND_SETTINGS, bassFrom },
+    originals: { bass: part(1) },
+    follow: { source: "guitar", audio: part(2) },
+  }), stubSamples()).notes.bass;
+  expect(render("auto")).toEqual(render("chords"));
+  expect(render("performance")[0].time).toBeCloseTo(0.2, 1);
+});
+
+
+it("renders a style audition window with the same drum and bass notes as generation", () => {
+  const settings: BandSettings = { ...DEFAULT_BAND_SETTINGS, style: "dance", bassStyle: "electro", bassFrom: "style" };
+  const using = request({ settings, plans: planSections([], SONG_SECONDS, settings) });
+  const samples = stubSamples();
+  const full = runBandJob(using, samples);
+  const audition = runStyleAudition(using, samples, 4, 8);
+  for (const kind of ["drums", "bass"] as const) {
+    expect(audition[kind]?.channels[0]).toHaveLength(4 * RATE);
+    expect(audition.notes[kind]).toEqual(full.notes[kind].filter(({ time }) => time >= 4 && time < 8)
+      .map((note) => ({ ...note, time: note.time - 4 })));
+  }
+  const alternate = { ...settings, bassStyle: "punk" as const };
+  const other = runStyleAudition({ ...using, settings: alternate, plans: planSections([], SONG_SECONDS, alternate) }, samples, 4, 8);
+  expect(other.notes.drums).toEqual(audition.notes.drums);
+  expect(other.notes.bass).not.toEqual(audition.notes.bass);
 });

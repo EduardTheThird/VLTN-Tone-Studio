@@ -1,5 +1,5 @@
 import { trackKey, trackKindOf, type LibrarySong } from "@shared/song-library";
-import { BAND_PARTS, CURRENT_ENGINE, WHOLE_SONG_ID, parseBandSettings, type BandSettings, type RenderedKind } from "../band/arrangement";
+import { BAND_PARTS, CURRENT_ENGINE, WHOLE_SONG_ID, parseBandSettings, type BandSettings, type BassFrom, type DrumPattern, type RenderedKind } from "../band/arrangement";
 import { GENERATED_PART_NAMES } from "../band/generated-names";
 import { parseSections } from "./sections";
 import { parseChart } from "./chart";
@@ -8,6 +8,8 @@ import { presetCueLabel, presetCueTarget, type PresetNames } from "./pedal-prese
 
 export interface SetUpgradeOptions {
   updateBand: boolean;
+  drumPattern?: DrumPattern;
+  bassFrom?: BassFrom;
   warmBass: boolean;
   nameCues: boolean;
 }
@@ -36,12 +38,17 @@ export function planSetUpgrade(song: LibrarySong, options: SetUpgradeOptions): S
   const keys = savedGeneratedKeys(song);
   const generated = BAND_PARTS.filter((kind) => settings.parts[kind] && !settings.rendered[kind] && keys[kind] !== undefined);
   const update = options.updateBand && generated.length > 0 && settings.engine < CURRENT_ENGINE;
+  const drumPattern = generated.includes("drums") ? options.drumPattern : undefined;
+  const bassFrom = generated.includes("bass") ? options.bassFrom : undefined;
+  const arranging = (drumPattern !== undefined && drumPattern !== settings.drumPattern) ||
+    (bassFrom !== undefined && bassFrom !== settings.bassFrom);
   const warm = options.warmBass && generated.includes("bass") && settings.bassTone.kind === "clean";
   return {
-    settings: { ...settings, ...(update ? { engine: CURRENT_ENGINE, bassSampleVersion: 2 as const } : {}), ...(warm ? { bassTone: { kind: "builtin", id: "warm" } as const } : {}) },
+    settings: { ...settings, ...(drumPattern ? { drumPattern } : {}), ...(bassFrom ? { bassFrom } : {}), ...(update ? { engine: CURRENT_ENGINE, bassSampleVersion: 2 as const } : {}), ...(warm ? { bassTone: { kind: "builtin", id: "warm" } as const } : {}) },
     generated: [...generated],
-    render: update || warm,
-    band: !generated.length ? "Skipped: No generated parts" : !options.updateBand ? "Skipped: Not selected" : update ? "To do" : "Skipped: Already current",
+    render: update || arranging || warm,
+    band: !generated.length ? "Skipped: No generated parts" : update || arranging ? "To do" :
+      !options.updateBand && !options.drumPattern && !options.bassFrom ? "Skipped: Not selected" : "Skipped: Already current",
     bass: !options.warmBass
       ? "Skipped: Not selected"
       : !generated.includes("bass")

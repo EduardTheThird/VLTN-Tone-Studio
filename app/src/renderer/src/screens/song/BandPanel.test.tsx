@@ -1730,28 +1730,28 @@ describe("Band panel: playback guards", () => {
   });
 });
 
-it("defaults a new song with a full drum pattern to the original", async () => {
+it("defaults a new song with a full drum pattern to auto-detect", async () => {
   useSong.setState({
     stems: { drums: song().audio },
     missingParts: { drums: "present", bass: "unknown", absentSections: { drums: [], bass: [] } },
   });
   renderPanel();
-  await waitFor(() => expect(savedOptions().band?.drumPattern).toBe("original"));
+  await waitFor(() => expect(savedOptions().band?.drumPattern).toBe("auto"));
 });
 
-it("defaults a new basic stem to the style and allows copying the original", async () => {
+it("defaults a new basic stem to auto-detect and allows learning the groove", async () => {
   mocks.startDrumPatternCheck.mockReturnValue({ done: Promise.resolve(true), cancel: vi.fn() });
   useSong.setState({
     stems: { drums: song().audio },
     missingParts: { drums: "present", bass: "unknown", absentSections: { drums: [], bass: [] } },
   });
   renderPanel();
-  await waitFor(() => expect(savedOptions().band).toMatchObject({ drumPattern: "style" }));
+  await waitFor(() => expect(savedOptions().band).toMatchObject({ drumPattern: "auto", bassFrom: "auto" }));
   fireEvent.mouseDown(screen.getByRole("tab", { name: "Feel" }), { button: 0, ctrlKey: false });
-  expect(screen.getByText(/original drums are a basic beat/)).toBeTruthy();
-  pick(screen.getByRole("combobox", { name: "Drum pattern" }), "From the original drummer");
+  expect(screen.getByText(/simple kick was detected/)).toBeTruthy();
+  pick(screen.getByRole("combobox", { name: "Drum pattern" }), "Learn the repeating groove");
   expect(savedOptions().band.drumPattern).toBe("original");
-  expect(screen.queryByText(/original drums are a basic beat/)).toBeNull();
+  expect(screen.queryByText(/simple kick was detected/)).toBeNull();
 });
 
 it("keeps the style default for previously saved band settings", () => {

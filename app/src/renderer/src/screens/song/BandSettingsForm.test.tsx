@@ -71,15 +71,15 @@ describe("Room", () => {
   });
 });
 
-describe("Bass notes from", () => {
+describe("Bass arrangement", () => {
   it("shows the original bass, the default, as the choice", () => {
     const { container } = renderWith(DEFAULT_BAND_SETTINGS);
-    expect(container.querySelector('[aria-label="Bass notes from"]')?.textContent).toContain("Original bass");
+    expect(container.querySelector('[aria-label="Bass arrangement"]')?.textContent).toContain("Original pitches, new rhythm");
   });
 
   it("shows chords when the song takes its bass from the chords", () => {
     const { container } = renderWith({ ...DEFAULT_BAND_SETTINGS, bassFrom: "chords" });
-    expect(container.querySelector('[aria-label="Bass notes from"]')?.textContent).toContain("Chords");
+    expect(container.querySelector('[aria-label="Bass arrangement"]')?.textContent).toContain("Chords");
   });
 });
 

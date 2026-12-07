@@ -1,5 +1,5 @@
 import { decodeFlac } from "@shared/flac";
-import { runBandJob, runBandPreview, transferables } from "./band-job";
+import { runBandJob, runBandPreview, runStyleAudition, transferables } from "./band-job";
 import type { BandWorkerMessage, BandWorkerReply } from "./band-client";
 import { keysInstrument } from "./keys";
 import { kitFor } from "./arrangement";
@@ -35,7 +35,7 @@ function post(reply: BandWorkerReply, transfer: Transferable[] = []): void {
   (self as unknown as Worker).postMessage(reply, transfer);
 }
 
-async function run({ id, request, preview }: BandWorkerMessage): Promise<void> {
+async function run({ id, request, preview, audition }: BandWorkerMessage): Promise<void> {
   const stage = (name: "loading" | "generating" | "rendering") => post({ id, stage: name });
   try {
     stage("loading");
@@ -46,7 +46,8 @@ async function run({ id, request, preview }: BandWorkerMessage): Promise<void> {
       .flatMap((plan) => [keysInstrument(plan, settings.keys), ...(plan.lock?.notes.keys ?? []).flatMap((note) => note.instrument ? [note.instrument] : [])])
       .filter((instrument): instrument is SampledKeys => instrument !== "organ"))].sort() : [];
     const set = await loadSamples(request.sampleUrls, kitFor(settings), bass, keys);
-    const result = preview ? runBandPreview(request, set, preview.fromTime, preview.bars, stage) : runBandJob(request, set, stage);
+    const result = audition ? runStyleAudition(request, set, audition.start, audition.end, stage)
+      : preview ? runBandPreview(request, set, preview.fromTime, preview.bars, stage) : runBandJob(request, set, stage);
     post({ id, result }, transferables(result));
   } catch (error) {
     post({ id, error: error instanceof Error ? error.message : String(error) });

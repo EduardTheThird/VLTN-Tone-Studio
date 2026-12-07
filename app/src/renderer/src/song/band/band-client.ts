@@ -12,6 +12,7 @@ export interface BandWorkerMessage {
   id: number;
   request: BandRequest;
   preview?: { fromTime: number; bars: number };
+  audition?: { start: number; end: number };
 }
 
 /** What the worker answers: a stage as it starts, then one result or one error. */
@@ -145,4 +146,10 @@ export function startBandRender(request: BandRequest): BandJob {
 export function renderPreview(request: BandRequest, fromTime: number, bars = 4): BandJob {
   const { request: sent, transfer } = withMono(request);
   return start({ request: sent, preview: { fromTime, bars } }, transfer);
+}
+
+/** Renders only the chosen passage while preserving note planning against the whole song. */
+export function renderStyleAudition(request: BandRequest, startTime: number, endTime: number): BandJob {
+  const { request: sent, transfer } = withMono(request);
+  return start({ request: sent, audition: { start: startTime, end: endTime } }, transfer);
 }

@@ -533,12 +533,13 @@ function buildSlots(
       barInPlan += 1;
     }
     const plan = planIndex >= 0 ? plans[planIndex] : undefined;
-    const style = plan && plan.play.bass ? findStyle(plan.style) : undefined;
+    const style = plan && plan.play.bass ? findStyle(plan.bassStyle ?? plan.style) : undefined;
     if (!plan || !style || plan.bassPart === "rest") {
       segment = null;
       continue;
     }
 
+    const styleBass = plan.styleBass || settings.bassFrom === "style";
     // A bar can be shorter or longer than the rest where the song's bar lines move.
     const length = spans[k].beats;
     const end = barEnd(beats, start, length);
@@ -629,7 +630,7 @@ function buildSlots(
     const steps = style.meter.beatsPerBar * style.meter.stepsPerBeat;
     // The bar's own steps: the pattern's steps, cut short or carried on to the bar's length.
     const barSteps = Math.max(1, Math.round(stepsPerGridBeat(style, perBar) * length));
-    const points = Array.from({ length: Math.max(steps, barSteps) }, (_, step) => stepAt(beats, style, start, step, perBar, settings.swing));
+    const points = Array.from({ length: Math.max(steps, barSteps) }, (_, step) => stepAt(beats, style, start, step, perBar, styleBass ? style.swingDefault : settings.swing));
     const walking = part === "walking" || (part === "groove" && settings.bassMode === "walking" && style.bass.walking);
     const own = ownSteps(part, plan.busy, steps, style.meter.stepsPerBeat, barInPlan);
     const roles = new Map<number, "root" | "fifth">();
@@ -664,7 +665,7 @@ function buildSlots(
         let notes: BarNote[] = chosen.notes[barInPlan % chosen.bars];
         if (!stretchesToBar(style) && style.meter.beatsPerBar !== length) notes = fitStepsToBar(notes, steps, style.meter.beatsPerBar, length);
         // With the kick locked, every figure note stays: one within a step of a kick moves onto it, and a kick the figure misses gets a root.
-        if (kicks.length > 0) notes = lockToKick(notes, kickSteps(kicks, points));
+        if (kicks.length > 0) notes = lockToKick(notes, kickSteps(kicks, points), !styleBass);
         figureNotes = new Map(notes.map((note) => [note.step, note]));
         rhythm = notes.map((note) => note.step);
         locked = new Set(notes.filter((note) => note.locked).map((note) => note.step));

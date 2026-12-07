@@ -164,7 +164,8 @@ export function BandSectionMore({
           label={`Drum pattern of ${name}`}
           value={drumPattern}
           inherited
-          disabled={disabled || !hasOriginalDrums}
+          disabled={disabled}
+          hasOriginalDrums={hasOriginalDrums}
           onChange={(pattern) => onChange({ drumPattern: pattern })}
         />
         {(Object.keys(SECTION_PLAY_CHOICES) as (keyof typeof SECTION_PLAY_CHOICES)[]).map((field) => {

@@ -106,9 +106,19 @@ export function followFor(settings: BandSettings, stems: Stems | null, mix: PcmA
  * The harmony the bass is written from: the chord on each beat, with the bass note the song's bassist played where the settings take the
  * original bass and the song has a reading for it (spec 86). The Band panel shows this same harmony, so the strip matches the bass.
  */
-export function bandHarmony(input: Pick<BandInputs, "grid" | "cues" | "chords" | "songEnd" | "settings" | "bassLine">): ChordAtBeat[] {
-  const original = input.settings.bassFrom === "original" ? (input.bassLine ?? null) : null;
-  return harmonyForSong(input.grid, [...input.cues], [...input.chords], input.songEnd, original, input.settings.bassOverrides);
+export function bandHarmony(
+  input: Pick<BandInputs, "grid" | "cues" | "chords" | "songEnd" | "settings" | "bassLine">,
+  plans: readonly SectionPlan[] = [],
+): ChordAtBeat[] {
+  const original = (input.settings.bassFrom === "original" || input.settings.bassFrom === "performance") ? (input.bassLine ?? null) : null;
+  const read = (bass: typeof original) => harmonyForSong(
+    input.grid, [...input.cues], [...input.chords], input.songEnd, bass, input.settings.bassOverrides,
+  );
+  const harmony = read(original);
+  if (!original || !plans.some((plan) => plan.styleBass)) return harmony;
+  const chart = read(null);
+  return harmony.map((entry, index) =>
+    plans.some((plan) => plan.styleBass && entry.time >= plan.start && entry.time < plan.end) ? chart[index] ?? entry : entry);
 }
 
 /**
@@ -229,7 +239,8 @@ export function plansForMeter(grid: BeatGrid, plans: readonly SectionPlan[], set
   const matchingStyle = grid.meter === "6/8" ? "six-eight" : barBeats(grid) === 3 ? "three-four" : null;
   if (!matchingStyle) return [...plans];
   return plans.map((plan) => {
-    const chosen = settings.sections[plan.sectionId ?? WHOLE_SONG_ID]?.style !== undefined;
+    const own = settings.sections[plan.sectionId ?? WHOLE_SONG_ID];
+    const chosen = own?.drumStyle !== undefined || own?.style !== undefined;
     return !chosen && (matchingStyle === "six-eight" || findStyle(plan.style)?.meter.beatsPerBar === 4) ? { ...plan, style: matchingStyle } : plan;
   });
 }
@@ -247,12 +258,13 @@ export function bandRequest(input: BandInputs): BandRequest {
   const grid = gridThroughSections(input.grid, input.sections, input.songEnd);
   // The parts are planned to the trim end, so nothing is generated after the place the song is cut. The audio keeps the song's length.
   const songEnd = input.trimEnd === undefined ? input.songEnd : Math.min(input.songEnd, input.trimEnd);
-  const harmony = bandHarmony({ ...input, grid, songEnd });
+  const plans = plansForMeter(grid, planSections(input.sections, songEnd, input.settings, input.hints ?? []), input.settings);
+  const harmony = bandHarmony({ ...input, grid, songEnd }, plans);
   const request: BandRequest = {
     grid,
     harmony,
     keys: bandKeys(input.songKey, input.keySections, songEnd),
-    plans: plansForMeter(grid, planSections(input.sections, songEnd, input.settings, input.hints ?? []), input.settings),
+    plans,
     settings: input.settings,
     seed: input.settings.seed,
     lengthFrames: input.lengthFrames,
@@ -263,6 +275,7 @@ export function bandRequest(input: BandInputs): BandRequest {
   if (input.follow) request.follow = input.follow;
   if (input.mix) request.mix = input.mix;
   if (input.originals) request.originals = input.originals;
+  if ((input.settings.bassFrom === "auto" || input.settings.bassFrom === "performance") && input.bassLine) request.bassReading = input.bassLine;
   return request;
 }
 

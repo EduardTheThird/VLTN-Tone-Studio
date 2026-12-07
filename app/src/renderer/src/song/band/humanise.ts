@@ -245,7 +245,7 @@ export function humanise(
   const out = notes.map((note, index): NoteEvent => {
     const planIndex = planIndexAt(plans, note.time);
     const plan = plans[planIndex];
-    const style = plan ? findStyle(plan.style) : undefined;
+    const style = plan ? findStyle((part === "bass" ? plan.bassStyle : undefined) ?? plan.style) : undefined;
     const requestedFeel = settings.feel === "style" ? style?.feelDefault ?? DEFAULT_FEEL : settings.feel;
     const feel = requestedFeel === "drummer" ? DEFAULT_FEEL : requestedFeel;
     const group: TimingGroup = part === "bass" ? "bass" : groupOf(note.pitch);

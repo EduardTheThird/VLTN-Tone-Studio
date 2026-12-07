@@ -559,7 +559,7 @@ export function generateDrums(grid: BeatGrid, plans: readonly SectionPlan[], set
       if (hit.ghost && !settings.ghostNotes) continue;
       if (!playsAt(hit, hit.pitch === KICK ? kickPlays : barComplexity)) continue;
 
-      const at = stepAt(beats, style, start, hit.step, perBar, settings.swing);
+      const at = stepAt(beats, style, start, hit.step, perBar, plan.drumSwing ?? settings.swing);
       if (at.beat >= beats.length || quiet(at.beat)) continue;
       let velocity = hit.velocity * LOUD_DRUM_SCALE[barLoud];
       if (hit.ghost) velocity = Math.min(velocity, GHOST_CEILING);

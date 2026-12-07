@@ -111,3 +111,24 @@ Prepare the song or playlist, check the output and arm MIDI as needed, then choo
 **Play/Pause**, **Stop playback** and **Panic / stop MIDI** remain accessible. Panic pauses playback/the set, clears queued MIDI and disarms cues using the existing cleanup rules. It cannot reverse commands already received by a pedal. Use **Exit Stage** to seek, edit, change the mix or reconnect/rearm; Escape and outside clicks do not accidentally unlock the stage view. Leaving the Performance screen resets stage mode.
 
 In the desktop app, active stage playback requests system/display sleep prevention. Pausing, finishing the set, exiting stage mode or leaving the Song screen releases it. Switching to another Song tab does not. Requests renew during playback and expire after 15 seconds without renewal; closing the window or a renderer crash also clears them. The browser build reports that sleep prevention is unavailable. This does not override deliberate sleep, lid-close behavior or system power policy.
+
+
+### Match generated parts to the song
+
+In **Band → Feel**, use **Metronome kick** for one kick per beat, or **Build from the kick** for the same pulse with sparse additions in verses and choruses and a lighter bridge. **Auto-detect** builds around a simple kick it recognizes and follows the recorded performance when it finds an arranged drum part. You can explicitly select the recording, a learned repeating groove, or a style.
+
+For bass, **Auto-detect** can follow the notes and rests in a usable bass stem. It uses the song’s chords when the stem is unclear or the detected line closely mirrors the guitar one octave down. **Follow the recording** is available if the original bass line is the one you want. **Original pitches, new rhythm** and **Chords** let the Band arrange its own rhythm. Preview the same passage with different choices before saving a render.
+
+In a saved playlist, **Bring this set up to date** lets you choose an arrangement for drums and bass separately, or keep each song’s own choices. It uses the existing library backup and song-by-song save workflow. Section locks, manual marks and imported renders keep priority. An app render does not transfer rhythms to an RC-10R.
+
+
+### Audition drum and bass styles
+
+Open **Band → Styles** and choose a song passage or a transition **Into** the next section. Press **Loop audition** and change the drum and bass styles independently. The current mix plays while a new style renders. The preview switches at the same position in the loop. **Original recording** compares the same passage against the source.
+
+Choose **Use these styles** to apply the chosen patterns to the song. Drum styles use the song’s grid and sections. Bass styles use the song’s chords and keep section rests and hand-set bass notes. A locked section keeps its saved notes. The song’s kit and tone controls are available under **Feel** and **Sound**.
+
+
+Use **Apply to** in Styles to choose the whole song or the section in the selected passage. For an **Into Chorus** passage, selecting **Chorus only** lets you hear the previous section lead into the new style. Applying bass in one section follows its chords while other sections keep their bass arrangement.
+
+Choose **Match guitar stem** to get style suggestions from the guitar rhythm in the passage. To match your own rhythm, start **Loop audition**, tap at least three accents, and choose **Find from taps**. Choose a drum or bass match to hear it. **Use these styles** is the step that applies it.

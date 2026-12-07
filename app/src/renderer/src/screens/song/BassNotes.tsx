@@ -39,6 +39,7 @@ export interface BassNotesContext {
   songEnd: number;
   bassLine: readonly BassLineBeat[] | null;
   bassFrom: BassFrom;
+  styleBassAt?(time: number): boolean;
   /** False while the song plays or a job runs: the edits are then disabled. */
   disabled: boolean;
   /** Saves the overrides. */
@@ -61,7 +62,7 @@ export function BassNoteEditor({ beat, context, onClose }: { beat: number; conte
   const time = grid.beats[beat];
   const existing = bassOverrideAt(overrides, time);
   const playedPc = entry?.chord?.bass ?? null;
-  const source = noteSourceAt(beat, harmony, overrides, bassLine, bassFrom);
+  const source = noteSourceAt(beat, harmony, overrides, bassLine, context.styleBassAt?.(time) ? "style" : bassFrom);
   const [pc, setPc] = useState<number>(existing?.pc ?? playedPc ?? 0);
   const [octave, setOctave] = useState<OverrideOctave>(existing?.octave ?? 0);
   const [scope, setScope] = useState<OverrideScope>("beat");

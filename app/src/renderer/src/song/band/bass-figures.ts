@@ -111,9 +111,9 @@ export interface BarNote extends FigureNote {
 
 /**
  * The notes of a bar fitted to the kick. Every figure note stays. A figure note within one step of a kick moves onto it, and a kick with
- * no figure note within two steps gets a root. `kicks` are the steps the kick plays on.
+ * no figure note within two steps can add a root. Style-based bass keeps its written number of notes.
  */
-export function lockToKick(notes: readonly FigureNote[], kicks: ReadonlySet<number>): BarNote[] {
+export function lockToKick(notes: readonly FigureNote[], kicks: ReadonlySet<number>, addMissingRoots = true): BarNote[] {
   const placed: BarNote[] = notes.map((note) => ({ ...note }));
   for (const kick of [...kicks].sort((a, b) => a - b)) {
     const on = placed.find((note) => note.step === kick);
@@ -125,7 +125,7 @@ export function lockToKick(notes: readonly FigureNote[], kicks: ReadonlySet<numb
     if (near) {
       near.step = kick;
       near.locked = true;
-    } else if (!placed.some((note) => Math.abs(note.step - kick) <= 2)) {
+    } else if (addMissingRoots && !placed.some((note) => Math.abs(note.step - kick) <= 2)) {
       placed.push({ step: kick, degree: "1", locked: true });
     }
   }

@@ -11,6 +11,8 @@ import { useMidiConfiguration } from "@/song/performance/midi-configuration";
 import { usePedalLibrary } from "@/song/performance/pedal-library";
 import { DEFAULT_SET_UPGRADE, planSetUpgrade, setUpgradeReminders, type SetUpgradeOptions } from "@/song/performance/set-upgrade";
 import { runSetUpgrade, upgradeSavedSong, type UpgradeRow } from "@/song/performance/run-set-upgrade";
+import { BASS_FROM, DRUM_PATTERNS, type BassFrom, type DrumPattern } from "@/song/band/arrangement";
+import { BASS_FROM_LABELS, DRUM_PATTERN_LABELS } from "./band-labels";
 import { useKnownPresetNames } from "./use-preset-names";
 import { PlaylistPreflight } from "./PlaylistPreflight";
 import { useBandPanel, type BandTab } from "./band-panel-state";
@@ -119,7 +121,8 @@ export function SetUpgradeDialog({ ids, name, onClose }: { ids: string[]; name: 
       setError(reason instanceof Error ? reason.message : String(reason));
     }
   };
-  const choose = (key: keyof SetUpgradeOptions, checked: boolean) => setOptions((current) => ({ ...current, [key]: checked }));
+  const choose = <Key extends keyof SetUpgradeOptions>(key: Key, value: SetUpgradeOptions[Key]) =>
+    setOptions((current) => ({ ...current, [key]: value }));
   const frozen = running || backingUp || finished;
   return (
     <Dialog open onOpenChange={(open) => !open && cancel()}>
@@ -137,6 +140,24 @@ export function SetUpgradeDialog({ ids, name, onClose }: { ids: string[]; name: 
             checked={options.updateBand}
             onChange={(value) => choose("updateBand", value)}
           />
+          <div className="flex flex-wrap gap-3">
+            <label className="flex items-center gap-2 text-sm">
+              Drums for this set
+              <select aria-label="Drums for this set" value={options.drumPattern ?? ""} className="rounded border border-white/15 bg-surface px-2 py-1"
+                onChange={(event) => choose("drumPattern", (event.target.value || undefined) as DrumPattern | undefined)}>
+                <option value="">Keep each song’s choice</option>
+                {DRUM_PATTERNS.map((pattern) => <option key={pattern} value={pattern}>{DRUM_PATTERN_LABELS[pattern]}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              Bass for this set
+              <select aria-label="Bass for this set" value={options.bassFrom ?? ""} className="rounded border border-white/15 bg-surface px-2 py-1"
+                onChange={(event) => choose("bassFrom", (event.target.value || undefined) as BassFrom | undefined)}>
+                <option value="">Keep each song’s choice</option>
+                {BASS_FROM.map((source) => <option key={source} value={source}>{BASS_FROM_LABELS[source]}</option>)}
+              </select>
+            </label>
+          </div>
           <Choice label="Use the Warm bass tone where the bass is clean" checked={options.warmBass} onChange={(value) => choose("warmBass", value)} />
           <Choice label="Name GP-150/GP-180 preset cues" checked={options.nameCues} onChange={(value) => choose("nameCues", value)} />
           <p className="text-xs text-silkscreen-3">

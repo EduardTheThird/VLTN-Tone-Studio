@@ -276,3 +276,22 @@ describe("extendedRangeNote", () => {
     expect(extendedRangeNote({ settings: { ...DEFAULT_BAND_SETTINGS, bassRange: "low" }, keys: keys(2) })).toBeNull();
   });
 });
+
+it("uses the chart only inside the section with an explicit bass style", () => {
+  const grid = fixedBeatGrid(120, 0, 4, 8);
+  const cues: Cue[] = [{ time: 0, text: "[Am]", messages: [] }];
+  const sections: Section[] = [
+    { id: "verse", name: "Verse", start: 0, end: 4, mode: "continue" },
+    { id: "chorus", name: "Chorus", start: 4, end: 8, mode: "continue" },
+  ];
+  const bassLine = grid.beats.map((_, beat) => ({ beat, pc: 4, confidence: 1 }));
+  const settings = {
+    ...DEFAULT_BAND_SETTINGS,
+    sections: { chorus: { bassStyle: "punk" as const } },
+    bassOverrides: [{ start: 5, end: 6, pc: 2 }],
+  };
+  const request = bandRequest({ grid, cues, chords: [], sections, settings, songEnd: 8, lengthFrames: 8 * 44100, sampleUrls: {}, bassLine });
+  expect(request.harmony.find((entry) => entry.time === 2)?.chord?.bass).toBe(4);
+  expect(request.harmony.find((entry) => entry.time === 4)?.chord?.bass).toBe(9);
+  expect(request.harmony.find((entry) => entry.time === 5)?.chord?.bass).toBe(2);
+});

@@ -108,3 +108,11 @@ it("labels trigger macros while retaining their tokens, comments and CRLF line e
   expect(result.chart).toBe("{midi@play:$LEAD} {label:GP-180: 001 Lead}  // notes\r\n");
   expect(parseChart(result.chart, macros).map((cue) => cue.messages)).toEqual(parseChart(chart, macros).map((cue) => cue.messages));
 });
+
+it("opts existing generated parts into Auto without changing the engine or stored song", () => {
+  const fixture = song(CURRENT_ENGINE);
+  const plan = planSetUpgrade(fixture, { ...DEFAULT_SET_UPGRADE, updateBand: false, drumPattern: "auto", bassFrom: "auto" });
+  expect(plan.render).toBe(true);
+  expect(plan.settings).toMatchObject({ drumPattern: "auto", bassFrom: "auto", engine: CURRENT_ENGINE });
+  expect(JSON.parse(fixture.settings[":options"]).band).toMatchObject({ drumPattern: "style", bassFrom: "original" });
+});

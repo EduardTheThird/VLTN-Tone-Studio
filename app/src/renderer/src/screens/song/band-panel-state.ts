@@ -3,10 +3,10 @@
 
 import { create } from "zustand";
 
-export const BAND_TABS = ["parts", "feel", "sound", "notes", "timing"] as const;
+export const BAND_TABS = ["parts", "feel", "styles", "sound", "notes", "timing"] as const;
 export type BandTab = (typeof BAND_TABS)[number];
 
-export const BAND_TAB_LABELS: Record<BandTab, string> = { parts: "Parts", feel: "Feel", sound: "Sound", notes: "Notes", timing: "Timing" };
+export const BAND_TAB_LABELS: Record<BandTab, string> = { parts: "Parts", feel: "Feel", styles: "Styles", sound: "Sound", notes: "Notes", timing: "Timing" };
 
 /** True for a string that names a tab, so the tabs' change handler needs no cast. */
 export function isBandTab(value: string): value is BandTab {

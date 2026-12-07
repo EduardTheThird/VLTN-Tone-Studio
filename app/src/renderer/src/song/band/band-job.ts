@@ -4,11 +4,13 @@
 
 import { BAND_PARTS, type BandPart, type BandSettings, type PartToggles, type SectionPlan } from "./arrangement";
 import { monoSum, onsetStrength, type BeatGrid } from "./beat-grid";
-import { endBeforeNext, generateBass } from "./bass";
+import { BASS_NOTE_RANGES, bassRangeFor, endBeforeNext, generateBass } from "./bass";
 import { countInOf } from "./count-in";
 import type { BandKey } from "./bass-phrases";
+import type { BassLineBeat } from "../analysis/bass-line";
+import { doublesGuitarOctave, foundationDrumNotes, placeRecordedBass, recordedBassNotes, recordedDrumNotes, useRecordedParts } from "./recorded-parts";
 import { drumHits, followDrummer, onsetTimes, type DrumHits } from "./drummer-timing";
-import { transcribeDrums, type LearnedDrumsReport, type LearnedSection } from "./drum-transcribe";
+import { isBasicDrumPattern, transcribeDrums, type LearnedDrumsReport, type LearnedSection } from "./drum-transcribe";
 import { generateDrums } from "./drums";
 import { ENDING_TAIL, HOLD_BARS, SLOW_TEMPO } from "./ending";
 import { beatLevelsDb, followFeel, type Feel } from "./feel";
@@ -69,6 +71,7 @@ export interface BandRequest {
    * less an offset when there is no stem.
    */
   originals?: Partial<Record<BandPart, PcmAudio>>;
+  bassReading?: readonly BassLineBeat[];
 }
 
 /** What follow-my-playing did for a render: which source it read, and whether the parts were made to follow it. */
@@ -144,14 +147,36 @@ function feelFor(request: BandRequest): { feel?: Feel; follow?: FollowReport } {
 interface OriginalDrummer {
   hits?: DrumHits;
   sections?: LearnedSection[];
+  recordedDrums?: NoteEvent[];
+  recordedBass?: NoteEvent[];
+  basicDrums?: true;
 }
 
 function originalDrummer(request: BandRequest): OriginalDrummer {
-  const learning = request.plans.some((plan) => plan.play.drums && (plan.drumPattern ?? request.settings.drumPattern) === "original");
-  const stem = request.originals?.drums;
-  if (!stem || (!learning && !request.settings.followDrummer) || !(loudnessOf(stem) > STEM_SILENT_LUFS)) return {};
-  const hits = drumHits(stem);
-  return { hits, ...(learning ? { sections: transcribeDrums(hits, request.grid, request.plans) } : {}) };
+  const { settings, originals, parts, grid, plans } = request;
+  const original: OriginalDrummer = {};
+  const patterns = new Set(plans.filter((plan) => plan.play.drums).map((plan) => plan.drumPattern ?? settings.drumPattern));
+  const learning = patterns.has("original");
+  const readsRecording = patterns.has("auto") || patterns.has("performance");
+  const drumStem = originals?.drums;
+  if (drumStem && (learning || settings.followDrummer || readsRecording) && loudnessOf(drumStem) > STEM_SILENT_LUFS) {
+    original.hits = drumHits(drumStem);
+    if (learning) original.sections = transcribeDrums(original.hits, grid, plans);
+    if (readsRecording) original.recordedDrums = recordedDrumNotes(original.hits);
+    if (patterns.has("auto") && isBasicDrumPattern(original.hits, grid, plans)) original.basicDrums = true;
+  }
+  if (parts.bass && (settings.bassFrom === "auto" || settings.bassFrom === "performance") && originals?.bass) {
+    const bass = recordedBassNotes(originals.bass, grid.beats, request.bassReading);
+    const guitar = request.follow?.source === "guitar" && settings.bassFrom === "auto" && bass.length >= 12
+      ? recordedBassNotes(request.follow.audio) : [];
+    if (settings.bassFrom === "performance") {
+      original.recordedBass = bass;
+    } else if (bass.length >= 4 && bass.reduce((seconds, note) => seconds + note.duration, 0) >= request.lengthFrames / RENDER_RATE * 0.05 &&
+      !doublesGuitarOctave(bass, guitar)) {
+      original.recordedBass = placeRecordedBass(bass, BASS_NOTE_RANGES[bassRangeFor(settings, request.keys).range]);
+    }
+  }
+  return original;
 }
 
 /**
@@ -171,12 +196,20 @@ function generate(request: BandRequest, original = originalDrummer(request), den
     if (section?.groove) learned.add(i);
     report.push({ start: plan.start, confidence: section?.confidence ?? 0, learned: learned.has(i) });
   });
-  const bass = request.parts.bass ? generateBass(grid, request.harmony, plans, settings, drums, seed, feel, request.trimEnd, request.keys) : [];
+  const simple = foundationDrumNotes(request, original.basicDrums ? original.hits?.kick : undefined);
+  const arrangeDrums = (notes: NoteEvent[]) => {
+    const recorded = useRecordedParts(request, "drums", notes, original.recordedDrums ?? [], (pattern) =>
+      pattern === "performance" || (pattern === "auto" && !original.basicDrums));
+    return useRecordedParts(request, "drums", recorded, simple, (pattern) =>
+      pattern === "beat" || pattern === "build" || (pattern === "auto" && original.basicDrums === true));
+  };
+  const kicks = arrangeDrums(drums);
+  const bass = request.parts.bass ? generateBass(grid, request.harmony, plans, settings, kicks, seed, feel, request.trimEnd, request.keys) : [];
   const humanDrums = humanise(drums, "drums", grid, plans, settings.humanise, seed, learned.size ? learned : undefined, settings.engine);
   const humanBass = humanise(bass, "bass", grid, plans, settings.humanise, seed);
   const snapped = settings.followDrummer && original.hits ? followDrummer(humanDrums, humanBass, onsetTimes(original.hits)) : { drums: humanDrums, bass: humanBass };
-  const drumNotes = snapped.drums;
-  const bassNotes = endBeforeNext(snapped.bass);
+  const drumNotes = arrangeDrums(snapped.drums);
+  const bassNotes = endBeforeNext(original.recordedBass ? useRecordedParts(request, "bass", snapped.bass, original.recordedBass) : snapped.bass);
   const notes: BandNoteSet = { drums: request.parts.drums ? drumNotes : [], bass: bassNotes };
   if (request.parts.keys) notes.keys = generateKeys(grid, request.harmony, plans, settings, seed, feel, request.trimEnd);
   if (request.parts.synth) notes.synth = generateSynth(grid, request.harmony, plans, settings, seed, feel, request.trimEnd);
@@ -428,6 +461,41 @@ export function runBandPreview(request: BandRequest, samples: SampleSet, fromTim
   // A preview plays a window of the song, which has no count before it and no vamp to leave.
   delete result.countIn;
   delete result.exits;
+  return result;
+}
+
+/**
+ * Style changes use the song's full note plan but render only the loop and a short lead-in for note releases.
+ * The loop is levelled against that passage, which also keeps the saved version comparable across styles.
+ */
+export function runStyleAudition(request: BandRequest, samples: SampleSet, start: number, end: number, onStage?: (stage: BandStage) => void): BandResult {
+  onStage?.("generating");
+  const { notes, kicks } = generate(request);
+  onStage?.("rendering");
+  const lead = Math.min(Math.max(0, start - 1.5), ...notes.bass
+    .filter((note) => note.time < start && note.time + note.duration > start)
+    .map((note) => note.time));
+  const from = Math.round(lead * RENDER_RATE);
+  const total = Math.max(1, Math.round(end * RENDER_RATE) - from);
+  const skip = Math.round(start * RENDER_RATE) - from;
+  const frames = Math.max(1, total - skip);
+  const passage = (audio: PcmAudio) => sliceAudio(audio, Math.round(start * audio.sampleRate), Math.max(1, Math.round((end - start) * audio.sampleRate)));
+  const mix = request.mix ? passage(request.mix) : undefined;
+  const originals = {
+    drums: request.originals?.drums ? passage(request.originals.drums) : undefined,
+    bass: request.originals?.bass ? passage(request.originals.bass) : undefined,
+  };
+  const scoped = { ...request, mix, originals };
+  const result: BandResult = { notes: { drums: [], bass: [] } };
+  for (const kind of ["drums", "bass"] as const) {
+    if (!request.parts[kind]) continue;
+    const window = notesInBar(notes[kind], lead, end);
+    const dry = renderSound(kind, window, request, samples, total, kicks && notesInBar(kicks, lead, end));
+    const withRoom = kind === "drums" && !hasOwnSpace(request.settings.drumTone)
+      ? addRoom(dry, samples.room, Math.min(1, request.settings.drumRoom * (samples.roomScale ?? 1))) : dry;
+    result[kind] = levelPart(kind, sliceAudio(withRoom, skip, frames), scoped, mix ? loudnessOf(mix) : -Infinity).audio;
+    result.notes[kind] = notesInBar(notes[kind], start, end);
+  }
   return result;
 }
 

@@ -1,6 +1,23 @@
-import { BASS_ARTICULATIONS, CYMBAL_CHOICES, KICK_CHOICES, SECTION_SHAPES, SNARE_CHOICES, type FillSize, type SectionShape, type SongLift, type OctaveJumps } from "@/song/band/arrangement";
+import { BASS_ARTICULATIONS, CYMBAL_CHOICES, KICK_CHOICES, SECTION_SHAPES, SNARE_CHOICES, type BassFrom, type DrumPattern, type FillSize, type SectionShape, type SongLift, type OctaveJumps } from "@/song/band/arrangement";
 import type { BassPartChoice } from "@/song/band/bass-parts";
 import { STYLE_IDS, STYLES, type StyleId } from "@/song/band/styles";
+
+export const DRUM_PATTERN_LABELS: Record<DrumPattern, string> = {
+  auto: "Auto-detect",
+  beat: "Metronome kick",
+  build: "Build from the kick",
+  performance: "Follow the recording",
+  original: "Learn the repeating groove",
+  style: "From the style",
+};
+
+export const BASS_FROM_LABELS: Record<BassFrom, string> = {
+  auto: "Auto-detect",
+  performance: "Follow the recording",
+  original: "Original pitches, new rhythm",
+  chords: "Chords",
+  style: "From the style",
+};
 
 export const SECTION_PLAY_CHOICES = {
   cymbal: { label: "Cymbal", choices: CYMBAL_CHOICES, labels: { auto: "Auto", hats: "Hats", ride: "Ride", open: "Open hats" } },
@@ -42,7 +59,8 @@ export function styleChoices(beatsPerBar?: number): { id: StyleId; label: string
 }
 
 const STYLE_GROUPS: { name: string; ids: StyleId[] }[] = [
-  { name: "Rock & pop", ids: ["rock", "pop", "ballad", "metal", "half-time"] },
+  { name: "Rock & pop", ids: ["rock", "pop", "punk", "ballad", "metal", "half-time"] },
+  { name: "Electronic & hip-hop", ids: ["dance", "hip-hop", "electro"] },
   { name: "Groove", ids: ["funk", "reggae"] },
   { name: "Swing & blues", ids: ["shuffle", "country"] },
   { name: "Other meters", ids: ["six-eight", "three-four"] },

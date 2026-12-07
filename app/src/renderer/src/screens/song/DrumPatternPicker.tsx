@@ -1,17 +1,21 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import type { DrumPattern } from "@/song/band/arrangement";
+import { DRUM_PATTERNS, type DrumPattern } from "@/song/band/arrangement";
+
+import { DRUM_PATTERN_LABELS } from "./band-labels";
 
 export function DrumPatternPicker({
   label,
   value,
   inherited = false,
-  disabled,
+  disabled = false,
+  hasOriginalDrums = true,
   onChange,
 }: {
   label: string;
   value: DrumPattern | undefined;
   inherited?: boolean;
-  disabled: boolean;
+  disabled?: boolean;
+  hasOriginalDrums?: boolean;
   onChange(value: DrumPattern | undefined): void;
 }) {
   return (
@@ -20,15 +24,18 @@ export function DrumPatternPicker({
       <Select
         value={value ?? "song"}
         disabled={disabled}
-        onValueChange={(value) => onChange(value === "song" ? undefined : value === "original" ? "original" : "style")}
+        onValueChange={(value) => onChange(value === "song" ? undefined : value as DrumPattern)}
       >
         <SelectTrigger size="sm" aria-label={label}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {inherited && <SelectItem value="song">Song setting</SelectItem>}
-          <SelectItem value="style">From the style</SelectItem>
-          <SelectItem value="original">From the original drummer</SelectItem>
+          {DRUM_PATTERNS.map((pattern) => (
+            <SelectItem key={pattern} value={pattern} disabled={!hasOriginalDrums && (pattern === "original" || pattern === "performance")}>
+              {DRUM_PATTERN_LABELS[pattern]}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
     </label>

@@ -4,6 +4,16 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+## [0.9.67] — 2026-12-07
+
+### Added
+
+- Generated drums can follow the recorded performance, play a plain metronome kick, or build around that kick with different playing in verses, choruses and bridges. Auto-detect chooses an approach from the recording.
+- Generated bass can follow recorded notes and rests, reuse detected pitches with a new rhythm, or arrange a part from the song’s chords. Auto-detect can choose the chord arrangement when the bass stem is unclear or closely follows the guitar an octave down.
+- The Band Styles tab loops a passage so you can audition independent drum and bass styles and compare them with the original recording. Dance, Hip-hop / Rap, Electro and Punk add drum grooves and chord-following bass figures.
+- Apply styles to a whole song or one section. The Styles tab can suggest drum and bass styles from guitar attacks in the current passage or from a tapped rhythm.
+- The set updater can apply separate drum and bass generation choices to an existing playlist.
+
 ## [0.9.64] — 2026-12-01
 
 ### Added

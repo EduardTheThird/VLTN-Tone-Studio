@@ -1,3 +1,4 @@
+import type { BassFrom } from "./arrangement";
 // Bass notes the performer sets by hand (spec 87). An override says which pitch class the bass plays over a stretch of the song, for a beat, a
 // bar, until the next chord change, or one chord everywhere in its section. Everything here is pure: the grid, the harmony and the sections
 // come in as values, and the overrides are plain data saved with the band settings.
@@ -197,12 +198,12 @@ export function noteSourceAt(
   harmony: readonly ChordAtBeat[],
   overrides: readonly BassOverride[],
   bassLine: readonly BassLineBeat[] | null,
-  bassFrom: "original" | "chords",
+  bassFrom: BassFrom,
 ): NoteSource {
   const entry = harmony[beat];
   if (entry && bassOverrideAt(overrides, entry.time)) return "your-note";
   const reading = bassLine?.[beat];
-  if (bassFrom === "original" && reading && reading.pc !== null && reading.confidence >= BASS_LINE_CONFIDENT && entry?.chord?.bass === reading.pc) {
+  if ((bassFrom === "original" || bassFrom === "performance") && reading && reading.pc !== null && reading.confidence >= BASS_LINE_CONFIDENT && entry?.chord?.bass === reading.pc) {
     return "original-bass";
   }
   return "chords";

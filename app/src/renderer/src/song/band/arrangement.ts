@@ -29,13 +29,13 @@ import { ENERGIES, HUMANISE_FEELS, STYLE_IDS, type Energy, type StyleId } from "
 /** The drum kits. "rock" is the standard kit's recordings voiced heavier (kit-voicing.ts), and the menu calls it "Standard, heavier". */
 export const DRUM_KITS = ["standard", "rock"] as const;
 /** The styles whose generated drums use the heavier kit when the song has not chosen a kit. */
-export const HEAVY_KIT_STYLES: readonly StyleId[] = ["metal", "rock", "half-time"];
+export const HEAVY_KIT_STYLES: readonly StyleId[] = ["metal", "rock", "half-time", "punk"];
 export const SAMPLED_BASS_SOUNDS = ["fingers", "pick"] as const;
 export const BASS_SOUNDS = [...SAMPLED_BASS_SOUNDS, "synth"] as const;
 export const BASS_RANGES = ["low", "normal", "high", "extended"] as const;
 export const BASS_MODES = ["roots", "fifths", "octaves", "melodic", "walking"] as const;
-/** Where the generated bass's notes come from: the bass the song's own bassist played (when the song has a bass stem), or the chords. */
-export const BASS_FROM = ["original", "chords"] as const;
+/** How the generated bass uses the recording, chords or a style’s chord-following figures. */
+export const BASS_FROM = ["auto", "performance", "original", "chords", "style"] as const;
 /** Where follow-my-playing reads its accents: a stem the band plays, or the song's mix. "auto" takes the first stem that exists. */
 export const FOLLOW_SOURCES = ["auto", "guitar", "piano", "other", "mix"] as const;
 /** The choices of the humanise feel: "style" is the style's own default, the rest are fixed feels. */
@@ -162,8 +162,9 @@ export const WHOLE_SONG_ID = "song";
 /** The top of the swing range. Full swing (1) would put the off-beat at the very end of its step. */
 export const SWING_MAX = 0.75;
 
-export type DrumPattern = "style" | "original";
-const isDrumPattern = (value: unknown): value is DrumPattern => value === "style" || value === "original";
+export const DRUM_PATTERNS = ["auto", "beat", "build", "performance", "original", "style"] as const;
+export type DrumPattern = (typeof DRUM_PATTERNS)[number];
+const isDrumPattern = (value: unknown): value is DrumPattern => DRUM_PATTERNS.includes(value as DrumPattern);
 
 export const CYMBAL_CHOICES = ["auto", "hats", "ride", "open"] as const;
 export const KICK_CHOICES = ["auto", "four", "half"] as const;
@@ -192,6 +193,10 @@ export interface SectionPlan {
   start: number;
   end: number;
   style: StyleId;
+  bassStyle?: StyleId;
+  /** This section uses the style’s bass figures and the chart’s harmony. */
+  styleBass?: true;
+  drumSwing?: number;
   energy: Energy;
   /** How loud the generated drums and bass play in the section, 1 soft to 5 hard. Defaults to the energy. */
   loud: Energy;
@@ -257,7 +262,7 @@ export interface SectionPlan {
 }
 
 /** What a section can change. Anything not set falls back to the song's settings or to the section's own name and position. */
-export type SectionOverride = Partial<Omit<SectionPlan, "name" | "bassPart" | "bassLead" | "bassRamp" | "drumShapeExplicit" | "lifted">> & { bassPart?: BassPartChoice };
+export type SectionOverride = Partial<Omit<SectionPlan, "name" | "bassPart" | "bassLead" | "bassRamp" | "drumShapeExplicit" | "lifted" | "styleBass">> & { bassPart?: BassPartChoice; drumStyle?: StyleId };
 
 /** The shapes a section's drums can take. */
 export const SECTION_SHAPES = ["steady", "build", "drop", "half"] as const;
@@ -290,6 +295,8 @@ export function defaultFills(name: string): Fills {
 export interface BandSettings {
   parts: PartToggles;
   style: StyleId;
+  /** Explicit bass genre, independent of the drum style. */
+  bassStyle?: StyleId;
   /** 0 sparse to 1 busy. */
   complexity: number;
   lift: SongLift;
@@ -313,7 +320,7 @@ export interface BandSettings {
   bassSampleVersion?: 2;
   bassRange: BassRange;
   bassMode: BassMode;
-  /** The notes the generated bass plays under each chord: the song's original bass where it has one, or the chords' own bass (spec 86). */
+  /** Chooses between the recorded line, chord arrangement and style-based arrangement. */
   bassFrom: BassFrom;
   /** Bass notes the performer set by hand, over stretches of the song. They win over the original bass and the chords (bass-overrides.ts). */
   bassOverrides: BassOverride[];
@@ -454,17 +461,26 @@ function chorusIsGroove(sections: readonly Section[], settings: BandSettings): b
 /** The fields of a plan that do not depend on its times: what the section plays, resolved from its name and overrides. */
 function playFields(name: string, override: SectionOverride, settings: BandSettings, chorusGroove: boolean) {
   const energy = override.energy ?? energyForName(name);
-  const technique = findStyle(override.style ?? settings.style)?.bass.techniques ?? { slides: false, deadNotes: false, pickups: true };
+  const inheritedStyle = override.style ?? settings.style;
+  const bassStyle = override.bassStyle ??
+    (settings.bassFrom === "style" ? settings.bassStyle : override.style ?? settings.bassStyle) ??
+    (override.drumStyle ? inheritedStyle : undefined);
+  const technique = findStyle(bassStyle ?? override.style ?? settings.style)?.bass.techniques ?? { slides: false, deadNotes: false, pickups: true };
   const busy = override.busy ?? energy;
   const shape = override.shape ?? defaultShape(name);
-  const choice = override.bassPart ?? "auto";
+  const existing = override.bassPart ?? "auto";
+  const styleBass = settings.bassFrom === "style" || override.bassStyle !== undefined;
+  const choice = styleBass && existing !== "rest" ? "groove" : existing;
   const bass =
     choice === "auto"
       ? autoBass(name, busy, chorusGroove, settings.defaultBassPart)
       : { part: choice, lead: undefined, rampLoud: false, octave: 0 as OctaveShift };
   return {
     name,
-    style: override.style ?? settings.style,
+    style: override.drumStyle ?? inheritedStyle,
+    ...(bassStyle ? { bassStyle } : {}),
+    ...(styleBass ? { styleBass: true as const } : {}),
+    ...(override.drumSwing !== undefined ? { drumSwing: override.drumSwing } : {}),
     energy,
     loud: override.loud ?? energy,
     busy,
@@ -640,6 +656,9 @@ function isSectionOverride(value: unknown): value is SectionOverride {
   return (
     isRecord(value) &&
     optional(value.style, isStyleId) &&
+    optional(value.drumStyle, isStyleId) &&
+    optional(value.bassStyle, isStyleId) &&
+    optional(value.drumSwing, isSwing) &&
     optional(value.energy, isEnergy) &&
     optional(value.loud, isEnergy) &&
     optional(value.busy, isEnergy) &&
@@ -814,6 +833,7 @@ export function isBandSettings(value: unknown): value is BandSettings {
     isRecord(value) &&
     isPartToggles(value.parts) &&
     isStyleId(value.style) &&
+    optional(value.bassStyle, isStyleId) &&
     isUnit(value.complexity) &&
     isSwing(value.swing) &&
     isBool(value.ghostNotes) &&
@@ -868,6 +888,9 @@ function parseHumanise(value: unknown): HumaniseSettings {
 function parseSectionOverride(value: Record<string, unknown>, allowLock = true): SectionOverride {
   const override: SectionOverride = {};
   if (isStyleId(value.style)) override.style = value.style;
+  if (isStyleId(value.drumStyle)) override.drumStyle = value.drumStyle;
+  if (isStyleId(value.bassStyle)) override.bassStyle = value.bassStyle;
+  if (isSwing(value.drumSwing)) override.drumSwing = value.drumSwing;
   if (isEnergy(value.energy)) override.energy = value.energy;
   if (isEnergy(value.loud)) override.loud = value.loud;
   if (isEnergy(value.busy)) override.busy = value.busy;
@@ -963,6 +986,7 @@ export function parseBandSettings(value: unknown): BandSettings {
   return {
     parts: isPartToggles(source.parts) ? parsedParts(source.parts) : { ...defaults.parts },
     style: isStyleId(source.style) ? source.style : defaults.style,
+    ...(isStyleId(source.bassStyle) ? { bassStyle: source.bassStyle } : {}),
     complexity: isUnit(source.complexity) ? source.complexity : defaults.complexity,
     octaveJumps: OCTAVE_JUMPS.find((level) => level === source.octaveJumps) ?? defaults.octaveJumps,
     lift: SONG_LIFTS.find((lift) => lift === source.lift) ?? (isRecord(value) ? 0 : defaults.lift),

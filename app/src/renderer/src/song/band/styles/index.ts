@@ -2,6 +2,7 @@
 
 import { BALLAD } from "./ballad";
 import { COUNTRY } from "./country";
+import { GENRE_STYLES } from "./genres";
 import { FUNK } from "./funk";
 import { HALF_TIME } from "./half-time";
 import { METAL } from "./metal";
@@ -27,6 +28,7 @@ export {
 } from "./types";
 
 export const STYLES: Record<StyleId, Style> = {
+  ...GENRE_STYLES,
   rock: ROCK,
   pop: POP,
   ballad: BALLAD,

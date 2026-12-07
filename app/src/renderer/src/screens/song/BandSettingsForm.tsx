@@ -8,14 +8,13 @@ import { BASS_FROM, BASS_RANGES, BASS_SOUNDS, BAND_PARTS, DRUM_KITS, HUMANISE_CH
 import { DEFAULT_BASS_PARTS, type BassPart } from "@/song/band/bass-parts";
 import type { StyleId } from "@/song/band/styles";
 import { variantExtraBytes } from "@/song/band/live-variants";
-import { BASS_PART_LABELS, JUMP_LABELS, SONG_LIFT_LABELS, groupedStyleChoices } from "./band-labels";
+import { BASS_FROM_LABELS, BASS_PART_LABELS, JUMP_LABELS, SONG_LIFT_LABELS, groupedStyleChoices } from "./band-labels";
 /**
  * The track of a band slider. The theme's muted track is nearly the colour of the glass dialog, so at a value of 0 only the thumb showed.
  * A lighter track keeps the full length visible at any value.
  */
 const BAND_TRACK = "bg-white/15";
 const BASS_RANGE_LABELS: Record<(typeof BASS_RANGES)[number], string> = { low: "Low", normal: "Normal", high: "High", extended: "Extended low (5-string, drop tunings)" };
-const BASS_FROM_LABELS: Record<BassFrom, string> = { original: "Original bass", chords: "Chords" };
 /** The kit menu's choices. "auto" leaves the kit to the style: the heavier kit for metal, rock and half-time. */
 const KIT_LABELS: Record<DrumKit, string> = { standard: "Standard", rock: "Standard, heavier" };
 const AUTO_KIT = "auto";
@@ -87,14 +86,12 @@ export function BandSettingsForm({
         <DrumPatternPicker
           label="Drum pattern"
           value={settings.drumPattern}
-          disabled={!hasOriginalDrums}
+          hasOriginalDrums={hasOriginalDrums}
           onChange={(pattern) => onChange({ drumPattern: pattern ?? "style" })}
         />
         {!hasOriginalDrums && <p className="text-xs text-silkscreen-3">A drums stem is needed to learn the original pattern.</p>}
-        {hasOriginalDrums && basicDrums && settings.drumPattern === "style" && (
-          <p className="text-xs text-silkscreen-3">
-            The original drums are a basic beat, so the style’s drums play. Choose From the original drummer to copy it anyway.
-          </p>
+        {hasOriginalDrums && basicDrums && settings.drumPattern === "auto" && (
+          <p className="text-xs text-silkscreen-3">A simple kick was detected. Auto keeps the pulse and builds around it.</p>
         )}
         <label className="flex items-center gap-3">
           Kit
@@ -289,9 +286,9 @@ export function BandSettingsForm({
         </div>
         <div className="flex flex-col gap-1">
           <label className="flex items-center gap-3">
-            Bass notes from
+            Bass arrangement
             <Select value={settings.bassFrom} onValueChange={(value) => onChange({ bassFrom: value as BassFrom })}>
-              <SelectTrigger aria-label="Bass notes from" className="w-44">
+              <SelectTrigger aria-label="Bass arrangement" className="w-44">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -303,9 +300,22 @@ export function BandSettingsForm({
               </SelectContent>
             </Select>
           </label>
-          <p className="text-xs text-silkscreen-3">
-            Original bass plays the notes the song&apos;s bass stem plays, where it has them. Chords plays each chord&apos;s bass.
-          </p>
+          {settings.bassFrom === "style" && (
+            <label className="flex items-center gap-3">
+              Bass style
+              <Select value={settings.bassStyle ?? settings.style} onValueChange={(value) => onChange({ bassStyle: value as StyleId })}>
+                <SelectTrigger aria-label="Bass style" className="w-44"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {groupedStyleChoices(beatsPerBar).map(({ name, choices }) => (
+                    <SelectGroup key={name}>
+                      <SelectLabel>{name}</SelectLabel>
+                      {choices.map(({ id, label }) => <SelectItem key={id} value={id}>{label}</SelectItem>)}
+                    </SelectGroup>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+          )}
         </div>
         <label className="flex items-center gap-3">
           Feel

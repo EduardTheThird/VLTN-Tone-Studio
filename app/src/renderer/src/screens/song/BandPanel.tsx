@@ -40,7 +40,7 @@ import { startBeatGrid, type BeatGridJob } from "@/song/band/beat-grid-client";
 import { loadBeatModel } from "@/song/band/beat-model-files";
 import { chordChangeTimesOf, fixedBeatGrid, setGridMeter, type BeatGrid } from "@/song/band/beat-grid";
 import { startDrumPatternCheck } from "@/song/band/drum-pattern-client";
-import { bandSampleUrls, renderPreview, type BandJob } from "@/song/band/band-client";
+import { bandSampleUrls, renderPreview, renderStyleAudition, type BandJob } from "@/song/band/band-client";
 import type { ChordAtBeat } from "@/song/band/harmony";
 import type { BassOverride } from "@/song/band/bass-overrides";
 import {
@@ -62,6 +62,10 @@ import { renderPartChain } from "@/song/band/bass-chain";
 import { bassOf, harmonyInput, harmonyOf } from "@/song/analysis/analysis-audio";
 import { startChordDetection } from "@/song/band/chord-detect-client";
 import { barBeats } from "@/song/band/timing";
+import { sliceAudio } from "@/song/range";
+import { guitarAccents, matchRhythm } from "@/song/band/style-match";
+import type { RhythmInput } from "./StyleRhythmFinder";
+import { withAuditionStyles, type AuditionStyles } from "@/song/band/style-audition";
 import { auditionMix, transitionStart } from "@/song/band/audition";
 import { findStyle, type StyleId } from "@/song/band/styles";
 import { previewWindow, sectionPreviewBars, type PreviewLength } from "@/song/band/band-job";
@@ -104,6 +108,7 @@ import { BandTabFeel } from "./BandTabFeel";
 import { BandTabNotes } from "./BandTabNotes";
 import { BandTabParts } from "./BandTabParts";
 import { BandTabSound } from "./BandTabSound";
+import { BandTabStyles, type StylePassage } from "./BandTabStyles";
 import { BandTabTiming } from "./BandTabTiming";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { decodeAudioFile } from "@/song/decode";
@@ -211,6 +216,8 @@ function BandBody({
   const [selected, setSelected] = useState<number | null>(null);
   // What the running preview is, for the footer ("Previewing Chorus (8 bars)…"), or null when none plays.
   const [previewing, setPreviewing] = useState<string | null>(null);
+  const [styleAuditioning, setStyleAuditioning] = useState(false);
+  const auditionChords = useRef<{ source: typeof source; chords: Chord[] } | null>(null);
   // The section menu's choice: a row index as text, "playhead", or null for the selected row (the first when none is selected).
   const [previewAt, setPreviewAt] = useState<string | null>(null);
   const [previewLength, setPreviewLength] = useState<PreviewChoice>("whole");
@@ -297,7 +304,7 @@ function BandBody({
     void check.done.then((basic) => {
       if (!current || !defaultDrumPattern.current || useSong.getState().source !== source || source?.libraryId) return;
       defaultDrumPattern.current = false;
-      const next: BandSettings = { ...settingsRef.current, drumPattern: basic ? "style" : "original" };
+      const next: BandSettings = { ...settingsRef.current, drumPattern: "auto", bassFrom: "auto" };
       settingsRef.current = next;
       setSettings(next);
       setBasicDrums(basic);
@@ -309,8 +316,8 @@ function BandBody({
     };
   }, [checkingDrumPattern, drumsStem, source, grid, typedTempo, bpm, firstBeat, beats, songEnd, plans, songKey]);
   const harmony = useMemo<ChordAtBeat[]>(
-    () => (grid ? bandHarmony({ grid, cues, chords, songEnd, settings, bassLine }) : []),
-    [grid, cues, chords, songEnd, settings, bassLine],
+    () => (grid ? bandHarmony({ grid, cues, chords, songEnd, settings, bassLine }, plans) : []),
+    [grid, cues, chords, songEnd, settings, bassLine, plans],
   );
   const libraryBusy = useSongLibrary((state) => state.busy);
   const busy = work !== null;
@@ -391,7 +398,14 @@ function BandBody({
       setConfirmUnlock({ name: rows.find((row) => row.plan.sectionId === sectionId)?.name ?? "Whole song", run: apply });
     } else apply();
   };
-  const changeRow = (sectionId: string | null, patch: SectionOverride) => editSection(sectionId, patch);
+  const changeRow = (sectionId: string | null, patch: SectionOverride) => {
+    const existing = settingsRef.current.sections[sectionId ?? WHOLE_SONG_ID];
+    if (existing?.drumStyle && patch.style) {
+      editSection(sectionId, { ...patch, style: existing.style, drumStyle: patch.style, drumSwing: findStyle(patch.style)?.swingDefault });
+    } else {
+      editSection(sectionId, patch);
+    }
+  };
   const resetRow = (sectionId: string | null) => editSection(sectionId, null);
 
   const copyToSameKind = (sectionId: string | null) => {
@@ -684,7 +698,7 @@ function BandBody({
     if (automaticPromise.current) return automaticPromise.current;
     if (!source || !generated || appliedInputs.current === musicalInputs) return;
     if (playingNow.current) throw new Error("Generated parts are waiting to update when playback stops.");
-    if (busy || libraryBusy) throw new Error("The band parts are still updating. Wait for the update to finish.");
+    if (busy || libraryBusy || styleAuditioning) throw new Error("The band parts are still updating. Wait for the update to finish.");
     const kinds = RENDERED_KINDS.filter((kind) => settings.parts[kind] && !settings.rendered[kind]);
     if (!kinds.length) {
       if (!RENDERED_KINDS.some((kind) => settings.parts[kind])) {
@@ -720,7 +734,7 @@ function BandBody({
   };
   useEffect(() => registerBandRefresh(songKey, () => refreshNow.current()), [songKey]);
   useEffect(() => {
-    if (audioPlaying || libraryBusy || busy || !generated || failedInputs.current === musicalInputs || appliedInputs.current === musicalInputs) return;
+    if (styleAuditioning || audioPlaying || libraryBusy || busy || !generated || failedInputs.current === musicalInputs || appliedInputs.current === musicalInputs) return;
     const timer = setTimeout(() => {
       void refreshNow.current().catch((error) => {
         failedInputs.current = musicalInputs;
@@ -728,7 +742,7 @@ function BandBody({
       });
     }, 400);
     return () => clearTimeout(timer);
-  }, [musicalInputs, audioPlaying, libraryBusy, busy, generated]);
+  }, [musicalInputs, styleAuditioning, audioPlaying, libraryBusy, busy, generated]);
 
   /** Generate replaces a part that is the performer's rendered audio, so it asks first. */
   const generateOrAsk = async (next: BandSettings) => {
@@ -900,6 +914,76 @@ function BandBody({
     keys: stems?.[partKeys.keys?.generated ?? ""],
     synth: stems?.[partKeys.synth?.generated ?? ""],
   };
+  const stylePassages: StylePassage[] = grid ? rowSections.flatMap((section, i) => {
+    const plan = rows[i].plan;
+    const passage = (id: string, label: string, start: number): StylePassage => ({
+      id, label, start, end: Math.min(songEnd, previewWindow(grid, start, 4).end),
+      ...(plan.sectionId ? { sectionId: plan.sectionId, sectionName: section.name, locked: plan.locked } : {}),
+    });
+    return [
+      passage(section.id, section.name, section.start),
+      ...(i > 0 ? [passage(`into:${section.id}`, `Into ${section.name}`, transitionStart(grid, section.start))] : []),
+    ].filter(({ start, end }) => end - start > 0.05);
+  }) : [];
+  const styleBaseMix = (passage: StylePassage, original: boolean) =>
+    auditionMix(source!.audio, passage.start, passage.end, originalPreviewParts, original ? undefined : savedPreviewParts);
+
+  const styleMatches = (passage: StylePassage, input: RhythmInput) => {
+    if (!grid) return null;
+    const guitar = stems?.guitar;
+    if (input.kind === "guitar" && !guitar) return null;
+    const accents = input.kind === "taps" ? input.accents : guitarAccents(sliceAudio(guitar!, passage), passage.start);
+    const plan = rows.find((row) => row.plan.sectionId === passage.sectionId)?.plan;
+    return matchRhythm(grid, passage, accents, plan?.energy ?? 3, plan?.busy ?? 3, settings.complexity, settings.engine);
+  };
+
+  const styleMix = async (passage: StylePassage, choices: AuditionStyles, signal: AbortSignal, sectionId?: string) => {
+    const current = useSong.getState().source;
+    if (!current || !grid) throw new Error("Find the song’s beat to audition styles.");
+    const using = withAuditionStyles(settingsRef.current, choices, sectionId);
+    const currentStems = selectWholeSongStems(useSong.getState());
+    const input = {
+      grid, cues, chords, sections, settings: using, songEnd, trimEnd: savedTrimEnd(),
+      lengthFrames: pcmMemoryShape(current.audio).frames, sampleUrls: bandSampleUrls(),
+      follow: followFor(using, currentStems, current.audio), mix: current.audio, originals: levelStems(currentStems),
+      bassLine, hints: sectionHints, ...keysFromOptions(readOptions<Record<string, unknown>>(songKey, {}), libraryKey),
+    };
+    const cancelWith = async <T,>(job: { done: Promise<T>; cancel(): void }) => {
+      const cancel = () => job.cancel();
+      signal.addEventListener("abort", cancel, { once: true });
+      try { return await job.done; }
+      finally { signal.removeEventListener("abort", cancel); }
+    };
+    let request = bandRequest(input);
+    if (choices.bass && !request.harmony.some(({ chord }) => chord)) {
+      if (auditionChords.current?.source !== current) {
+        const found = await cancelWith(startChordDetection({
+          ...harmonyInput(harmonyOf(currentStems, current.audio)), bass: bassOf(currentStems), beats: grid.beats,
+        }));
+        auditionChords.current = { source: current, chords: found };
+      }
+      request = bandRequest({ ...input, chords: auditionChords.current.chords });
+    }
+    signal.throwIfAborted();
+    const result = await cancelWith(renderStyleAudition({ ...request, parts: { drums: !!choices.drums, bass: !!choices.bass } }, passage.start, passage.end));
+    const mixed: Partial<Record<"drums" | "bass" | "keys" | "synth", PcmAudio>> = {};
+    const notices: string[] = [];
+    for (const kind of RENDERED_KINDS) {
+      const part = kind === "drums" || kind === "bass" ? result[kind] : undefined;
+      if (part && (kind === "drums" || kind === "bass")) {
+        signal.throwIfAborted();
+        const toned = await applyPartTone(part, partToneOf(using, kind), host.tones, renderPartChain, kind);
+        mixed[kind] = toned.audio;
+        if (toned.notice) notices.push(toned.notice);
+      } else if (savedPreviewParts[kind]) {
+        mixed[kind] = sliceAudio(savedPreviewParts[kind]!, passage);
+      }
+    }
+    signal.throwIfAborted();
+    if (choices.bass && !request.harmony.some(({ chord }) => chord)) notices.push("No chords found for the bass in this song.");
+    return { audio: auditionMix(current.audio, passage.start, passage.end, originalPreviewParts, mixed, 0), notice: notices.join(" ") || undefined };
+  };
+
   const hasSavedPreview = Object.values(savedPreviewParts).some(Boolean);
   const version = previewVersion === "saved" && !hasSavedPreview ? "proposed" : previewVersion;
   const preview = async () => {
@@ -1136,6 +1220,31 @@ function BandBody({
               sections={rows.flatMap((row) => (row.plan.sectionId === null ? [] : [{ id: row.plan.sectionId, name: row.name }]))}
             />
           </TabsContent>
+          <TabsContent forceMount value="styles" className="min-w-0 data-[state=inactive]:hidden">
+            <BandTabStyles
+              active={dialogOpen && tab === "styles"}
+              blocked={blocked || !grid}
+              beatsPerBar={grid?.beatsPerBar}
+              passages={stylePassages}
+              initialPassage={shownRow?.plan.sectionId ?? undefined}
+              hasGuitar={!!stems?.guitar}
+              match={styleMatches}
+              baseMix={styleBaseMix}
+              render={styleMix}
+              onPlaying={(on) => {
+                if (on) stopPreview.current?.();
+                setStyleAuditioning(on);
+              }}
+              onApply={(choices, sectionId) => {
+                if (choices.drums && !sectionId) defaultDrumPattern.current = false;
+                const previous = settingsRef.current;
+                const next = withAuditionStyles(previous, choices, sectionId);
+                if (next === previous) return;
+                save(next);
+                setUndoBandEdit({ label: "Undo style change", run: () => save(previous) });
+              }}
+            />
+          </TabsContent>
           <TabsContent forceMount value="sound" className="min-w-0 data-[state=inactive]:hidden">
             <BandTabSound
               settings={settings}
@@ -1205,6 +1314,7 @@ function BandBody({
               bassNotes={{
                 overrides: settings.bassOverrides,
                 bassFrom: settings.bassFrom,
+                styleBassAt: (time) => plans.some((plan) => plan.styleBass && time >= plan.start && time < plan.end),
                 bassLine,
                 sections,
                 songEnd,
@@ -1242,7 +1352,7 @@ function BandBody({
         done={done}
         playFrom={playFrom}
         notices={notices}
-        blocked={blocked}
+        blocked={blocked || styleAuditioning}
         hasGrid={grid !== null}
         hasGeneratedParts={generated}
         canExportMidi={lastNotes !== null}
