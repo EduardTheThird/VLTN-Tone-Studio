@@ -1139,6 +1139,7 @@ function PerformanceView({ stage, setStage, shown, requestedView }: { stage: boo
               onMidiFile={saveMidiFile}
               timecodeOffset={timecodeOffset}
               onTimecodeOffset={saveTimecodeOffset}
+              cueSheetSong={{ title: savedSong?.title || source?.name || "", beatsPerBar: grid?.beatsPerBar ?? beats, firstBeatSec: firstBeat }}
             />
           </ScreenBoundary>
         </div>
