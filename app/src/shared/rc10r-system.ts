@@ -1,8 +1,6 @@
-// The RC-10R's global settings (ROLAND/DATA/SYSTEM1.RC0 and SYSTEM2.RC0). The pedal saves the two copies alternately: each is XML
-// followed by a four-byte little-endian save counter, and the copy with the higher counter is the current one. Read-only (spec 174).
-
-const decoder = new TextDecoder("utf-8", { fatal: true });
-const damaged = () => new Error("The RC-10R settings files have an unsupported layout.");
+// The RC-10R's global settings (ROLAND/DATA/SYSTEM1.RC0 and SYSTEM2.RC0). Read-only (spec 174). The reading itself is the shared
+// rc10r-core (spec 194, vendored from RC-10R Workbench); this names the fields the app compares.
+import { ccFromIndex, readSystemPair } from "./rc10r-core/system.mjs";
 
 /** The MIDI fields the app compares, by their XML tag. */
 export const RC10R_SYSTEM_CC_FIELDS = {
@@ -41,58 +39,22 @@ export interface Rc10rSystemSettings {
 }
 
 /** The pedal's CC menu lists OFF, CC#1–31, then CC#64–95; the file stores the menu index. */
-export function rc10rCcFromIndex(index: number): number | null {
-  if (!Number.isInteger(index) || index < 0 || index > 63) throw damaged();
-  if (index === 0) return null;
-  return index <= 31 ? index : index + 32;
-}
+export const rc10rCcFromIndex = (index: number): number | null => ccFromIndex(index);
 
-function channel(raw: number): number | null {
-  if (!Number.isInteger(raw) || raw < 0 || raw > 16) throw damaged();
-  return raw === 0 ? null : raw;
-}
-
-function parseCopy(bytes: Uint8Array): { midi: Map<string, number>; counter: number } {
-  if (bytes.length < 50 || bytes.length > 64 * 1024) throw damaged();
-  const xml = decoder.decode(bytes.subarray(0, -4));
-  if (!xml.endsWith("</database>\n") || /<!|<\?(?!xml\s)/.test(xml) || !/<database name="RC-10R" revision="0">/.test(xml)) throw damaged();
-  const block = /<MIDI>([\s\S]*?)<\/MIDI>/.exec(xml)?.[1];
-  if (block === undefined) throw damaged();
-  const midi = new Map<string, number>();
-  for (const [, tag, value, close] of block.matchAll(/<(\w+)>(\d{1,3})<\/(\w+)>/g)) {
-    if (tag !== close || midi.has(tag)) throw damaged();
-    midi.set(tag, Number(value));
-  }
-  const counter = new DataView(bytes.buffer, bytes.byteOffset + bytes.length - 4, 4).getUint32(0, true);
-  return { midi, counter };
-}
-
-/** Reads the current copy of the pair. Both copies must parse and agree on every MIDI field. */
+/** Reads the current copy of the pair. Both copies must parse and agree on every MIDI field (the core's rule, pending 194-H1). */
 export function readRc10rSystemPair(first: Uint8Array, second: Uint8Array): Rc10rSystemSettings {
-  const one = parseCopy(first),
-    two = parseCopy(second);
-  if (one.midi.size !== two.midi.size || [...one.midi].some(([tag, value]) => two.midi.get(tag) !== value))
-    throw new Error("The RC-10R's two settings files disagree about MIDI. Save the settings on the pedal, then read again.");
-  const current = one.counter >= two.counter ? one : two;
-  const get = (tag: string) => {
-    const value = current.midi.get(tag);
-    if (value === undefined) throw damaged();
-    return value;
-  };
-  const missing = (Object.keys(RC10R_SYSTEM_CC_FIELDS) as Rc10rSystemCcField[]).filter((key) => !current.midi.has(RC10R_SYSTEM_CC_FIELDS[key]));
-  const cc = Object.fromEntries(
-    Object.entries(RC10R_SYSTEM_CC_FIELDS).map(([key, tag]) => [key, current.midi.has(tag) ? rc10rCcFromIndex(get(tag)) : null]),
-  ) as Record<Rc10rSystemCcField, number | null>;
+  const settings = readSystemPair(first, second);
+  const fields = Object.entries(RC10R_SYSTEM_CC_FIELDS) as [Rc10rSystemCcField, string][];
   return {
-    controlChannel: channel(get("RxCtrlCh")),
-    noteChannel: channel(get("RxNoteCh")),
-    transmitChannel: channel(get("TxCtrlCh")),
-    programChangeOut: get("PcOut") === 1,
-    clockOut: get("ClkOut") === 1,
-    syncClock: get("SyncClk"),
-    cc,
-    missing,
-    counter: current.counter,
+    controlChannel: settings.controlChannel,
+    noteChannel: settings.noteChannel,
+    transmitChannel: settings.transmitChannel,
+    programChangeOut: settings.pcOut,
+    clockOut: settings.clockOut,
+    syncClock: settings.syncClock,
+    cc: Object.fromEntries(fields.map(([key, tag]) => [key, settings.cc[tag] ?? null])) as Record<Rc10rSystemCcField, number | null>,
+    missing: fields.filter(([, tag]) => settings.missing.includes(tag)).map(([key]) => key),
+    counter: settings.counter,
   };
 }
 

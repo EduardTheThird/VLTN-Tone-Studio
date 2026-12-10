@@ -1,0 +1,216 @@
+{
+  "pedal pair as copied": {
+    "settings": {
+      "controlChannel": 2,
+      "noteChannel": null,
+      "transmitChannel": null,
+      "pcOut": true,
+      "clockOut": true,
+      "syncClock": 2,
+      "cc": {
+        "RhyStrCc": 80,
+        "RhyDivCc": 81,
+        "RhyFilCc": 82,
+        "RhyStpCc": 83,
+        "RhybrkCc": null,
+        "RhyLvlCc": null,
+        "LoopStrCc": 70,
+        "LoopStpCc": 71,
+        "LoopUnRdCc": 72,
+        "Trk1StrCc": null,
+        "Trk1StpCc": null,
+        "Trk1UnRdCc": null,
+        "Trk2StrCc": null,
+        "Trk2StpCc": null,
+        "Trk2UnRdCc": null,
+        "LoopLvlCc": null,
+        "TotalLvlCc": null,
+        "AllBrkCc": null
+      },
+      "missing": [],
+      "counter": 248,
+      "copiesAgree": true
+    }
+  },
+  "copies swapped": {
+    "settings": {
+      "controlChannel": 2,
+      "noteChannel": null,
+      "transmitChannel": null,
+      "pcOut": true,
+      "clockOut": true,
+      "syncClock": 2,
+      "cc": {
+        "RhyStrCc": 80,
+        "RhyDivCc": 81,
+        "RhyFilCc": 82,
+        "RhyStpCc": 83,
+        "RhybrkCc": null,
+        "RhyLvlCc": null,
+        "LoopStrCc": 70,
+        "LoopStpCc": 71,
+        "LoopUnRdCc": 72,
+        "Trk1StrCc": null,
+        "Trk1StpCc": null,
+        "Trk1UnRdCc": null,
+        "Trk2StrCc": null,
+        "Trk2StpCc": null,
+        "Trk2UnRdCc": null,
+        "LoopLvlCc": null,
+        "TotalLvlCc": null,
+        "AllBrkCc": null
+      },
+      "missing": [],
+      "counter": 248,
+      "copiesAgree": true
+    }
+  },
+  "control channel OFF": {
+    "settings": {
+      "controlChannel": null,
+      "noteChannel": null,
+      "transmitChannel": null,
+      "pcOut": true,
+      "clockOut": true,
+      "syncClock": 2,
+      "cc": {
+        "RhyStrCc": 80,
+        "RhyDivCc": 81,
+        "RhyFilCc": 82,
+        "RhyStpCc": 83,
+        "RhybrkCc": null,
+        "RhyLvlCc": null,
+        "LoopStrCc": 70,
+        "LoopStpCc": 71,
+        "LoopUnRdCc": 72,
+        "Trk1StrCc": null,
+        "Trk1StpCc": null,
+        "Trk1UnRdCc": null,
+        "Trk2StrCc": null,
+        "Trk2StpCc": null,
+        "Trk2UnRdCc": null,
+        "LoopLvlCc": null,
+        "TotalLvlCc": null,
+        "AllBrkCc": null
+      },
+      "missing": [],
+      "counter": 248,
+      "copiesAgree": true
+    }
+  },
+  "note channel 10, break CC#85": {
+    "settings": {
+      "controlChannel": 2,
+      "noteChannel": 10,
+      "transmitChannel": null,
+      "pcOut": true,
+      "clockOut": true,
+      "syncClock": 2,
+      "cc": {
+        "RhyStrCc": 80,
+        "RhyDivCc": 81,
+        "RhyFilCc": 82,
+        "RhyStpCc": 83,
+        "RhybrkCc": 85,
+        "RhyLvlCc": null,
+        "LoopStrCc": 70,
+        "LoopStpCc": 71,
+        "LoopUnRdCc": 72,
+        "Trk1StrCc": null,
+        "Trk1StpCc": null,
+        "Trk1UnRdCc": null,
+        "Trk2StrCc": null,
+        "Trk2StpCc": null,
+        "Trk2UnRdCc": null,
+        "LoopLvlCc": null,
+        "TotalLvlCc": null,
+        "AllBrkCc": null
+      },
+      "missing": [],
+      "counter": 248,
+      "copiesAgree": true
+    }
+  },
+  "firmware without RHY LEVEL CC": {
+    "settings": {
+      "controlChannel": 2,
+      "noteChannel": null,
+      "transmitChannel": null,
+      "pcOut": true,
+      "clockOut": true,
+      "syncClock": 2,
+      "cc": {
+        "RhyStrCc": 80,
+        "RhyDivCc": 81,
+        "RhyFilCc": 82,
+        "RhyStpCc": 83,
+        "RhybrkCc": null,
+        "LoopStrCc": 70,
+        "LoopStpCc": 71,
+        "LoopUnRdCc": 72,
+        "Trk1StrCc": null,
+        "Trk1StpCc": null,
+        "Trk1UnRdCc": null,
+        "Trk2StrCc": null,
+        "Trk2StpCc": null,
+        "Trk2UnRdCc": null,
+        "LoopLvlCc": null,
+        "TotalLvlCc": null,
+        "AllBrkCc": null
+      },
+      "missing": [
+        "RhyLvlCc"
+      ],
+      "counter": 248,
+      "copiesAgree": true
+    }
+  },
+  "SYNC CLOCK missing": {
+    "error": "The RC-10R settings files have an unsupported layout."
+  },
+  "copies disagree about the control channel": {
+    "error": "SYSTEM1 and SYSTEM2 disagree about MIDI. Save the settings on the pedal, then read the files again."
+  },
+  "counter wraps": {
+    "settings": {
+      "controlChannel": 2,
+      "noteChannel": null,
+      "transmitChannel": null,
+      "pcOut": true,
+      "clockOut": true,
+      "syncClock": 2,
+      "cc": {
+        "RhyStrCc": 80,
+        "RhyDivCc": 81,
+        "RhyFilCc": 82,
+        "RhyStpCc": 83,
+        "RhybrkCc": null,
+        "RhyLvlCc": null,
+        "LoopStrCc": 70,
+        "LoopStpCc": 71,
+        "LoopUnRdCc": 72,
+        "Trk1StrCc": null,
+        "Trk1StpCc": null,
+        "Trk1UnRdCc": null,
+        "Trk2StrCc": null,
+        "Trk2StpCc": null,
+        "Trk2UnRdCc": null,
+        "LoopLvlCc": null,
+        "TotalLvlCc": null,
+        "AllBrkCc": null
+      },
+      "missing": [],
+      "counter": 4294967295,
+      "copiesAgree": true
+    }
+  },
+  "CC index out of range": {
+    "error": "The RC-10R settings files have an unsupported layout."
+  },
+  "not the pedal's XML": {
+    "error": "The RC-10R settings files have an unsupported layout."
+  },
+  "truncated copy": {
+    "error": "The RC-10R settings files have an unsupported layout."
+  }
+}

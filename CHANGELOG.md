@@ -17,6 +17,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 - Band previews, rhythm previews and style auditions play through the saved Main output instead of the system default.
 - Large Performance and Band screens are split into smaller parts. Nothing changes on screen.
+- The RC-10R's settings files are read by the same code as the RC-10R Workbench, checked against one pedal's real files.
 
 ### Fixed
 

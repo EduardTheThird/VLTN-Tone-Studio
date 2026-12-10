@@ -1,0 +1,15 @@
+{
+  "repository": "EduardTheThird/RC10R-Workbench",
+  "path": "rc10r-core",
+  "commit": "11eaf3398923d366393f87a654f1821b2f439115",
+  "files": {
+    "fixtures/cases.d.mts": "3dd8a87d2ae07a32f5c69f1849b557bec3283dcd7602bbe49d4e290f364911e9",
+    "fixtures/cases.mjs": "7d77caded1d47dffba095d5aa371cb14f1f28e37dc1be1b618495b91fc3bc7e4",
+    "fixtures/expected.json": "3c874e45ec3839bf39c3f78cb9a6a945e0bf326182ca5815cbc6f7ea5ef65410",
+    "fixtures/pedal-SYSTEM1.RC0": "499e7b868c4d745a7ffdc498621ee694e938511e2c3d9655b250b85b153cde21",
+    "fixtures/pedal-SYSTEM2.RC0": "9bfb00e4d85d1f99fdf4255f1e754708c3915257568cedabe82b3ea6909fdb3e",
+    "midi.mjs": "48db30eff490bf7a2572e301e9fbe6870a732f30c8717c4970f872c8465047b9",
+    "system.d.mts": "1b16eac1ab5266b2a03e108a04e7285d2c1c5636dac4c94af166f4497f9fa3be",
+    "system.mjs": "a115e5e6c964e05e61a66c0b1234a24fd0ed858782aaf6a8b94a55909e2fa3de"
+  }
+}
