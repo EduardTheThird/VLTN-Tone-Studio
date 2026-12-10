@@ -48,6 +48,7 @@ import { PerformanceMix } from "./PerformanceMix";
 import { BandPanel, BandPanelButton } from "./BandPanel";
 import { ResumeBanner } from "./ResumeBanner";
 import { MainLostBanner } from "./MainLostBanner";
+import { DrillCard } from "./DrillCard";
 import { MissingPartsNotice } from "./MissingPartsNotice";
 import { TrackImport } from "./TrackImport";
 import { SongLoudnessControl } from "./SongLoudnessControl";
@@ -1147,6 +1148,7 @@ function PerformanceView({ stage, setStage, shown, requestedView }: { stage: boo
           <ScreenBoundary name="Performance setup">
             <p className="text-xs text-silkscreen-3">These settings apply to every song.</p>
             <PerformanceOutputs player={player} reveal={requestedView === "setup" || view === "setup"} clickEnabled={metronome !== "off" || leadIn.countInBars > 0} />
+            <DrillCard session={session} />
             <MixerInputs session={session} songTitle={savedSong?.title || source?.name || ""} setPosition={queued ? library.position : undefined} />
             <AudienceSettings />
             <BandSyncSettings />

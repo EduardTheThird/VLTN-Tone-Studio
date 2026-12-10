@@ -23,6 +23,7 @@ import { clock } from "./format";
 import { ClockOverDuration } from "./PlaybackDisplay";
 import { sectionColours } from "./section-colours";
 import { needsPerformanceMidi } from "@/song/performance/song-readiness";
+import { useDrill } from "@/song/performance/drill";
 
 /** The reader's settings that the "⋯" menu holds in stage mode. */
 export interface StageControls {
@@ -221,6 +222,7 @@ export function StageStatusStrip({
   const manualPresets = useManualPresetProfiles();
   const patches = useMemo(() => patchCues(cues, manualPresets), [cues, manualPresets]);
   const activeRoute = useOutputSettings((s) => s.activeRoute);
+  const drill = useDrill((s) => s.on);
   const size = useReaderText((s) => s.size);
   const autoscroll = useAutoscroll((s) => s.mode);
   const lastBar = usePlaybackClock((s) => {
@@ -260,6 +262,7 @@ export function StageStatusStrip({
         </p>
       )}
       <Health session={session} reason={notices} routingIssue={!!activeRoute?.warnings.length} routingChecked={!!activeRoute && activeRoute.main !== "Unverified"} />
+      {drill && <span aria-label="Drill mode" className="rounded border border-led-warn px-2 py-1 text-sm font-bold tracking-widest text-led-warn">DRILL</span>}
       <div className="ml-auto flex items-center gap-2">
         {speedNote && <span className="rounded-md border border-seam px-2 py-1 text-sm tabular-nums">{speedNote}</span>}
         {extra}

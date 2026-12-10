@@ -494,6 +494,30 @@ it("pauses when the Main output is lost mid-song, and carries on on the fallback
   expect(mainLost.listeners.size).toBe(before);
 });
 
+it("stages drill faults through the real handling, and only in drill mode", async () => {
+  const { useDrill } = await import("./drill");
+  const { session, unload } = armedSession();
+  await vi.waitFor(() => expect(session.state.player).not.toBeNull());
+  expect(session.stageFault("late")).toBe(false);
+  expect(session.state.lateNotice).toBeNull();
+  useDrill.setState({ on: true });
+  try {
+    expect(session.stageFault("late")).toBe(true);
+    expect(session.state.lateNotice).toMatchObject({ dropped: 3, resynced: true });
+    await session.play();
+    expect(session.stageFault("main")).toBe(true);
+    expect(session.state.playing).toBe(false);
+    expect(session.state.mainLost).toBe("Main output");
+    expect(session.armed).toBe(true);
+    expect(session.stageFault("midi")).toBe(true);
+    expect(session.armed).toBe(false);
+  } finally {
+    useDrill.setState({ on: false });
+    unload();
+    session.dispose();
+  }
+});
+
 it("releases only the channels that played notes and sends Stop once when paused with clock on", async () => {
   const { session, out } = armedSession();
   session.setClock(true);

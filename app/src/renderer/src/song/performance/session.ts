@@ -23,6 +23,7 @@ import { host } from "@/host";
 import type { SongSource, Stems } from "@/song/types";
 import type { Cue, MidiTrigger } from "@/song/performance/chart";
 import { clockPosition, setClockPosition } from "@/song/performance/playback-clock";
+import { useDrill, type DrillFault } from "@/song/performance/drill";
 import { getSetting, performanceKey, readOptions, readSettings } from "@/song/performance/settings";
 import { playerShapeFromOptions } from "@/song/performance/song-shape";
 import { prepareMidiScheduler, type SchedulerDegraded, startMidiScheduler } from "@/song/performance/midi-scheduler-client";
@@ -725,6 +726,31 @@ export class PerformanceSession {
     if (!this.state.playing && !this.state.starting && !this.playPending) return;
     this.pause();
     this.set({ mainLost: device });
+  };
+
+  /**
+   * Stages one show-day fault through the same handling the real event uses (spec 204). Refused unless drill mode is on. Returns
+   * whether it ran.
+   */
+  stageFault = (fault: DrillFault): boolean => {
+    if (!useDrill.getState().on) return false;
+    if (fault === "main") {
+      const main = useOutputSettings.getState().activeRoute?.main.replace(/ · \d+\/\d+$/, "");
+      this.mainOutputLost(main && main !== "Unverified" ? main : "Main output");
+    } else if (fault === "midi") {
+      if (!this.state.armedOutput) return false;
+      useMidiDiagnostics.getState().fault("System MIDI output disconnected. Cues disarmed. (drill)");
+      this.portLost = true;
+      this.outputPart.setArmed(false);
+      setTimeout(() => {
+        if (useDrill.getState().on) void this.openMidi();
+      }, 3000);
+    } else if (fault === "sleep") {
+      this.outputPart.resumeMidi();
+    } else {
+      this.set({ lateNotice: { at: Date.now(), position: clockPosition(), dropped: 3, resynced: true } });
+    }
+    return true;
   };
 
   /** Carries on after a lost Main output, on whatever output stands in for it now. */
