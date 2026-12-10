@@ -138,7 +138,15 @@ vi.mock("@/host", () => ({
     },
   },
 }));
-vi.mock("@/song/audio/playback-engine", () => ({ sharedPlaybackEngine: () => ({}) }));
+const mainLost = vi.hoisted(() => ({ listeners: new Set<(device: string) => void>() }));
+vi.mock("@/song/audio/playback-engine", () => ({
+  sharedPlaybackEngine: () => ({
+    onMainLost: (listener: (device: string) => void) => {
+      mainLost.listeners.add(listener);
+      return () => mainLost.listeners.delete(listener);
+    },
+  }),
+}));
 vi.mock("@/song/stems/player", () => ({
   StemPlayer: class {
     duration = 60;
@@ -461,6 +469,50 @@ it("starts immediately even when a background band update has not finished", asy
     expect(session.armed).toBe(true);
   } finally {
     unregister();
+    unload();
+    session.dispose();
+  }
+});
+
+it("pauses when the Main output is lost mid-song, and carries on on the fallback only when asked", async () => {
+  const before = mainLost.listeners.size;
+  const { session, unload } = armedSession();
+  await vi.waitFor(() => expect(session.state.player).not.toBeNull());
+  expect(mainLost.listeners.size).toBe(before + 1);
+  mainLost.listeners.forEach((listener) => listener("Onyx8"));
+  expect(session.state.mainLost).toBeNull();
+  await session.play();
+  expect(session.state.playing).toBe(true);
+  mainLost.listeners.forEach((listener) => listener("Onyx8"));
+  expect(session.state.playing).toBe(false);
+  expect(session.state.mainLost).toBe("Onyx8");
+  session.continueOnFallback();
+  expect(session.state.mainLost).toBeNull();
+  await vi.waitFor(() => expect(session.state.playing).toBe(true));
+  unload();
+  session.dispose();
+  expect(mainLost.listeners.size).toBe(before);
+});
+
+it("stages drill faults through the real handling, and only in drill mode", async () => {
+  const { useDrill } = await import("./drill");
+  const { session, unload } = armedSession();
+  await vi.waitFor(() => expect(session.state.player).not.toBeNull());
+  expect(session.stageFault("late")).toBe(false);
+  expect(session.state.lateNotice).toBeNull();
+  useDrill.setState({ on: true });
+  try {
+    expect(session.stageFault("late")).toBe(true);
+    expect(session.state.lateNotice).toMatchObject({ dropped: 3, resynced: true });
+    await session.play();
+    expect(session.stageFault("main")).toBe(true);
+    expect(session.state.playing).toBe(false);
+    expect(session.state.mainLost).toBe("Main output");
+    expect(session.armed).toBe(true);
+    expect(session.stageFault("midi")).toBe(true);
+    expect(session.armed).toBe(false);
+  } finally {
+    useDrill.setState({ on: false });
     unload();
     session.dispose();
   }

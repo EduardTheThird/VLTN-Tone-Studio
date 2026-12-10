@@ -56,8 +56,18 @@ describe("RC-10R global settings (spec 174)", () => {
     expect(() => readRc10rSystemPair(systemFile(midi, 2), systemFile({ ...midi, RxCtrlCh: 3 }, 1))).toThrow("disagree");
     const broken = systemFile(midi, 1);
     expect(() => readRc10rSystemPair(broken.subarray(0, 40), broken)).toThrow();
-    const { RhyStrCc: _missing, ...partial } = midi;
-    expect(() => readRc10rSystemPair(systemFile(partial, 1), systemFile(partial, 0))).toThrow();
+    const { RxCtrlCh: _channel, ...noChannel } = midi;
+    expect(() => readRc10rSystemPair(systemFile(noChannel, 1), systemFile(noChannel, 0))).toThrow("unsupported layout");
+  });
+  it("reads a file without a CC tag and says so only where a song uses that CC (spec 194)", () => {
+    const { RhybrkCc: _missing, ...partial } = midi;
+    const settings = readRc10rSystemPair(systemFile(partial, 1), systemFile(partial, 0));
+    expect(settings.missing).toEqual(["rhythmBreak"]);
+    expect(settings.cc.rhythmBreak).toBeNull();
+    const basic = checkRc10rSettings(settings, { channel: 2, rhythmStart: 80, rhythmDivision: 81, rhythmFill: 82, rhythmStop: 83 });
+    expect(basic.every((c) => c.ok)).toBe(true);
+    const withBreak = checkRc10rSettings(settings, { channel: 2, rhythmStart: 80, rhythmDivision: 81, rhythmFill: 82, rhythmStop: 83, rhythmBreak: 84 });
+    expect(withBreak.find((c) => c.id === "rhythmBreak")).toMatchObject({ ok: false, pedal: "Not in the pedal's settings file", app: "CC#84" });
   });
   it("checks only what the song uses and reports the pedal's and the app's values", () => {
     const settings = readRc10rSystemPair(systemFile(midi, 1), systemFile(midi, 0));

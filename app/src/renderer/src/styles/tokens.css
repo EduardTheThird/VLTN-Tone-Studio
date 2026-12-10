@@ -1,4 +1,5 @@
-/* VLTN Tone Studio design tokens — source of truth: design/tokens/theme.css (keep in sync). Dark only.
+/* VLTN Tone Studio design tokens — source of truth: design/tokens/theme.css (keep in sync). Dark, with a daylight set for the
+   Performance screen (spec 199) at the end of this file.
    Flat, opaque surfaces separated by hairlines; colour is kept for state (on, warning, fault) and for the pedal art. */
 :root {
   color-scheme: dark;
@@ -121,3 +122,104 @@
   --z-overlay: 40;
   --z-toast: 50;
 }
+
+/* Daylight (spec 199): the Performance screen in glare. Set with data-theme="daylight" on the Performance section, so the Rig and
+   the pedal art keep the dark set. Warm paper rather than white for less glare; every text pair is at least 4.5:1 and every state
+   colour at least 3:1 against the page (styles/daylight.test.ts). */
+[data-theme="daylight"] {
+  color-scheme: light;
+  --enclosure: #f3f1eb;
+  --faceplate: #ffffff;
+  --faceplate-raised: #f8f6f1;
+  --well: #e9e6de;
+  --surface-solid: #fbfaf7;
+  --surface-solid-raised: #f1eee7;
+  --glass-edge: #d3cec3;
+  --glass-shadow: 0 6px 18px rgb(0 0 0 / 0.12);
+  --silkscreen: #111111;
+  --silkscreen-2: #3a3a3a;
+  --silkscreen-3: #5c5c5c;
+  --silkscreen-4: #6b6b6b;
+  --seam: #d3cec3;
+  --seam-strong: #a8a296;
+  --lamp: #111111;
+  --lamp-ink: #ffffff;
+  --lamp-glow: #e6e2d8;
+  --led-on: #1d7a3a;
+  --led-off: #b9b4a9;
+  --led-fault: #b3261e;
+  --led-warn: #8a5700;
+  --destructive-fill: #b3261e;
+  --switch-on: #1d7a3a;
+  --switch-off: #b9b4a9;
+  --cable: #b9b4a9;
+  --secondary: #ebe8e0;
+  --muted: #ebe8e0;
+  --accent: #ebe8e0;
+  --ring: rgb(17 17 17 / 0.85);
+  --sidebar-accent: #ebe8e0;
+  /* Category and palette colours used for text on this screen (chart tokens, warnings, chords), darkened for paper. The pedal art
+     is never inside the Performance section, so it keeps its own colours. */
+  --block-nr: #5c5c5c;
+  --block-pre: #7a5c00;
+  --block-dst: #a84a00;
+  --block-ns: #a3236f;
+  --block-amp: #b3261e;
+  --block-cab: #7d5234;
+  --block-eq: #3f6212;
+  --block-mod: #1f4fd1;
+  --block-dly: #0f6e66;
+  --block-rvb: #6d28d9;
+  --block-wah: #1d7a3a;
+  --block-vol: #3a3a3a;
+  --color-red-400: #b3261e;
+  --color-red-500: #b3261e;
+  --color-amber-200: #8a5700;
+  --color-amber-300: #8a5700;
+  --color-amber-400: #8a5700;
+  --color-amber-500: #8a5700;
+  --color-sky-300: #1f5fa8;
+  --color-sky-400: #1f5fa8;
+  --color-violet-400: #6d28d9;
+  --color-green-400: #1d7a3a;
+  --color-emerald-400: #1d7a3a;
+  --color-emerald-500: #1d7a3a;
+  /* Names that point at other tokens resolve where they are declared, so they are declared again here to pick up the paper set. */
+  --glass-fill: var(--faceplate);
+  --glass-fill-strong: var(--surface-solid);
+  --avatar-fill: var(--surface-solid-raised);
+  --background: var(--enclosure);
+  --foreground: var(--silkscreen);
+  --card: var(--faceplate);
+  --card-foreground: var(--silkscreen);
+  --popover: var(--faceplate-raised);
+  --popover-foreground: var(--silkscreen);
+  --primary: var(--lamp);
+  --primary-foreground: var(--lamp-ink);
+  --secondary-foreground: var(--silkscreen);
+  --muted-foreground: var(--silkscreen-3);
+  --accent-foreground: var(--silkscreen);
+  --destructive: var(--led-fault);
+  --border: var(--seam);
+  --input: var(--seam-strong);
+  --sidebar: var(--enclosure);
+  --sidebar-foreground: var(--silkscreen-3);
+  --sidebar-primary: var(--lamp);
+  --sidebar-primary-foreground: var(--lamp-ink);
+  --sidebar-accent-foreground: var(--silkscreen);
+  --sidebar-border: var(--seam);
+  --sidebar-ring: var(--ring);
+  background-color: var(--enclosure);
+  color: var(--silkscreen);
+}
+
+/* Translucent whites and blacks that the Performance screen uses for hover and selection fills, turned to ink on paper. */
+[data-theme="daylight"] :is(.bg-white\/4, .bg-white\/5, .bg-white\/7) { background-color: rgb(17 17 17 / 0.05); }
+[data-theme="daylight"] :is(.bg-white\/10, .hover\:bg-white\/5:hover) { background-color: rgb(17 17 17 / 0.08); }
+[data-theme="daylight"] :is(.bg-white\/15, .hover\:bg-white\/15:hover) { background-color: rgb(17 17 17 / 0.14); }
+[data-theme="daylight"] .bg-white\/25 { background-color: rgb(17 17 17 / 0.25); }
+[data-theme="daylight"] .border-white\/20 { border-color: rgb(17 17 17 / 0.2); }
+[data-theme="daylight"] :is(.bg-black\/10, .bg-black\/30) { background-color: rgb(17 17 17 / 0.04); }
+[data-theme="daylight"] .bg-black\/60 { background-color: rgb(255 255 255 / 0.85); }
+[data-theme="daylight"] .cm-editor .cm-activeLine { background-color: rgb(17 17 17 / 0.05); }
+[data-theme="daylight"] .cm-editor .cm-selectionBackground { background-color: rgb(31 79 209 / 0.2); }

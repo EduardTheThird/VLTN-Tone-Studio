@@ -1,10 +1,11 @@
+import { editorAudioContext } from "@/song/audio/editor-output";
 import type { NoteEvent } from "./note";
 import { renderPart, RENDER_RATE } from "./render";
 import { loadSampleSet } from "./samples";
 
 /** Plays the export's exact notes with the local clean kit. Stop also cancels a preview whose samples are still loading. */
 export function playRhythmPreview(notes: readonly NoteEvent[], duration: number, onDone: () => void): { ready: Promise<void>; stop(): void } {
-  const context = new AudioContext();
+  const context = editorAudioContext();
   let stopped = false;
   let node: AudioBufferSourceNode | null = null;
   const stop = () => {

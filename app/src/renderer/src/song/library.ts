@@ -119,7 +119,7 @@ const releaseSong = (handover: HandedOverSong) => {
   void handover.player.dispose();
 };
 
-interface LibraryState {
+export interface LibraryState {
   index: SongLibrary;
   busy: boolean;
   error: string;

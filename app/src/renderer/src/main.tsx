@@ -8,12 +8,14 @@ import { logUncaughtErrors } from "./state/session-log";
 import { watchMemory } from "./song/audio/memory-usage";
 import { usePedalLibrary } from "./song/performance/pedal-library";
 import { watchSongs } from "./song/analysis/song-runner-app";
+import { watchSystemTheme } from "./state/theme";
 
 logUncaughtErrors();
 // A split or an import, and a song that opens without a current analysis, are analysed here, whichever screen is showing (spec 80).
 if (window.location.search.indexOf("view=audience") === -1) {
   watchSongs();
   watchMemory();
+  watchSystemTheme();
   void usePedalLibrary.getState().load().catch(() => {});
 }
 

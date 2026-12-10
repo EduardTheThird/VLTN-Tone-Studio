@@ -23,6 +23,8 @@ import { clock } from "./format";
 import { ClockOverDuration } from "./PlaybackDisplay";
 import { sectionColours } from "./section-colours";
 import { needsPerformanceMidi } from "@/song/performance/song-readiness";
+import { useDrill } from "@/song/performance/drill";
+import { useTheme } from "@/state/theme";
 
 /** The reader's settings that the "⋯" menu holds in stage mode. */
 export interface StageControls {
@@ -221,6 +223,7 @@ export function StageStatusStrip({
   const manualPresets = useManualPresetProfiles();
   const patches = useMemo(() => patchCues(cues, manualPresets), [cues, manualPresets]);
   const activeRoute = useOutputSettings((s) => s.activeRoute);
+  const drill = useDrill((s) => s.on);
   const size = useReaderText((s) => s.size);
   const autoscroll = useAutoscroll((s) => s.mode);
   const lastBar = usePlaybackClock((s) => {
@@ -260,6 +263,7 @@ export function StageStatusStrip({
         </p>
       )}
       <Health session={session} reason={notices} routingIssue={!!activeRoute?.warnings.length} routingChecked={!!activeRoute && activeRoute.main !== "Unverified"} />
+      {drill && <span aria-label="Drill mode" className="rounded border border-led-warn px-2 py-1 text-sm font-bold tracking-widest text-led-warn">DRILL</span>}
       <div className="ml-auto flex items-center gap-2">
         {speedNote && <span className="rounded-md border border-seam px-2 py-1 text-sm tabular-nums">{speedNote}</span>}
         {extra}
@@ -279,6 +283,7 @@ export function StageStatusStrip({
 
 /** The "⋯" menu: what stage mode needs less often than the actions. */
 function StageMenu({ controls, line }: { controls: StageControls; line: boolean }) {
+  const daylight = useTheme((s) => s.theme === "daylight");
   const item = (label: string, checked: boolean, onChange: (checked: boolean) => void): ReactNode => (
     <DropdownMenuCheckboxItem checked={checked} onCheckedChange={onChange} className="py-3 text-base">
       {label}
@@ -296,6 +301,7 @@ function StageMenu({ controls, line }: { controls: StageControls; line: boolean 
         {item(AUTOSCROLL_LABELS.line, line, (on) => useAutoscroll.getState().update({ mode: on ? "line" : "continuous" }))}
         {item("Show MIDI commands", controls.showCommands, controls.onShowCommands)}
         {item("Edge flash", controls.edgeFlash, controls.onEdgeFlash)}
+        {item("Daylight", daylight, (on) => useTheme.getState().choose(on ? "daylight" : "dark"))}
         <DropdownMenuSeparator />
         <DropdownMenuItem className="py-3 text-base" onSelect={controls.onExit}>
           Exit stage mode

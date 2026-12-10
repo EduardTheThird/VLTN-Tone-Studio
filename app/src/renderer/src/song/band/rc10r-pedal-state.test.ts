@@ -11,6 +11,7 @@ const system: Rc10rSystemSettings = {
   clockOut: true,
   syncClock: 2,
   cc: { rhythmStart: 80, rhythmDivision: 81, rhythmFill: 82, rhythmStop: 83, rhythmBreak: null, rhythmLevel: null, loopStart: 70, loopStop: 71, loopUndoRedo: 72 },
+  missing: [],
   counter: 1,
 };
 const controls = { channel: 2, start: 80, division: 81, fill: 82, stop: 83, break: 84, level: 85 };

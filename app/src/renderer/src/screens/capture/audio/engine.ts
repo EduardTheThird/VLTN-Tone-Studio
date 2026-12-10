@@ -2,18 +2,14 @@
 // Graph: source → drive → pre filters → one NamNode per compare choice (all running, sample-aligned) →
 // per-choice gain (only the selected one is open) → post filters → output.
 // The rendered preview is the same graph in an OfflineAudioContext.
-import { NamNode } from "neural-amp-modeler-wasm/engine";
-import workletUrl from "neural-amp-modeler-wasm/dist/engine/nam-worklet.js?url";
-import wasmUrl from "neural-amp-modeler-wasm/dist/engine/nam-engine.wasm?url";
+import type { NamNode } from "neural-amp-modeler-wasm/engine";
 import type { Shaping } from "@shared/host/capture";
 import { postFilters, preFilters, type FilterSpec } from "../nam/shaping";
 import diGuitarUrl from "./di-guitar.flac?url";
-import { connectChain, tailFrames, type CaptureStage, type GraphStage } from "./chain-graph";
-import { irLevelGain } from "./ir-level";
+import { irLevelGain } from "@/song/band/chain/ir-level";
+import { SAMPLE_RATE, SLIM_SIZE, createNode, registerWorklet } from "@/song/band/chain/nam-runtime";
 
-export const SAMPLE_RATE = 48000;
-/** Below the 0.5 breakpoint selects the Lite submodel; negative = the full model (NAM core semantics). */
-export const SLIM_SIZE = { full: -1, lite: 0.25 } as const;
+export { SAMPLE_RATE, SLIM_SIZE };
 
 export interface ModelChoice {
   id: string;
@@ -28,33 +24,6 @@ export interface ChainSettings {
 
 export const CLIPS = [{ id: "di-guitar", label: "Guitar DI", url: diGuitarUrl }] as const;
 export type ClipId = (typeof CLIPS)[number]["id"];
-
-let wasmBytes: Promise<ArrayBuffer> | null = null;
-const fetchWasm = () =>
-  (wasmBytes ??= fetch(wasmUrl).then((r) => {
-    if (!r.ok) throw new Error(`The audio engine couldn't be loaded (${r.status})`);
-    return r.arrayBuffer();
-  }));
-
-let requestId = 1_000_000_000; // above the package's own counter, so ids never collide on a node
-
-async function createNode(ctx: BaseAudioContext, text: string, slimSize: number): Promise<NamNode> {
-  const node = new NamNode(ctx);
-  await node.request({ type: "init", requestId: requestId++, wasmBytes: await fetchWasm() });
-  await node.loadModel(text, { slimSize });
-  return node;
-}
-
-const registered = new WeakMap<BaseAudioContext, Promise<void>>();
-function registerWorklet(ctx: BaseAudioContext): Promise<void> {
-  let p = registered.get(ctx);
-  if (!p) {
-    if (!ctx.audioWorklet) return Promise.reject(new Error("Audio worklets aren't available here (they need a secure context)."));
-    p = ctx.audioWorklet.addModule(workletUrl);
-    registered.set(ctx, p);
-  }
-  return p;
-}
 
 const dbToGain = (db: number) => 10 ** (db / 20);
 
@@ -286,31 +255,6 @@ export async function renderOffline(
   const matched = new Float32Array(frames);
   for (let i = 0; i < frames; i++) matched[i] = wet[i] * gain;
   return matched;
-}
-
-/**
- * Offline render of a bass tone chain (spec 89): the stages in order through one OfflineAudioContext at SAMPLE_RATE. The output runs past
- * the input by the IRs' tails (chain-graph.ts), so the caller crops it. With `fast`, captures render at their Lite size where the file has
- * one (a file without one plays as usual).
- */
-export async function renderChainOffline(stages: GraphStage[], input: Float32Array, fast: boolean): Promise<Float32Array> {
-  const frames = input.length;
-  const ctx = new OfflineAudioContext(1, frames + tailFrames(stages), SAMPLE_RATE);
-  await registerWorklet(ctx);
-  const captures = new Map<GraphStage, NamNode>();
-  for (const stage of stages) {
-    if (stage.type === "capture") captures.set(stage, await createNode(ctx, stage.model, fast ? SLIM_SIZE.lite : SLIM_SIZE.full));
-  }
-  const buffer = ctx.createBuffer(1, frames, SAMPLE_RATE);
-  buffer.copyToChannel(input as Float32Array<ArrayBuffer>, 0);
-  const src = ctx.createBufferSource();
-  src.buffer = buffer;
-  const { output } = connectChain(ctx, src, stages, SAMPLE_RATE, (stage: CaptureStage) => captures.get(stage)!);
-  output.connect(ctx.destination);
-  src.start();
-  const out = await ctx.startRendering();
-  for (const nam of captures.values()) void nam.dispose();
-  return out.getChannelData(0).slice();
 }
 
 /** Peak per bucket (absolute, full scale = 1) for the waveform. */

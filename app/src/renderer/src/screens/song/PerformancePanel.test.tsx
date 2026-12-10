@@ -148,6 +148,7 @@ const mocks = vi.hoisted(() => ({
   // so a test that only checks the start runs the first tick and stops there.
   firstTickOnly: false,
   panelRenders: 0,
+  lyricsRenders: 0,
   source: { name: "clock-test.wav", libraryId: undefined as string | undefined, audio: { sampleRate: 44100, channels: [new Float32Array(44100)] } },
 }));
 // The store keeps one tracks object until it changes, so the mock must too: the panel's effects depend on it.
@@ -200,7 +201,7 @@ vi.mock("@/song/library", () => ({
     },
   ),
 }));
-vi.mock("@/song/audio/playback-engine", () => ({ sharedPlaybackEngine: () => ({}) }));
+vi.mock("@/song/audio/playback-engine", () => ({ sharedPlaybackEngine: () => ({ onMainLost: () => () => {} }) }));
 vi.mock("@/host", () => ({ host: { song: {} } }));
 vi.mock("@/bluetooth/connection", () => ({
   useBluetooth: Object.assign((select: (s: unknown) => unknown) => select({ connection: mocks.bluetooth }), {
@@ -208,7 +209,13 @@ vi.mock("@/bluetooth/connection", () => ({
   }),
 }));
 vi.mock("@/bluetooth/BluetoothControls", () => ({ BluetoothControls: () => null }));
-vi.mock("./LyricsTrack", () => ({ LyricsTrack: () => null }));
+// LyricsTrack is rendered unconditionally by the Lyrics & chords view, so its render count is that view's render count.
+vi.mock("./LyricsTrack", () => ({
+  LyricsTrack: () => {
+    mocks.lyricsRenders++;
+    return null;
+  },
+}));
 // MidiHealth is rendered unconditionally by the panel, so its render count is the panel's render count.
 vi.mock("./MidiHealth", () => ({
   MidiHealth: () => {
@@ -1188,4 +1195,21 @@ it("keeps the shown tempo as the performer's own with This is right", () => {
   const optionsKey = Object.keys(localStorage).find((k) => k.endsWith(":options"));
   expect(JSON.parse((optionsKey && localStorage.getItem(optionsKey)) || "{}")).toMatchObject({ tempoSource: "manual" });
   expect(screen.queryByRole("button", { name: "Keep this tempo" })).toBeNull();
+});
+
+it("keeps the Play view mounted while another view is shown", () => {
+  localStorage.setItem("vltn.performance.view", "play");
+  render(<PerformancePanel />);
+  const firstBeat = screen.getByLabelText("First beat (seconds)");
+  fireEvent.click(screen.getByRole("tab", { name: "Setup" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Play" }));
+  expect(screen.getByLabelText("First beat (seconds)")).toBe(firstBeat);
+});
+
+it("does not re-render the hidden Lyrics & chords view when only the screen around it changes", () => {
+  localStorage.setItem("vltn.performance.view", "play");
+  render(<PerformancePanel />);
+  const before = mocks.lyricsRenders;
+  fireEvent.click(screen.getByRole("button", { name: "Enter stage mode" }));
+  expect(mocks.lyricsRenders).toBe(before);
 });

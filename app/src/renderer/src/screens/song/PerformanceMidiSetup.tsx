@@ -26,6 +26,7 @@ import type { MidiFileOption } from "@/song/performance/smf";
 import { MidiHealth } from "./MidiHealth";
 import { TimecodeSettings } from "./TimecodeSettings";
 import { HelpNote } from "@/components/ui/help-note";
+import { MidiCuePreview } from "./MidiCuePreview";
 import { channelLabel, gpName, useMyRigMode } from "@/state/my-rig-mode";
 
 const field = "rounded border border-seam bg-transparent p-2";
@@ -138,6 +139,7 @@ export function PerformanceMidiSetup({
   onMidiFile,
   timecodeOffset,
   onTimecodeOffset,
+  cueSheetSong,
 }: {
   session: PerformanceSession;
   songKey?: string;
@@ -149,6 +151,8 @@ export function PerformanceMidiSetup({
   onMidiFile: (file: MidiFileOption | null) => void;
   timecodeOffset: string;
   onTimecodeOffset: (value: string) => void;
+  /** The song's title and beat grid, for the bench cue sheet. Without it the preview offers the CSV only. */
+  cueSheetSong?: { title: string; beatsPerBar: number; firstBeatSec: number };
 }) {
   const midiConfig = useMidiConfiguration();
   // My rig mode (spec 188): name the GP-180 alone, leave out Bluetooth and the setups for other rigs, and name the pedals on each channel.
@@ -386,6 +390,7 @@ export function PerformanceMidiSetup({
       {songKey && <SongPreparationSettings songKey={songKey} session={session} locked={playing || starting} />}
       <RhythmTempoStatus session={session} />
       <PreparationSequencePreview session={session} />
+      <MidiCuePreview session={session} song={cueSheetSong && { ...cueSheetSong, pedals: channelPedals }} />
       <RhythmHardwareTest session={session} />
       <TimecodeSettings session={session} offset={timecodeOffset} onOffset={onTimecodeOffset} bluetooth={portId === BLUETOOTH_PORT_ID} />
       <MidiFileField file={midiFile} onChange={onMidiFile} />

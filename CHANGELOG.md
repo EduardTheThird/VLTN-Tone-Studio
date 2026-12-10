@@ -4,6 +4,25 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+## [0.9.68] — 2026-12-10
+
+### Added
+
+- If the saved Main output disconnects during a song, playback pauses instead of carrying on through the computer's speakers. A banner names the device and offers **Continue on** the fallback output, in the Play view and in stage mode.
+- **Daylight** theme for Performance and stage mode: a light paper palette with darker state colours for outdoor gigs. Choose it in Setup › Display or from the stage ⋯ menu, or let it follow the computer's appearance; it never switches while a song plays.
+- **Rehearse a failure** in Setup stages a lost Main output, a lost MIDI output, a wake from sleep or late cues through the app's real handling, with DRILL shown in stage mode. The [show-day drill guide](docs/SHOW-DAY-DRILL.md) covers the full drill with cables.
+- The MIDI cue preview downloads the song's cue list as CSV, or as a `cue-sheet-v1` JSON file for the RC-10R Workbench.
+
+### Changed
+
+- Band previews, rhythm previews and style auditions play through the saved Main output instead of the system default.
+- Large Performance and Band screens are split into smaller parts. Nothing changes on screen.
+
+### Fixed
+
+- Tapping along in the Band style audition now accounts for the output latency, so taps line up with what you heard.
+- An RC-10R settings file that leaves out a CC setting no longer fails the whole reading. Check playlist reports "Not in the pedal's settings file" only for a CC the songs use.
+
 ## [0.9.67] — 2026-12-07
 
 ### Added

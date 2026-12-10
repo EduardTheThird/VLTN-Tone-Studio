@@ -23,6 +23,31 @@ interface Slide {
 
 const SLIDES: Slide[] = [
   {
+    title: "A lost output pauses the song",
+    text: "If the saved Main output disconnects while a song plays, the song pauses instead of carrying on through the computer's speakers. A banner names the device. Press Continue to play on the fallback output, or plug the device back in and press Play. Band and style previews now play through Main too.",
+    image: stageMode,
+  },
+  {
+    title: "Daylight for outdoor stages",
+    text: "In Setup › Display, choose Daylight for a light paper look that stays readable in sun, or let it follow the computer. Stage mode has it in the ⋯ menu. The theme never switches while a song plays.",
+    image: stageMode,
+  },
+  {
+    title: "Rehearse a failure",
+    text: "In Setup, start the drill and stage a lost Main output, a lost MIDI output, a wake from sleep or late cues. Each one goes through the app's real handling, and stage mode shows DRILL until you end it. The show-day drill guide covers the run with real cables.",
+    image: stageMode,
+  },
+  {
+    title: "Cue sheets for the bench",
+    text: "The MIDI view's cue preview downloads every message the song sends, as a CSV list or as a cue sheet the RC-10R Workbench can step through without the song.",
+    image: midiCues,
+  },
+  {
+    title: "Drum and bass styles",
+    text: "In Band, the Styles tab loops a passage so you can audition drum and bass styles against the original. Apply a style to the whole song or one section, or let it suggest styles from the guitar or a tapped rhythm.",
+    image: band,
+  },
+  {
     title: "Check your RC-10R's own settings",
     text: "In MIDI, open RC-10R pedal and press Read the RC-10R. The RC-10R drums card then shows, for each song, whether the pedal's channel and rhythm CCs match the cues. The read writes nothing to the pedal.",
     image: rigTools,

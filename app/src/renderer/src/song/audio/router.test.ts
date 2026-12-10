@@ -242,3 +242,43 @@ it("generates two seconds of faded pink noise at −18 dBFS RMS", () => {
   expect(Math.abs(noise[0])).toBe(0);
   expect(Math.abs(noise.at(-1)!)).toBe(0);
 });
+
+it("reports a lost Main device once, before the fallback is selected, and again only after it came back", async () => {
+  const stub = devicesStub([{ deviceId: "usb-4", label: "Interface" }]);
+  vi.stubGlobal("AudioContext", FakeContext);
+  const ctx = new FakeContext();
+  const lost: Array<{ device: string; sinks: string[] }> = [];
+  const router = new OutputRouter(ctx as unknown as AudioContext, vi.fn(), undefined, (device) => lost.push({ device, sinks: [...ctx.sinkIds] }));
+  await router.apply(outputs());
+  expect(lost).toEqual([]);
+  stub.devices = [];
+  stub.listeners[0]();
+  await vi.waitFor(() => expect(router.activeRoute).toMatchObject({ mainFallback: true, mainLost: "Interface" }));
+  expect(lost).toEqual([{ device: "Interface", sinks: ["usb-4"] }]);
+  stub.devices = [{ deviceId: "other", label: "Speakers" }];
+  stub.listeners[0]();
+  await settle();
+  await settle();
+  expect(lost).toHaveLength(1);
+  stub.devices = [{ deviceId: "usb-4", label: "Interface" }];
+  stub.listeners[0]();
+  await vi.waitFor(() => expect(router.activeRoute?.mainFallback).toBe(false));
+  stub.devices = [];
+  stub.listeners[0]();
+  await vi.waitFor(() => expect(lost).toHaveLength(2));
+  router.dispose();
+});
+
+it("does not report a loss for a saved device that was never in use, or for the system default", async () => {
+  const lost = vi.fn();
+  devicesStub([]);
+  vi.stubGlobal("AudioContext", FakeContext);
+  const ctx = new FakeContext();
+  const router = new OutputRouter(ctx as unknown as AudioContext, vi.fn(), undefined, lost);
+  await router.apply(outputs());
+  expect(router.activeRoute).toMatchObject({ mainFallback: true });
+  expect(router.activeRoute?.mainLost).toBeUndefined();
+  await router.apply(outputs({ deviceId: "", label: "" }));
+  expect(lost).not.toHaveBeenCalled();
+  router.dispose();
+});

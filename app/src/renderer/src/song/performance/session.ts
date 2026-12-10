@@ -23,6 +23,7 @@ import { host } from "@/host";
 import type { SongSource, Stems } from "@/song/types";
 import type { Cue, MidiTrigger } from "@/song/performance/chart";
 import { clockPosition, setClockPosition } from "@/song/performance/playback-clock";
+import { useDrill, type DrillFault } from "@/song/performance/drill";
 import { getSetting, performanceKey, readOptions, readSettings } from "@/song/performance/settings";
 import { playerShapeFromOptions } from "@/song/performance/song-shape";
 import { prepareMidiScheduler, type SchedulerDegraded, startMidiScheduler } from "@/song/performance/midi-scheduler-client";
@@ -135,6 +136,8 @@ export class PerformanceSession {
   unloadCurrentSong: (() => void) | null = null;
   private unsubscribe: (() => void) | null = null;
   private unsubscribeResume: (() => void) | null = null;
+  private unsubscribeMainLost: (() => void) | null = null;
+  private unsubscribeMainBack: (() => void) | null = null;
   /** Set when the remembered system port was lost while armed. Its return re-acquires it, since the object from before is not trusted. */
   portLost = false;
   scheduler: ReturnType<typeof startMidiScheduler> | null = null;
@@ -239,6 +242,7 @@ export class PerformanceSession {
       midiStatus: "",
       error: "",
       lateNotice: null,
+      mainLost: null,
       portsVersion: 0,
       rhythmTempo: null,
       rhythmRestart: false,
@@ -457,6 +461,10 @@ export class PerformanceSession {
     this.bound = true;
     this.unsubscribe = this.store.subscribe(() => this.flush());
     this.unsubscribeResume = host.song.onSystemResume?.(this.outputPart.resumeMidi) ?? null;
+    this.unsubscribeMainLost = sharedPlaybackEngine().onMainLost(this.mainOutputLost);
+    this.unsubscribeMainBack = useOutputSettings.subscribe((state) => {
+      if (this.state.mainLost && state.activeRoute && !state.activeRoute.mainFallback) this.set({ mainLost: null });
+    });
     this.flush();
     // A USB output is only reachable once system MIDI is open, so a remembered Send cues for it opens it, and opening arms it.
     const { savedOutput, access } = this.state;
@@ -474,6 +482,10 @@ export class PerformanceSession {
     this.unsubscribe = null;
     this.unsubscribeResume?.();
     this.unsubscribeResume = null;
+    this.unsubscribeMainLost?.();
+    this.unsubscribeMainLost = null;
+    this.unsubscribeMainBack?.();
+    this.unsubscribeMainBack = null;
     for (const effect of this.effects) {
       effect.cleanup?.();
       effect.cleanup = undefined;
@@ -706,9 +718,53 @@ export class PerformanceSession {
     });
   };
 
+  /**
+   * The saved Main output (the PA feed) went away. A song that is playing or about to start pauses, so the set never jumps onto the
+   * computer's own speakers unasked; the performer can carry on there with one tap (`continueOnFallback`) or plug the device back in.
+   */
+  mainOutputLost = (device: string) => {
+    if (!this.state.playing && !this.state.starting && !this.playPending) return;
+    this.pause();
+    this.set({ mainLost: device });
+  };
+
+  /**
+   * Stages one show-day fault through the same handling the real event uses (spec 204). Refused unless drill mode is on. Returns
+   * whether it ran.
+   */
+  stageFault = (fault: DrillFault): boolean => {
+    if (!useDrill.getState().on) return false;
+    if (fault === "main") {
+      const main = useOutputSettings.getState().activeRoute?.main.replace(/ · \d+\/\d+$/, "");
+      this.mainOutputLost(main && main !== "Unverified" ? main : "Main output");
+    } else if (fault === "midi") {
+      if (!this.state.armedOutput) return false;
+      useMidiDiagnostics.getState().fault("System MIDI output disconnected. Cues disarmed. (drill)");
+      this.portLost = true;
+      this.outputPart.setArmed(false);
+      setTimeout(() => {
+        if (useDrill.getState().on) void this.openMidi();
+      }, 3000);
+    } else if (fault === "sleep") {
+      this.outputPart.resumeMidi();
+    } else {
+      this.set({ lateNotice: { at: Date.now(), position: clockPosition(), dropped: 3, resynced: true } });
+    }
+    return true;
+  };
+
+  /** Carries on after a lost Main output, on whatever output stands in for it now. */
+  continueOnFallback = () => {
+    this.set({ mainLost: null });
+    this.startPlayback();
+  };
+
   /** Prepare the pedals and stop at Ready, without count-in, audio or Play triggers. */
   preparePedals = () => this.startPart.start(true);
-  play = () => this.startPart.start(false);
+  play = () => {
+    if (this.state.mainLost) this.set({ mainLost: null });
+    return this.startPart.start(false);
+  };
 
   /** Keeps the place in the song for a renderer crash: the playlist entry, the time, and whether cues are armed. Library songs only. */
   saveResume = (): void => {

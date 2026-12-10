@@ -51,7 +51,7 @@ const mock = vi.hoisted(() => ({
 }));
 /** A player as the tests see it: its chained song, and whether it was stopped rather than played out */
 type Player = { isPlaying: boolean; position: number; duration: number; onEnded: (() => void) | null; end(): void; next: Player | null; stopped: boolean };
-vi.mock("@/song/audio/playback-engine", () => ({ sharedPlaybackEngine: () => ({}) }));
+vi.mock("@/song/audio/playback-engine", () => ({ sharedPlaybackEngine: () => ({ onMainLost: () => () => {} }) }));
 vi.mock("@/host", () => ({ host: { song: { library: { index: mock.index, audioUrls: mock.audioUrls, updateSettings: mock.settings } } } }));
 vi.mock("@/song/stems/engine", () => ({ separateStems: vi.fn() }));
 vi.mock("@/song/codec/flac-client", () => ({ decodeTrack: async () => ({ sampleRate: 10, channels: [new Float32Array(100)] }), encodeTrack: vi.fn() }));

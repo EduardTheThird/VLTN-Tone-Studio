@@ -6,8 +6,8 @@
 import { prepareNam } from "@shared/nam";
 import { convertSampleRate } from "@/snaptone/htkpa";
 import { readWavStereo } from "@/userir/convert";
-import { unitEnergy, type GraphStage } from "@/screens/capture/audio/chain-graph";
-import { irLevelGain } from "@/screens/capture/audio/ir-level";
+import { unitEnergy, type GraphStage } from "./chain/chain-graph";
+import { irLevelGain } from "./chain/ir-level";
 import { TONE_BLOCK_TYPE, type PartTone, type PartToneFile, type ToneBlock, type ToneRole, type TonePart } from "./arrangement";
 import { warmBassTone } from "./builtin-bass-tone";
 import { PEAK_LIMIT } from "./render";

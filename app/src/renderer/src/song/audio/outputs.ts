@@ -35,6 +35,11 @@ export interface OutputDevice {
 export interface ActiveOutputRoute {
   main: string;
   mainFallback?: boolean;
+  /**
+   * The saved Main device that was playing and has gone away (unplugged, powered off), while the fallback stands in for it. The
+   * router reports the loss itself once, through `onMainLost`, so the session pauses once (spec 204: a lost PA feed pauses, and the performer chooses to carry on on the fallback output).
+   */
+  mainLost?: string;
   click: string;
   clickMuted: boolean;
   warnings: string[];
@@ -199,6 +204,8 @@ export class OutputRouter {
   private applied = "";
   private selectedSink: string | null = null;
   private active: ActiveOutputRoute | null = null;
+  /** The saved Main device's name while it is the selected sink; null when Main is the system default or not in use. */
+  private mainInUse: string | null = null;
   private queue: Promise<void> = Promise.resolve();
   private readonly onDeviceChange = () => {
     if (this.config.clickDevice || separateClickPair(this.config)) {
@@ -212,6 +219,7 @@ export class OutputRouter {
     private readonly ctx: AudioContext,
     private readonly warn: (message: string) => void,
     private readonly onRoute?: (route: ActiveOutputRoute) => void,
+    private readonly onMainLost?: (device: string) => void,
   ) {
     this.buses = busRecord(() => {
       // Always stereo, so a mono click still has a right channel to send to a multichannel output.
@@ -340,6 +348,9 @@ export class OutputRouter {
     const resolve = (device: OutputDevice): string | null => (devices ? resolveDeviceId(device, devices) : device.deviceId);
     const mainId = resolve(config);
     const clickId = config.clickDevice ? resolve(config.clickDevice) : null;
+    // Told before any sink changes, so playback can pause before the fallback output gets the song.
+    const lost = mainId === null && this.mainInUse !== null && config.deviceId !== "" ? this.mainInUse : null;
+    if (lost) this.onMainLost?.(lost);
     // Changes that only move a gain, or an unrelated device appearing, leave the sinks alone.
     const defaultLabel = devices?.find(({ deviceId }) => deviceId === "default")?.label ?? "";
     const key = routeKey(mainId, clickId, config) + defaultLabel;
@@ -395,9 +406,11 @@ export class OutputRouter {
     const main = defaultSelected
       ? `${(mainSelected && mainId && (deviceName(mainId) || config.label || mainId)) || "System default"} · ${pairLabel(plan.buses.main)}`
       : "Unverified";
+    this.mainInUse = mainSelected && config.deviceId !== "" ? (deviceName(mainId ?? "") || config.label || config.deviceId) : null;
     this.publish({
       main,
       mainFallback: !mainSelected && defaultSelected,
+      ...(lost ? { mainLost: lost } : {}),
       click: mute ? "Muted" : separate ? `${config.clickDevice?.label || clickId} · 1/2` : `${privatePair ? "Separate pair" : "Main"} · ${pairLabel(plan.buses.click)}`,
       clickMuted: mute,
       warnings,

@@ -29,8 +29,13 @@ export interface Rc10rSystemSettings {
   clockOut: boolean;
   /** Raw SYNC CLOCK value; its menu order is not confirmed yet. */
   syncClock: number;
-  /** Decoded CC numbers (1–31 or 64–95), or null when OFF. */
+  /** Decoded CC numbers (1–31 or 64–95), or null when OFF or not in the file (see `missing`). */
   cc: Record<Rc10rSystemCcField, number | null>;
+  /**
+   * CC fields this firmware's file does not hold (spec 194). The file still reads; a check of a song that uses one of them says so
+   * instead of comparing. Channels, PC OUT, CLOCK OUT and SYNC CLOCK are always required. Readings saved before this field are complete.
+   */
+  missing?: Rc10rSystemCcField[];
   /** The save counter of the copy that was read. */
   counter: number;
 }
@@ -74,8 +79,9 @@ export function readRc10rSystemPair(first: Uint8Array, second: Uint8Array): Rc10
     if (value === undefined) throw damaged();
     return value;
   };
+  const missing = (Object.keys(RC10R_SYSTEM_CC_FIELDS) as Rc10rSystemCcField[]).filter((key) => !current.midi.has(RC10R_SYSTEM_CC_FIELDS[key]));
   const cc = Object.fromEntries(
-    Object.entries(RC10R_SYSTEM_CC_FIELDS).map(([key, tag]) => [key, rc10rCcFromIndex(get(tag))]),
+    Object.entries(RC10R_SYSTEM_CC_FIELDS).map(([key, tag]) => [key, current.midi.has(tag) ? rc10rCcFromIndex(get(tag)) : null]),
   ) as Record<Rc10rSystemCcField, number | null>;
   return {
     controlChannel: channel(get("RxCtrlCh")),
@@ -85,6 +91,7 @@ export function readRc10rSystemPair(first: Uint8Array, second: Uint8Array): Rc10
     clockOut: get("ClkOut") === 1,
     syncClock: get("SyncClk"),
     cc,
+    missing,
     counter: current.counter,
   };
 }
@@ -126,7 +133,8 @@ export function checkRc10rSettings(settings: Rc10rSystemSettings, expected: Rc10
   ];
   const cc = (id: Rc10rSystemCcField, label: string, value: number | undefined) => {
     if (value === undefined) return;
-    checks.push({ id, label, ok: settings.cc[id] === value, pedal: ccText(settings.cc[id]), app: ccText(value) });
+    const absent = settings.missing?.includes(id);
+    checks.push({ id, label, ok: !absent && settings.cc[id] === value, pedal: absent ? "Not in the pedal's settings file" : ccText(settings.cc[id]), app: ccText(value) });
   };
   cc("rhythmStart", "Rhythm start", expected.rhythmStart);
   cc("rhythmDivision", "Rhythm division (pattern change)", expected.rhythmDivision);

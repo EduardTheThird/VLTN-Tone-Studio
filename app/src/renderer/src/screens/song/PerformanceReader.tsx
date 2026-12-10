@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTheme } from "@/state/theme";
 import { Dialog as StageDialog } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -496,11 +497,14 @@ export function PerformanceReader({
       )}
     </section>
   );
+  // Stage mode is a portal outside the Performance section, so it takes the theme itself.
+  const stageTheme = useTheme((t) => t.theme);
   return stage ? (
     <StageDialog.Root open>
       <StageDialog.Portal>
         <StageDialog.Content
           data-stage-mode=""
+          data-theme={stageTheme}
           aria-describedby={undefined}
           onEscapeKeyDown={(event) => event.preventDefault()}
           onInteractOutside={(event) => event.preventDefault()}
