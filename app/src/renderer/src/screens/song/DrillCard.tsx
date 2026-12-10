@@ -6,7 +6,7 @@ import type { PerformanceSession } from "@/song/performance/session";
 
 /**
  * "Rehearse a failure" (spec 204). Each button runs a fault through the app's real handling, so the response can be practised before a
- * gig. The full drill with cables, sleep and the projector is in docs/show-day-drill.md.
+ * gig. The full drill with cables, sleep and the projector is in docs/SHOW-DAY-DRILL.md.
  */
 export function DrillCard({ session }: { session: Pick<PerformanceSession, "stageFault"> }) {
   const on = useDrill((s) => s.on);

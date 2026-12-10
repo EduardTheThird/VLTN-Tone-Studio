@@ -52,6 +52,8 @@ Open **Audio outputs** to route four buses: **Main**, **Click**, **Aux 1** and *
 
 The **Rig audio check** in Audio outputs and MIDI health lists the active routes. A missing Main device falls back to the system default when available. A private click mutes if its dedicated device or pair drops out and resumes when the route returns. The panel warns when the metronome or count-in shares Main. Use **Test backing level** with playback stopped and the monitor turned down. It sends two seconds of pink noise at −18 dBFS RMS before applying Main gain.
 
+If the saved Main device disconnects while a song plays, playback pauses instead of carrying on through the computer's speakers. A banner names the device, and **Continue on …** resumes on the fallback output. Plug the device back in and press Play to carry on through it. Band previews, rhythm previews and style auditions also play through the saved Main device.
+
 ### Speed and pitch
 
 - **Speed** runs from 50% to 150%. **Pitch** shifts up to ±6 semitones, with ±50 cents of fine tune.
@@ -127,6 +129,8 @@ A cue is a MIDI message at a time in the song. Write it as a chart token, or bui
 | `{midi:sysex F0 … F7}` | System exclusive | Hex bytes. |
 
 Empty or incomplete tokens are rejected. Triggers, cues on a section, macros and song MIDI files are in the [MIDI pedal guide](MIDI-PEDALS.md#triggers-macros-and-song-midi-files).
+
+The cue preview in the MIDI view lists every message the song will send, with its time, bytes and target pedal. **Download cue list (CSV)** saves the list, and **Download cue sheet for the bench (JSON)** saves a `cue-sheet-v1` file that the RC-10R Workbench can load and step through without the song.
 
 ### Arming
 
@@ -243,6 +247,8 @@ Prepare the song or set, arm MIDI if it uses cues, and choose **Enter stage mode
 - **Check audio outputs** shows the actual Main and Click routes when one falls back or disconnects. Scheduled cues show the chart plan. Rig state distinguishes commands the app sent from reports received from the pedal.
 - If the song has no lyrics or chords, choose **Exit stage** to add a chart.
 - On the desktop, stage playback keeps the screen awake until you pause or exit.
+- **Daylight** in the stage **⋯** menu, or **Display** in Setup, switches Performance and Stage to a light paper palette for outdoor gigs. **Follow the computer** changes with the computer's appearance, but never while a song plays.
+- To rehearse a failure before the show, use **Rehearse a failure** in Setup. See the [show-day drill guide](SHOW-DAY-DRILL.md).
 
 ### Audience display
 
