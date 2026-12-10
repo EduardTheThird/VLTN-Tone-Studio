@@ -40,6 +40,20 @@ export function loopOffset(started: number, at: number, duration: number): numbe
   return Math.max(0, at - started) % duration;
 }
 
+/**
+ * Where in the loop the listener is now. The context clock runs ahead of the speakers by the output latency (a few ms on a USB
+ * interface, up to about 200 ms on Bluetooth), so a tap lines up with the sound the performer heard, not with the one being queued.
+ * Null before the first heard sample.
+ */
+export function heardOffset(started: number, now: number, latency: number, duration: number): number | null {
+  const heard = now - Math.max(0, Number.isFinite(latency) ? latency : 0);
+  return heard < started ? null : loopOffset(started, heard, duration);
+}
+
+function outputLatency(context: AudioContext): number {
+  return (context.baseLatency || 0) + (("outputLatency" in context ? context.outputLatency : 0) || 0);
+}
+
 export interface StyleLoop {
   replace(audio: PcmAudio, passage: string): void;
   position(passage: string): number | null;
@@ -90,8 +104,8 @@ export function startStyleLoop(audio: PcmAudio, passage: string): StyleLoop {
     return {
       replace,
       position(id) {
-        if (closed || context.state !== "running" || active?.passage !== id || context.currentTime < active.started) return null;
-        return loopOffset(active.started, context.currentTime, active.duration);
+        if (closed || context.state !== "running" || active?.passage !== id) return null;
+        return heardOffset(active.started, context.currentTime, outputLatency(context), active.duration);
       },
       stop,
     };
