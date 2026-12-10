@@ -78,6 +78,8 @@ export interface SessionState {
   midiStatus: string;
   error: string;
   lateNotice: LateNotice | null;
+  /** The Main output that went away mid-song and paused playback (spec 204), until the performer continues or it comes back. */
+  mainLost: string | null;
   portsVersion: number;
   /** Inputs owned by other parts of the app, pushed in with `update()`. */
   bluetooth: BleMidiConnection | null;

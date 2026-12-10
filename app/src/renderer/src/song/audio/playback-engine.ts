@@ -10,13 +10,21 @@ export interface PlaybackEngine {
   readonly router: OutputRouter;
   /** Calls `listener` with each output warning. Returns the function that stops the listening. */
   onWarning(listener: (message: string) => void): () => void;
+  /** Calls `listener` with the device name when the saved Main output that was playing goes away. */
+  onMainLost(listener: (device: string) => void): () => void;
   close(): Promise<void>;
 }
 
 export function createPlaybackEngine(onRoute?: (route: ActiveOutputRoute) => void): PlaybackEngine {
   const ctx = new AudioContext({ sampleRate: 44100 });
   const listeners = new Set<(message: string) => void>();
-  const router = new OutputRouter(ctx, (message) => listeners.forEach((listener) => listener(message)), onRoute);
+  const lostListeners = new Set<(device: string) => void>();
+  const router = new OutputRouter(
+    ctx,
+    (message) => listeners.forEach((listener) => listener(message)),
+    onRoute,
+    (device) => lostListeners.forEach((listener) => listener(device)),
+  );
   return {
     ctx,
     router,
@@ -24,6 +32,12 @@ export function createPlaybackEngine(onRoute?: (route: ActiveOutputRoute) => voi
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
+      };
+    },
+    onMainLost(listener) {
+      lostListeners.add(listener);
+      return () => {
+        lostListeners.delete(listener);
       };
     },
     async close() {

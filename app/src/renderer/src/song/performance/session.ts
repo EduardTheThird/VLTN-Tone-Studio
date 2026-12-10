@@ -135,6 +135,8 @@ export class PerformanceSession {
   unloadCurrentSong: (() => void) | null = null;
   private unsubscribe: (() => void) | null = null;
   private unsubscribeResume: (() => void) | null = null;
+  private unsubscribeMainLost: (() => void) | null = null;
+  private unsubscribeMainBack: (() => void) | null = null;
   /** Set when the remembered system port was lost while armed. Its return re-acquires it, since the object from before is not trusted. */
   portLost = false;
   scheduler: ReturnType<typeof startMidiScheduler> | null = null;
@@ -239,6 +241,7 @@ export class PerformanceSession {
       midiStatus: "",
       error: "",
       lateNotice: null,
+      mainLost: null,
       portsVersion: 0,
       rhythmTempo: null,
       rhythmRestart: false,
@@ -457,6 +460,10 @@ export class PerformanceSession {
     this.bound = true;
     this.unsubscribe = this.store.subscribe(() => this.flush());
     this.unsubscribeResume = host.song.onSystemResume?.(this.outputPart.resumeMidi) ?? null;
+    this.unsubscribeMainLost = sharedPlaybackEngine().onMainLost(this.mainOutputLost);
+    this.unsubscribeMainBack = useOutputSettings.subscribe((state) => {
+      if (this.state.mainLost && state.activeRoute && !state.activeRoute.mainFallback) this.set({ mainLost: null });
+    });
     this.flush();
     // A USB output is only reachable once system MIDI is open, so a remembered Send cues for it opens it, and opening arms it.
     const { savedOutput, access } = this.state;
@@ -474,6 +481,10 @@ export class PerformanceSession {
     this.unsubscribe = null;
     this.unsubscribeResume?.();
     this.unsubscribeResume = null;
+    this.unsubscribeMainLost?.();
+    this.unsubscribeMainLost = null;
+    this.unsubscribeMainBack?.();
+    this.unsubscribeMainBack = null;
     for (const effect of this.effects) {
       effect.cleanup?.();
       effect.cleanup = undefined;
@@ -706,9 +717,28 @@ export class PerformanceSession {
     });
   };
 
+  /**
+   * The saved Main output (the PA feed) went away. A song that is playing or about to start pauses, so the set never jumps onto the
+   * computer's own speakers unasked; the performer can carry on there with one tap (`continueOnFallback`) or plug the device back in.
+   */
+  mainOutputLost = (device: string) => {
+    if (!this.state.playing && !this.state.starting && !this.playPending) return;
+    this.pause();
+    this.set({ mainLost: device });
+  };
+
+  /** Carries on after a lost Main output, on whatever output stands in for it now. */
+  continueOnFallback = () => {
+    this.set({ mainLost: null });
+    this.startPlayback();
+  };
+
   /** Prepare the pedals and stop at Ready, without count-in, audio or Play triggers. */
   preparePedals = () => this.startPart.start(true);
-  play = () => this.startPart.start(false);
+  play = () => {
+    if (this.state.mainLost) this.set({ mainLost: null });
+    return this.startPart.start(false);
+  };
 
   /** Keeps the place in the song for a renderer crash: the playlist entry, the time, and whether cues are armed. Library songs only. */
   saveResume = (): void => {

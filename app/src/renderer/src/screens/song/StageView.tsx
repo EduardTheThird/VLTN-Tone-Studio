@@ -25,6 +25,7 @@ import { BandLiveControls } from "./BandLiveControls";
 import { StageActions } from "./StageActions";
 import { StageSetCard } from "./StageSetCard";
 import { BarsLeft, StageStatusStrip } from "./StageStatusStrip";
+import { MainLostBanner } from "./MainLostBanner";
 
 /** The reader with its transport, used both inline and as the full-screen stage view. */
 export function StageView({
@@ -187,6 +188,7 @@ export function StageView({
                 onExit: onExitStage,
               }}
             />
+            <MainLostBanner session={session} large />
             <div className="relative shrink-0">
               <SessionTimeline
                 session={session}

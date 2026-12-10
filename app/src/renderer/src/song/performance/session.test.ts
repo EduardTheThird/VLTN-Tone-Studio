@@ -138,7 +138,15 @@ vi.mock("@/host", () => ({
     },
   },
 }));
-vi.mock("@/song/audio/playback-engine", () => ({ sharedPlaybackEngine: () => ({}) }));
+const mainLost = vi.hoisted(() => ({ listeners: new Set<(device: string) => void>() }));
+vi.mock("@/song/audio/playback-engine", () => ({
+  sharedPlaybackEngine: () => ({
+    onMainLost: (listener: (device: string) => void) => {
+      mainLost.listeners.add(listener);
+      return () => mainLost.listeners.delete(listener);
+    },
+  }),
+}));
 vi.mock("@/song/stems/player", () => ({
   StemPlayer: class {
     duration = 60;
@@ -464,6 +472,26 @@ it("starts immediately even when a background band update has not finished", asy
     unload();
     session.dispose();
   }
+});
+
+it("pauses when the Main output is lost mid-song, and carries on on the fallback only when asked", async () => {
+  const before = mainLost.listeners.size;
+  const { session, unload } = armedSession();
+  await vi.waitFor(() => expect(session.state.player).not.toBeNull());
+  expect(mainLost.listeners.size).toBe(before + 1);
+  mainLost.listeners.forEach((listener) => listener("Onyx8"));
+  expect(session.state.mainLost).toBeNull();
+  await session.play();
+  expect(session.state.playing).toBe(true);
+  mainLost.listeners.forEach((listener) => listener("Onyx8"));
+  expect(session.state.playing).toBe(false);
+  expect(session.state.mainLost).toBe("Onyx8");
+  session.continueOnFallback();
+  expect(session.state.mainLost).toBeNull();
+  await vi.waitFor(() => expect(session.state.playing).toBe(true));
+  unload();
+  session.dispose();
+  expect(mainLost.listeners.size).toBe(before);
 });
 
 it("releases only the channels that played notes and sends Stop once when paused with clock on", async () => {

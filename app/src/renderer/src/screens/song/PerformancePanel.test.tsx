@@ -200,7 +200,7 @@ vi.mock("@/song/library", () => ({
     },
   ),
 }));
-vi.mock("@/song/audio/playback-engine", () => ({ sharedPlaybackEngine: () => ({}) }));
+vi.mock("@/song/audio/playback-engine", () => ({ sharedPlaybackEngine: () => ({ onMainLost: () => () => {} }) }));
 vi.mock("@/host", () => ({ host: { song: {} } }));
 vi.mock("@/bluetooth/connection", () => ({
   useBluetooth: Object.assign((select: (s: unknown) => unknown) => select({ connection: mocks.bluetooth }), {
