@@ -1,3 +1,4 @@
+import { editorAudioContext } from "@/song/audio/editor-output";
 import type { PcmAudio } from "../types";
 import type { BandSettings } from "./arrangement";
 import { STYLES, type StyleId } from "./styles";
@@ -64,7 +65,7 @@ const SWITCH_FADE = 0.02;
 
 /** One clock for all versions of a passage. Crossfade aligned buffers without resetting the song position. */
 export function startStyleLoop(audio: PcmAudio, passage: string): StyleLoop {
-  const context = new AudioContext();
+  const context = editorAudioContext();
   let active: { node: AudioBufferSourceNode; gain: GainNode; passage: string; started: number; duration: number } | undefined;
   let closed = false;
   const replace = (next: PcmAudio, nextPassage: string) => {

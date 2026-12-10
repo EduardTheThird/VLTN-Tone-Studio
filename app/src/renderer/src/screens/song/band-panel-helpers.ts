@@ -1,5 +1,6 @@
 // What the Band panel's steps say and the small pure helpers around them, kept out of the panel so it holds state and handlers only.
 
+import { editorAudioContext } from "@/song/audio/editor-output";
 import type { RenderedKind } from "@/song/band/arrangement";
 import type { BandStage } from "@/song/band/band-job";
 import type { PcmAudio } from "@/song/types";
@@ -39,7 +40,7 @@ export const NO_SONG_TEXT = "Open a song to generate parts.";
 
 /** Plays a mixed buffer once through a short-lived AudioContext. Returns a function that stops it early. */
 export function playOnce(audio: PcmAudio, onDone: () => void): () => void {
-  const context = new AudioContext();
+  const context = editorAudioContext();
   const buffer = context.createBuffer(audio.channels.length, audio.channels[0].length, audio.sampleRate);
   audio.channels.forEach((channel, i) => buffer.copyToChannel(channel as Float32Array<ArrayBuffer>, i));
   const node = context.createBufferSource();
