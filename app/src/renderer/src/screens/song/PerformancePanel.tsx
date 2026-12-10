@@ -49,6 +49,8 @@ import { BandPanel, BandPanelButton } from "./BandPanel";
 import { ResumeBanner } from "./ResumeBanner";
 import { MainLostBanner } from "./MainLostBanner";
 import { DrillCard } from "./DrillCard";
+import { ThemeSettings } from "./ThemeSettings";
+import { useTheme } from "@/state/theme";
 import { MissingPartsNotice } from "./MissingPartsNotice";
 import { TrackImport } from "./TrackImport";
 import { SongLoudnessControl } from "./SongLoudnessControl";
@@ -419,6 +421,8 @@ function PerformanceView({ stage, setStage, shown, requestedView }: { stage: boo
   );
   const player = useSession(session, (s) => s.player);
   const playing = useSession(session, (s) => s.playing);
+  const theme = useTheme((s) => s.theme);
+  useEffect(() => useTheme.getState().setPlaying(playing), [playing]);
   const armed = useSession(session, selectArmed);
   const outputConnected = useSession(session, (s) => selectOutput(s)?.state === "connected");
   const outputName = useSession(session, (s) => selectOutput(s)?.name || "MIDI output");
@@ -806,7 +810,7 @@ function PerformanceView({ stage, setStage, shown, requestedView }: { stage: boo
   const shownView = (name: ViewName) => (!stage && view === name ? "contents" : "none");
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-seam" aria-label="Performance">
+    <section data-theme={theme} className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-seam" aria-label="Performance">
       {/* The scroll area ends where the transport bar starts, so the bar never covers the last card. */}
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-1 pt-4 pb-5">
         <div style={{ display: stage ? "none" : "contents" }}>
@@ -1150,6 +1154,7 @@ function PerformanceView({ stage, setStage, shown, requestedView }: { stage: boo
             <PerformanceOutputs player={player} reveal={requestedView === "setup" || view === "setup"} clickEnabled={metronome !== "off" || leadIn.countInBars > 0} />
             <DrillCard session={session} />
             <MixerInputs session={session} songTitle={savedSong?.title || source?.name || ""} setPosition={queued ? library.position : undefined} />
+            <ThemeSettings />
             <AudienceSettings />
             <BandSyncSettings />
             <RemoteControlSettings inputReady={inputReady} />

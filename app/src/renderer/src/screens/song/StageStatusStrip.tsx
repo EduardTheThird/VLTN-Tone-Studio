@@ -24,6 +24,7 @@ import { ClockOverDuration } from "./PlaybackDisplay";
 import { sectionColours } from "./section-colours";
 import { needsPerformanceMidi } from "@/song/performance/song-readiness";
 import { useDrill } from "@/song/performance/drill";
+import { useTheme } from "@/state/theme";
 
 /** The reader's settings that the "⋯" menu holds in stage mode. */
 export interface StageControls {
@@ -282,6 +283,7 @@ export function StageStatusStrip({
 
 /** The "⋯" menu: what stage mode needs less often than the actions. */
 function StageMenu({ controls, line }: { controls: StageControls; line: boolean }) {
+  const daylight = useTheme((s) => s.theme === "daylight");
   const item = (label: string, checked: boolean, onChange: (checked: boolean) => void): ReactNode => (
     <DropdownMenuCheckboxItem checked={checked} onCheckedChange={onChange} className="py-3 text-base">
       {label}
@@ -299,6 +301,7 @@ function StageMenu({ controls, line }: { controls: StageControls; line: boolean 
         {item(AUTOSCROLL_LABELS.line, line, (on) => useAutoscroll.getState().update({ mode: on ? "line" : "continuous" }))}
         {item("Show MIDI commands", controls.showCommands, controls.onShowCommands)}
         {item("Edge flash", controls.edgeFlash, controls.onEdgeFlash)}
+        {item("Daylight", daylight, (on) => useTheme.getState().choose(on ? "daylight" : "dark"))}
         <DropdownMenuSeparator />
         <DropdownMenuItem className="py-3 text-base" onSelect={controls.onExit}>
           Exit stage mode
