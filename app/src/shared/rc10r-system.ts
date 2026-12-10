@@ -33,9 +33,9 @@ export interface Rc10rSystemSettings {
   cc: Record<Rc10rSystemCcField, number | null>;
   /**
    * CC fields this firmware's file does not hold (spec 194). The file still reads; a check of a song that uses one of them says so
-   * instead of comparing. Channels, PC OUT, CLOCK OUT and SYNC CLOCK are always required.
+   * instead of comparing. Channels, PC OUT, CLOCK OUT and SYNC CLOCK are always required. Readings saved before this field are complete.
    */
-  missing: Rc10rSystemCcField[];
+  missing?: Rc10rSystemCcField[];
   /** The save counter of the copy that was read. */
   counter: number;
 }
