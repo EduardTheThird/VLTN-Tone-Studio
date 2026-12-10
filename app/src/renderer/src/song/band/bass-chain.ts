@@ -4,7 +4,7 @@
 import type { PartChain } from "./part-tone";
 
 export const renderPartChain: PartChain = async (blocks, input, fast) => {
-  const { renderChainOffline } = await import("@/screens/capture/audio/engine");
+  const { renderChainOffline } = await import("./chain/render-chain");
   return renderChainOffline(blocks, input, fast);
 };
 
