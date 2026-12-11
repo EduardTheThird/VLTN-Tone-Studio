@@ -217,6 +217,12 @@ A program change or Song Select on the selected input can load a saved song.
 - **While a song plays** is **Ignore** (default), **Arm as next** or **Stop and load now**.
 - The song waits for Play unless **Start a song as soon as a trigger loads it** is on.
 
+### Saved control setups and the device check
+
+**Saved MIDI control setups** in the MIDI view keep your remote bindings, macros, song triggers, tempo-on-start choice and timecode under a name, up to 30. **Export setup** saves one as a file and **Import setup…** reads one back, so a setup can move to another computer. Physical ports and the remembered Send cues choice are not saved, so applying a setup never arms an output. Setup files from Setlist MIDI import here too.
+
+**MIDI device check** lists the enabled inputs and outputs, and each pedal's channel and trigger controllers. With playback stopped and Send cues on, **Send test note** sends one note on the chosen channel and its release 150 ms later, so you can see that the right device answers.
+
 ## Playlists
 
 Make playlists under **Songs & sets**. Sets, smart playlists, the queue and history are in the [song library guide](SONG-LIBRARY.md#playlist-sets-and-smart-playlists).
@@ -225,6 +231,10 @@ Make playlists under **Songs & sets**. Sets, smart playlists, the queue and hist
 - **Load set paused** prepares the set. **Play playlist** or **Play from here** starts it.
 - Each next song loads in the background. If it is still loading at the join, playback starts when it is ready. Pausing or seeking can trigger a fresh preload.
 - Switching between tabs within **Songs & sets** keeps the set playing. Leaving that screen pauses it.
+
+### Set sheet
+
+Open **Download set sheet** in a set or smart playlist to save the running order as text or CSV for the crew. It lists each song's duration, running music time, entry instructions such as **Wait for Play**, and stage notes. In a set, **Show handoff times** takes a crew call and a show start, each set can have a **Break before set** in minutes, and each entry can have a **Stage note** of up to 500 characters. With a show start, the sheet gives each song a planned start time that includes the breaks. Music times count one pass through each trimmed song at its saved speed, so holds, repeats and crossfades are left out.
 
 ### Gapless and crossfade
 

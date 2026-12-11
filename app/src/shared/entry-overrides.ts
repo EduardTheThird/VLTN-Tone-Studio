@@ -12,9 +12,11 @@ export interface EntryOverride {
   autoplay?: boolean;
   /** Replaces the song's own end behaviour for this entry. Missing means the song's own. */
   endBehaviour?: EntryEndBehaviour;
+  /** A running-order instruction for this entry. */
+  stageNote?: string;
 }
 
-const KEYS = ["autoplay", "endBehaviour"];
+const KEYS = ["autoplay", "endBehaviour", "stageNote"];
 
 /** Whether a value is a well-formed override: an object with only the known keys, each of the right type. */
 export function isEntryOverride(value: unknown): value is EntryOverride {
@@ -23,6 +25,7 @@ export function isEntryOverride(value: unknown): value is EntryOverride {
   if (Object.keys(entry).some((key) => !KEYS.includes(key))) return false;
   if (entry.autoplay !== undefined && typeof entry.autoplay !== "boolean") return false;
   if (entry.endBehaviour !== undefined && !(ENTRY_END_BEHAVIOURS as readonly unknown[]).includes(entry.endBehaviour)) return false;
+  if (entry.stageNote !== undefined && (typeof entry.stageNote !== "string" || entry.stageNote.length > 500 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(entry.stageNote))) return false;
   return true;
 }
 
@@ -32,7 +35,8 @@ export function normaliseOverride(override: EntryOverride | null | undefined): E
   const next: EntryOverride = {};
   if (override.autoplay === false) next.autoplay = false;
   if (override.endBehaviour !== undefined) next.endBehaviour = override.endBehaviour;
-  return next.autoplay === undefined && next.endBehaviour === undefined ? null : next;
+  if (override.stageNote) next.stageNote = override.stageNote;
+  return Object.keys(next).length ? next : null;
 }
 
 /** The overrides for `length` entries: the given ones, with null for any entry that has none. */

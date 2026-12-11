@@ -6,6 +6,10 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **Download set sheet** in a set or smart playlist saves the running order as text or CSV, with durations, running time, entry instructions and stage notes. Sets also take a crew call, a show start and a break before each set, and each entry can have a stage note.
+- **Saved MIDI control setups** keep remote bindings, macros, song triggers, tempo on start and timecode under a name, and export or import them as a file. Files from Setlist MIDI import too.
+- **MIDI device check** in the MIDI view lists the enabled ports and each pedal's channel and trigger controllers, and sends one test note to the armed output.
+- Smart playlists show **Check playlist** once their rules are saved, and a set's check waits until its changes are saved.
 - **Rehearsal ranges** in the This song view save named stretches of a song in seconds. Enter one while stopped and press Play to loop just that part with your count-in and mix. MIDI cues are held off for the rehearsal, sections and play counts pause, and stage mode waits. **Exit rehearsal** puts the song back where it was and re-arms Send cues if it was on.
 - **Saved output layouts** in Audio outputs keep your bus routing under a name, such as a club rig or headphones at home. Applying one finds the same device again, or the one device with the same name, and asks for a replacement when it can't. Layouts can't be applied while a song or set plays.
 - **Arrange in slots** (experimental) copies a preset setlist's presets into consecutive pedal slots in setlist order, with the usual backup of replaced slots and a read-back of each slot, then points the setlist at the new slots. It runs on the simulator, and on a real pedal only with **Experimental pedal commands** on, until it has been checked on hardware. That switch can now be turned on for every pedal.

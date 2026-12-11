@@ -9,6 +9,7 @@ import type { LibrarySong, Playlist } from "@shared/song-library";
 import { AddSongsDialog } from "./AddSongsDialog";
 import { PlaylistPreflight } from "./PlaylistPreflight";
 import { EntryOverrideControls } from "./EntryOverrideControls";
+import { SetSheet } from "./SetSheet";
 import { overridesFor, withOverride, type EntryOverride } from "@shared/entry-overrides";
 
 const field = "rounded border border-seam bg-transparent p-2";
@@ -40,7 +41,7 @@ export function SetEditor({
   const [addAt, setAddAt] = useState<number | null>(null);
   const byId = new Map(songs.map((song) => [song.id, song]));
   // The draft's lists, shaped as a playlist, so the blocks and entry edits read the same as for a saved one.
-  const view: Playlist = { ...playlist, songs: draft.songs, sets: draft.sets, overrides: draft.overrides };
+  const view: Playlist = { ...playlist, songs: draft.songs, sets: draft.sets, overrides: draft.overrides, times: draft.times };
   const blocks = blockSummaries(view, songs, runningSeconds);
   const duration = blocks.reduce((sum, block) => sum + block.seconds, 0);
   const busy = library.busy;
@@ -94,7 +95,17 @@ export function SetEditor({
       <p className="text-sm">
         {draft.songs.length} entries · {formatTime(duration)} · Automatically advances during playback
       </p>
-      <PlaylistPreflight key={playlist.id} ids={playlist.songs} disabled={busy} revision={library.index} songs={songs} />
+      <SetSheet playlist={{ ...view, name: draft.name || playlist.name }} songs={songs} />
+      <details className="space-y-2 text-sm">
+        <summary className="cursor-pointer">Show handoff times</summary>
+        <div className="flex flex-wrap gap-3">
+          <label className="grid gap-1">Crew call <input type="time" className={field} value={draft.times?.crewCall ?? ""} disabled={busy}
+            onChange={(event) => edit({ times: { ...draft.times, crewCall: event.target.value || undefined } })} /></label>
+          <label className="grid gap-1">Show start <input type="time" className={field} value={draft.times?.firstSong ?? ""} disabled={busy}
+            onChange={(event) => edit({ times: { ...draft.times, firstSong: event.target.value || undefined } })} /></label>
+        </div>
+      </details>
+      <PlaylistPreflight key={playlist.id} ids={playlist.songs} disabled={busy || dirty} revision={library.index} songs={songs} />
       <ol className="space-y-2">
         {blocks.map((block, b) => (
           <li key={`${block.start}-${block.set?.id ?? "lead"}`} className="space-y-2">
@@ -110,6 +121,14 @@ export function SetEditor({
                 <span className="flex-1 text-sm text-silkscreen-3">
                   {block.count} songs · {formatTime(block.seconds)}
                 </span>
+                <label className="grid gap-1 text-sm">Break before set (min)
+                  <input type="number" min="0" max="180" className={field + " w-24"} value={block.set.breakMinutes ?? ""} disabled={busy}
+                    onChange={(event) => {
+                      const value = event.target.value === "" ? undefined : event.target.valueAsNumber;
+                      if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > 180)) return;
+                      edit({ sets: draft.sets.map((set) => set.id === block.set!.id ? { ...set, breakMinutes: value } : set) });
+                    }} />
+                </label>
                 <Button
                   variant="outline"
                   disabled={!block.count || off}
@@ -154,6 +173,13 @@ export function SetEditor({
                     disabled={busy}
                     onChange={(next) => edit({ overrides: withOverride(draft.overrides, i, next) })}
                   />
+                  <details className="text-sm">
+                    <summary className="cursor-pointer">{draft.overrides[i]?.stageNote ? "Edit stage note" : "Stage note"}</summary>
+                    <textarea aria-label={`Entry ${i + 1} stage note`} className={field + " block"} maxLength={500} rows={2} disabled={busy}
+                      value={draft.overrides[i]?.stageNote ?? ""} onChange={(event) => edit({ overrides: withOverride(draft.overrides, i, {
+                        ...draft.overrides[i], stageNote: event.target.value || undefined,
+                      }) })} />
+                  </details>
                   <Button aria-label={`Move entry ${i + 1} up`} variant="outline" disabled={i === 0 || busy} onClick={() => moveTo(i, i - 1)}>
                     ↑
                   </Button>

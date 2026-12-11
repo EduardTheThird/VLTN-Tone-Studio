@@ -121,7 +121,10 @@ export interface PlaylistSet {
   id: string;
   name: string;
   start: number;
+  /** Estimated break immediately before this set. */
+  breakMinutes?: number;
 }
+export interface ShowTimes { crewCall?: string; firstSong?: string }
 export interface PortableToneDependency {
   part: string;
   role: string;
@@ -143,6 +146,7 @@ export interface SetBackupOptions {
 export interface Playlist {
   id: string;
   name: string;
+  times?: ShowTimes;
   songs: string[];
   /** v4: headed blocks such as "Set 1" and "Encore". Missing or empty means one block. */
   sets?: PlaylistSet[];
@@ -529,6 +533,9 @@ export function validatePlaylists(playlists: Playlist[], songs: LibrarySong[]): 
   for (const p of playlists) {
     if (!validId(p.id) || !p.name.trim() || p.name.length > 300 || p.songs.some((id) => !ids.has(id)))
       throw new Error("Playlist contains an invalid or missing song.");
+    if (p.times !== undefined && (!p.times || typeof p.times !== "object" || Array.isArray(p.times) ||
+      Object.entries(p.times).some(([key, value]) => !["crewCall", "firstSong"].includes(key) ||
+        (value !== undefined && (typeof value !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)))))) throw new Error("Invalid show times.");
     if (p.smart) {
       if (p.songs.length || p.sets?.length || p.overrides?.length) throw new Error("A smart playlist holds no entries of its own.");
       validateSmartRules(p.smart);
@@ -555,6 +562,7 @@ function validateSets(playlist: Playlist): void {
   for (const set of sets) {
     if (!validId(set.id) || !set.name.trim() || set.name.length > 120 || !TEXT_LINE.test(set.name)) throw new Error("Invalid playlist sets.");
     if (!Number.isInteger(set.start) || set.start < 0 || set.start >= playlist.songs.length || set.start <= previous) throw new Error("Invalid playlist sets.");
+    if (set.breakMinutes !== undefined && (!Number.isInteger(set.breakMinutes) || set.breakMinutes < 0 || set.breakMinutes > 180)) throw new Error("Invalid set break.");
     previous = set.start;
   }
 }

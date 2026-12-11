@@ -6,6 +6,8 @@ import { runningSeconds } from "@/song/performance/running-time";
 import { evaluateSmart, validateSmartRules, type SmartRules } from "@shared/library-filter";
 import type { Playlist } from "@shared/song-library";
 import { FilterBuilder } from "./FilterBuilder";
+import { PlaylistPreflight } from "./PlaylistPreflight";
+import { SetSheet } from "./SetSheet";
 
 /**
  * A smart playlist: its rules, and the songs they pick now. Saving the rules changes what the playlist would pick next time. Playing it
@@ -70,6 +72,8 @@ export function SmartPlaylistEditor({ playlist }: { playlist: Playlist }) {
         ))}
       </ol>
       {preview.songs.length > 200 && <p className="text-sm text-silkscreen-3">Showing the first 200 of {preview.songs.length}.</p>}
+      {!failed && <SetSheet playlist={{ ...playlist, songs: ids }} songs={preview.songs} />}
+      {!dirty && !failed && <PlaylistPreflight ids={ids} disabled={library.busy} revision={library.index} songs={library.index.songs} />}
     </div>
   );
 }
