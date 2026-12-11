@@ -16,8 +16,7 @@ import { useMyRigMode } from "@/state/my-rig-mode";
 import { BEAT_MODEL_DESCRIPTION, BEAT_MODEL_LABEL, BeatModelSetting } from "./BeatModelSetting";
 import { useAppSettings } from "./settings-store";
 import { OldLibraryCopy } from "./OldLibraryCopy";
-import { useDevice, usePedalName, useProfile } from "@/state/device";
-import { EXPERIMENTAL_FEATURES } from "@/state/device-model";
+import { useDevice } from "@/state/device";
 import { SUPPORTED_DEVICE_KEYS } from "@/state/driver/types";
 import { checkForUpdates, downloadUpdate, installUpdate, openReleasePage, useUpdate } from "@/app/updates";
 
@@ -25,10 +24,6 @@ import { checkForUpdates, downloadUpdate, installUpdate, openReleasePage, useUpd
 export function SettingsView() {
   const { settings, loaded, load, patch } = useAppSettings();
   const go = useNav((s) => s.go);
-  const profile = useProfile();
-  // Nothing to unlock on the connected or remembered pedal (the GP-5 lacks the GP-50's commands): the switch is dimmed.
-  const nothingToUnlock = profile.key === "gp5" || Object.keys(EXPERIMENTAL_FEATURES[profile.family]).length === 0;
-  const pedal = usePedalName();
   const myRig = useMyRigMode();
 
   useEffect(() => {
@@ -114,14 +109,14 @@ export function SettingsView() {
           {isElectron && host.platform !== "linux" && (
             <SuitePathRow value={settings.suitePathPicked ? settings.valetonSuitePath : null} disabled={!loaded} />
           )}
-          {/* The setting keeps its stored key (gp50Extras); EXPERIMENTAL_FEATURES lists what it unlocks per family. */}
+          {/* The setting keeps its stored key (gp50Extras); EXPERIMENTAL_FEATURES lists the commands it unlocks per family, and arranging a preset setlist checks it too. */}
           <Row
             label="Experimental pedal commands"
-            description={`${nothingToUnlock ? `Nothing to turn on for the ${pedal}. ` : ""}Lets Tone Studio use commands that are known from Valeton's software but not yet tested on a real pedal. GP-50: EXP settings, live tempo, footswitch and chain changes without saving, and deleting, copying, moving and exporting presets inside the pedal. GP-200, GP-200LT and GP-200JR: the Global EQ. The GP-5 has none. Back up your pedal first. The simulator always has them.`}
+            description="Lets Tone Studio use commands and writes that are not yet tested on a real pedal. Every pedal: arranging a preset setlist into consecutive slots. GP-50: EXP settings, live tempo, footswitch and chain changes without saving, and deleting, copying, moving and exporting presets inside the pedal. GP-200, GP-200LT and GP-200JR: the Global EQ. Back up your pedal first. The simulator always has them."
           >
             <Switch
               checked={settings.gp50Extras}
-              disabled={!loaded || nothingToUnlock}
+              disabled={!loaded}
               onCheckedChange={(v) => {
                 useDevice.getState().setGp50Extras(v);
                 // A failed save restores the previous value; the connected session follows it back.

@@ -36,6 +36,15 @@ export function moveSteps(selected: number[], target: number, slotCount: number)
   return arranged.flatMap((from, i) => (from === lo + i ? [] : [{ slot: lo + i, from }]));
 }
 
+/**
+ * Copy `sources`, in the order given (a setlist's order; a slot may repeat), into consecutive slots from `target`. Every source is read
+ * before anything is written, so a source inside the target range still copies what it held. Null when it would run past the last slot.
+ */
+export function arrangeSteps(sources: number[], target: number, slotCount: number): Step[] | null {
+  if (!sources.length || target < 0 || target + sources.length > slotCount) return null;
+  return sources.map((from, i) => ({ slot: target + i, from })).filter((s) => s.slot !== s.from);
+}
+
 export function swapSteps(a: number, b: number): Step[] {
   return a === b ? [] : [
     { slot: a, from: b },

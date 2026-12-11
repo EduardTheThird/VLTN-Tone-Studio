@@ -37,6 +37,8 @@ export interface BulkPlan {
   native?: NativeOp;
   /** Toast title on success */
   doneTitle: string;
+  /** Runs once every step is written and verified (or the pedal finished its own command), before the dialog closes. */
+  onDone?(): void;
 }
 
 const MAX_ROWS = 6;
@@ -100,6 +102,7 @@ export function BulkWriteDialog({ plan, onOpenChange }: { plan: BulkPlan | null;
       if (plan.native) {
         const job = { op: plan.native, steps, pedal, read: read.current, backedUp: backedUp.current, onStatus: (text: string, f: number) => (setStatus(text), setProgress(f)) };
         await runNative(job).finally(() => (backedUp.current = job.backedUp));
+        plan.onDone?.();
         notifySuccess(plan.doneTitle, replaced.length ? "The replaced presets are in Replaced presets." : undefined);
         onOpenChange(false);
         return;
@@ -131,6 +134,7 @@ export function BulkWriteDialog({ plan, onOpenChange }: { plan: BulkPlan | null;
       setProgress(1);
       // Writing verifies by selecting each slot; go back to the preset that was playing.
       if (original !== null && useDevice.getState().slot !== original) await useDevice.getState().selectSlot(original).catch(() => {});
+      plan.onDone?.();
       notifySuccess(plan.doneTitle, `Verified by reading each slot back.${backedUp.current ? " The replaced presets are in Replaced presets." : ""}`);
       onOpenChange(false);
     } catch (e) {
