@@ -9,6 +9,9 @@ artifactName: vltn-tone-studio-${version}-${arch}.${ext}
 
 directories:
   output: dist
+  # build/ holds the app icon (icon.png, 1024 px; electron-builder makes the .icns and .ico), the file icons
+  # (prst, nam), the macOS DMG background (background.png, 540 x 380) and the Windows installer side picture
+  # (installerSidebar.bmp, 164 x 314). electron-builder picks each one up by its name.
   buildResources: build
 
 # electron-vite emits main, preload and renderer into out/; nothing else ships.
@@ -57,6 +60,8 @@ fileAssociations:
     name: Valeton preset
     description: Valeton GP-5, GP-50, GP-150, GP-180 and GP-200 preset
     mimeType: application/x-valeton-prst
+    # build/prst.icns (macOS) and build/prst.ico (Windows)
+    icon: prst
     role: Editor
     rank: Owner
   # Opens in the capture editor (src/renderer/src/app/overlays/FileDropOverlay.tsx routes .nam there).
@@ -64,6 +69,7 @@ fileAssociations:
     name: NAM capture
     description: Neural Amp Modeler capture
     mimeType: application/x-nam-capture
+    icon: nam
     role: Viewer
     rank: Alternate
 
