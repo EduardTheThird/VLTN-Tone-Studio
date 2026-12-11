@@ -14,6 +14,7 @@ import { DEFAULT_DEVICE, pedalName, profileOrDefault } from "@/state/device-mode
 import type { SlotName } from "@/state/device-types";
 import { drift, parseImport, serialize, type Setlist, type SetlistItem } from "./setlist";
 import { useSetlists } from "./store";
+import { TextImportDialog, type TextImport } from "./TextImportDialog";
 
 /** Setlists: ordered pedal presets for a gig, with a stage mode that steps through them. */
 export function SetlistScreen() {
@@ -23,10 +24,17 @@ export function SetlistScreen() {
   const lists = all.filter((l) => l.device === device);
   const current = lists.find((l) => l.id === currentId) ?? lists[0];
   const fileInput = useRef<HTMLInputElement>(null);
+  const [textImport, setTextImport] = useState<TextImport | null>(null);
 
+  // A setlist file (JSON) is added at once. A text or CSV list of presets opens a preview that matches it to the pedal's presets.
   const importFile = async (file: File) => {
     try {
-      const imported = parseImport(await file.text());
+      const text = await file.text();
+      if (!/\.json$/i.test(file.name) && !text.trimStart().startsWith("{")) {
+        setTextImport({ title: file.name.replace(/\.[^.]+$/, ""), text });
+        return;
+      }
+      const imported = parseImport(text);
       useSetlists.getState().importAll(imported);
       notifySuccess("Setlists imported", `${imported.length} ${imported.length === 1 ? "setlist" : "setlists"} added.`);
     } catch (e) {
@@ -41,7 +49,7 @@ export function SetlistScreen() {
         <input
           ref={fileInput}
           type="file"
-          accept=".json,application/json"
+          accept=".json,.txt,.csv,application/json,text/plain,text/csv"
           className="hidden"
           onChange={(e) => {
             const input = e.target;
@@ -49,7 +57,7 @@ export function SetlistScreen() {
             if (file) void importFile(file).then(() => (input.value = ""));
           }}
         />
-        <Button variant="ghost" onClick={() => fileInput.current?.click()}>
+        <Button variant="ghost" title="Import a setlist file, or a text or CSV list of presets" onClick={() => fileInput.current?.click()}>
           <ImportIcon data-icon="inline-start" />
           Import
         </Button>
@@ -85,6 +93,7 @@ export function SetlistScreen() {
           </Empty>
         )}
       </div>
+      <TextImportDialog file={textImport} device={device} onClose={() => setTextImport(null)} />
     </div>
   );
 }
