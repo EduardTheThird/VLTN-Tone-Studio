@@ -6,6 +6,7 @@ import { findPedalOutput } from "@/song/audio/pedal-output";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useOutputSettings } from "@/song/audio/output-settings";
+import { OutputLayouts } from "./OutputLayouts";
 import { MixerSetup } from "./MixerSetup";
 import { BUS_LABELS, BUS_NAMES, listOutputDevices, separateClickPair, type BusName, type OutputDevice } from "@/song/audio/outputs";
 
@@ -64,10 +65,12 @@ function DeviceSelect({
  * Outputs for the Performance session: the main device, an optional device for the click, and each bus's channel pair and gain.
  * The pairs offered come from the main device's channel count. "Test" plays a short tone on that bus alone.
  */
-export function PerformanceOutputs({ player, clickEnabled = false, reveal = false }: {
-  player: { outputChannels: number; testTone: (bus: BusName) => void; testMainLevel?: () => void } | null;
+export function PerformanceOutputs({ player, clickEnabled = false, reveal = false, locked = false }: {
+  player: { outputChannels: number; testTone: (bus: BusName) => void; testMainLevel?: () => void; isPlaying?: boolean } | null;
   clickEnabled?: boolean;
   reveal?: boolean;
+  /** A song or set is playing or starting: saved layouts can't be applied. */
+  locked?: boolean;
 }) {
   const config = useOutputSettings((state) => state.config);
   const update = useOutputSettings((state) => state.update);
@@ -148,6 +151,7 @@ export function PerformanceOutputs({ player, clickEnabled = false, reveal = fals
           );
         })}
       </div>
+      <OutputLayouts config={config} devices={devices} locked={locked || !!player?.isPlaying} apply={update} />
     </SettingsCard>
   );
 }

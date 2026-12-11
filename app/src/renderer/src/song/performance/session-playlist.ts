@@ -167,7 +167,7 @@ export class SessionPlaylist {
   checkPlayed = (): void => {
     const { player } = this.core.state;
     const id = this.core.loadedSongId;
-    if (!player || !id || this.core.playedRecorded || !player.isPlaying || !countsAsPlayed(player.position, player.duration)) return;
+    if (!player || !id || this.core.state.rehearsal || this.core.playedRecorded || !player.isPlaying || !countsAsPlayed(player.position, player.duration)) return;
     this.core.playedRecorded = true;
     const library = useSongLibrary.getState();
     library.recordPlay(id, library.playlistPlaying ? (library.playingSet ?? undefined) : undefined);
@@ -178,6 +178,7 @@ export class SessionPlaylist {
    * is locked, so its override cannot change while it plays.
    */
   behaviourOf(player: StemPlayer): EndBehaviour {
+    if (this.core.state.rehearsal) return "loop";
     const library = useSongLibrary.getState();
     return library.queueOverrides[library.position]?.endBehaviour ?? player.behaviour;
   }

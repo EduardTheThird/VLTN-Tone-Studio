@@ -16,6 +16,7 @@ import { ScreenBoundary } from "@/components/ScreenBoundary";
 import { AnalysisCard } from "../AnalysisCard";
 import { SpeedControls } from "../SpeedControls";
 import { SongShapeControls } from "../SongShapeControls";
+import { RehearsalRanges } from "../RehearsalRanges";
 import { SongKey } from "../SongKey";
 import { SoloScales } from "../SoloScales";
 import { SongMapImport } from "../SongMapImport";
@@ -31,6 +32,8 @@ import type { SongValues } from "./use-song-values";
 import type { PerformanceLive } from "./use-performance-session";
 
 export interface ThisSongViewProps {
+  /** Stage mode is on: a rehearsal range cannot start. */
+  stage: boolean;
   session: PerformanceSession;
   source: PerformanceSong["source"];
   stems: Stems | null;
@@ -77,6 +80,7 @@ export const ThisSongView = memo(function ThisSongView({
   source,
   stems,
   songKey: key,
+  stage,
   savedSong,
   songs,
   playing,
@@ -132,6 +136,7 @@ export const ThisSongView = memo(function ThisSongView({
         silence={silence?.songKey === key ? silence.ends : null}
         onChange={() => onShapeVersion((v) => v + 1)}
       />
+      <RehearsalRanges session={session} songKey={key} stage={stage} />
       <SongKey
         stems={stems}
         original={source?.audio}

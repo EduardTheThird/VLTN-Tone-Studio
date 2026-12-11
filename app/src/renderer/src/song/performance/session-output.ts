@@ -95,6 +95,7 @@ export class SessionOutput {
 
   /** Arms or disarms this session only. Faults and output changes use it, so they leave the remembered preference alone. */
   setArmed = (value: boolean) => {
+    if (value && this.core.state.rehearsal) return;
     if (this.core.playPending && this.core.state.preparing) this.core.pause();
     const wasPlaying = this.core.state.playing && hasPedalRhythm(this.core.state.cues);
     this.core.set({ armedOutput: value ? (this.core.output ?? null) : null, armedByPreference: false });
@@ -125,6 +126,7 @@ export class SessionOutput {
 
   /** Arms the selected output when the preference is on for it and it is connected. Returns whether it armed. */
   armRemembered(): boolean {
+    if (this.core.state.rehearsal) return false;
     const output = this.core.output;
     if (!output || output.state !== "connected" || !this.rememberedFor(this.core.state.portId)) return false;
     this.core.set({ armedOutput: output, armedByPreference: true });
@@ -197,6 +199,7 @@ export class SessionOutput {
   }
 
   sendPerformance = (bytes: number[], timestamp?: number, label = "Manual / transport") => {
+    if (this.core.state.rehearsal) return;
     if (stageOperationActive()) return;
     if (!this.core.playPending) this.core.invalidatePreparation();
     this.clearedOutput = undefined;

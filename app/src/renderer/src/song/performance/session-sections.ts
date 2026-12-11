@@ -54,6 +54,7 @@ export class SessionSections {
 
   /** The sections as they fall inside the part of the audio that plays: a trim cuts them. */
   get playableSections(): Section[] {
+    if (this.core.state.rehearsal) return [];
     const { player, sections } = this.core.state;
     if (!player) return sections;
     const { start, duration } = player;

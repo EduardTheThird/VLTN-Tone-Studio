@@ -6,6 +6,8 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **Rehearsal ranges** in the This song view save named stretches of a song in seconds. Enter one while stopped and press Play to loop just that part with your count-in and mix. MIDI cues are held off for the rehearsal, sections and play counts pause, and stage mode waits. **Exit rehearsal** puts the song back where it was and re-arms Send cues if it was on.
+- **Saved output layouts** in Audio outputs keep your bus routing under a name, such as a club rig or headphones at home. Applying one finds the same device again, or the one device with the same name, and asks for a replacement when it can't. Layouts can't be applied while a song or set plays.
 - **Arrange in slots** (experimental) copies a preset setlist's presets into consecutive pedal slots in setlist order, with the usual backup of replaced slots and a read-back of each slot, then points the setlist at the new slots. It runs on the simulator, and on a real pedal only with **Experimental pedal commands** on, until it has been checked on hardware. That switch can now be turned on for every pedal.
 - **Time pasted lyrics** marks a line that the recording seems to leave out as **not sung**, keeping it in your lyrics, and says where the recording sings words that are not in them, such as a line sung twice or an ad-lib. Those words are not added.
 - **Import** on the Setlist screen also reads a text or CSV list of presets, one slot or preset name per line with an optional note. A preview shows what each line matched on the connected pedal before the setlist is created.

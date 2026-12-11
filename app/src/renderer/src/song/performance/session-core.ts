@@ -60,6 +60,8 @@ export const NO_TIMING: Timing = { countInBars: 0, beatsPerBar: 4, preRollBeats:
 export interface SessionState {
   player: StemPlayer | null;
   playing: boolean;
+  /** A rehearsal range is looping: cues are held off for the rehearsal, sections and play counts are paused. */
+  rehearsal: boolean;
   bandVariant: BandVariant;
   rigState: RigState;
   soloActive: boolean;
@@ -148,7 +150,8 @@ export function selectOutput(s: Pick<SessionState, "portId" | "bluetooth" | "acc
   return (s.portId === BLUETOOTH_PORT_ID ? s.bluetooth : s.access?.outputs.get(s.portId)) ?? undefined;
 }
 
-export function selectArmed(s: Pick<SessionState, "portId" | "bluetooth" | "access" | "armedOutput">): boolean {
+export function selectArmed(s: Pick<SessionState, "portId" | "bluetooth" | "access" | "armedOutput" | "rehearsal">): boolean {
+  if (s.rehearsal) return false;
   const output = selectOutput(s);
   return !!s.armedOutput && s.armedOutput === output && output?.state === "connected";
 }

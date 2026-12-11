@@ -161,6 +161,8 @@ export function usePerformancePlayback(song: PerformanceSong, values: SongValues
   // The song's trim, fades and end are read from its stored options, so a player always takes the song's own values.
   const playedShapeSignature = JSON.stringify(playerShapeFromOptions(getSetting(key, ":options")));
   useEffect(() => {
+    // A rehearsal range owns the player's shape until the rehearsal ends.
+    if (session.state.rehearsal) return;
     const start = player?.start,
       end = player?.duration;
     player?.setShape(playerShapeFromOptions(getSetting(key, ":options")));

@@ -183,6 +183,9 @@ vi.mock("@/song/stems/player", () => ({
     setEndBehaviour(behaviour: string) {
       this.behaviour = behaviour;
     }
+    setShape(shape: { endBehaviour?: string }) {
+      if (shape.endBehaviour) this.behaviour = shape.endBehaviour;
+    }
     setOutputs(config: unknown) {
       mocks.outputs.push({ player: this, config });
       return Promise.resolve();
@@ -3420,4 +3423,83 @@ it("updates the rig display after output succeeds and from GP input, but leaves 
     unload();
     usePedalLibrary.setState({ owned: pedals.owned, channels: pedals.channels });
   }
+});
+
+describe("rehearsal and Send cues", () => {
+  const range = { id: "r", name: "Chorus", start: 10, end: 20 };
+  const shape = { trimStart: 0, trimEnd: 60, endBehaviour: "next" } as never;
+
+  it("holds cues off while rehearsing and leaves the remembered choice alone", async () => {
+    useMidiConfiguration.setState({ sendCues: { on: true, outputId: "usb" } });
+    const { session } = armedSession();
+    await vi.waitFor(() => expect(session.state.player).not.toBeNull());
+    expect(selectArmed(session.state)).toBe(true);
+
+    expect(await session.enterRehearsal(range)).toBe(true);
+    expect(session.state.rehearsal).toBe(true);
+    expect(selectArmed(session.state)).toBe(false);
+    expect(useMidiConfiguration.getState().sendCues).toEqual({ on: true, outputId: "usb" });
+
+    session.sendCues(true);
+    expect(selectArmed(session.state)).toBe(false);
+
+    await session.exitRehearsal(shape);
+    expect(session.state.rehearsal).toBe(false);
+    expect(selectArmed(session.state)).toBe(true);
+    expect(useMidiConfiguration.getState().sendCues).toEqual({ on: true, outputId: "usb" });
+  });
+
+  it("stays disarmed after rehearsal when cues were off before it", async () => {
+    useMidiConfiguration.setState({ sendCues: { on: false, outputId: "usb" } });
+    const { session } = armedSession();
+    await vi.waitFor(() => expect(session.state.player).not.toBeNull());
+    session.setArmed(false);
+    expect(await session.enterRehearsal(range)).toBe(true);
+    await session.exitRehearsal(shape);
+    expect(selectArmed(session.state)).toBe(false);
+    expect(useMidiConfiguration.getState().sendCues.on).toBe(false);
+  });
+
+  it("holds Bluetooth cues through reconnect and honours Panic on exit", async () => {
+    useMidiConfiguration.setState({ sendCues: { on: true, outputId: "bluetooth-midi" } });
+    const first = { ...output(), id: "bluetooth-midi", subscribe: vi.fn() };
+    const session = new PerformanceSession({ initial: inputs({ bluetooth: first as never }), carried: null, initialClock: false });
+    session.loadSong(source, null);
+    session.bind();
+    await vi.waitFor(() => expect(session.state.player).not.toBeNull());
+    expect(session.armed).toBe(true);
+    expect(await session.enterRehearsal(range)).toBe(true);
+    const back = { ...first, send: vi.fn() };
+    session.update({ bluetooth: null });
+    session.update({ bluetooth: back as never });
+    expect(session.armed).toBe(false);
+    session.sendPerformance([0xc0, 4]);
+    expect(back.send).not.toHaveBeenCalled();
+    await session.exitRehearsal(shape);
+    expect(session.armed).toBe(true);
+    expect(await session.enterRehearsal(range)).toBe(true);
+    session.panicAndDisarm();
+    await session.exitRehearsal(shape);
+    expect(session.armed).toBe(false);
+  });
+
+  it("keeps a returned system output disarmed until the rehearsal ends", async () => {
+    useMidiConfiguration.setState({ sendCues: { on: true, outputId: "usb" } });
+    const { session, access, out } = armedSession();
+    await vi.waitFor(() => expect(session.state.player).not.toBeNull());
+    expect(await session.enterRehearsal(range)).toBe(true);
+    out.state = "disconnected";
+    access.dispatchEvent(new Event("statechange"));
+    const back = output();
+    const fresh = Object.assign(new EventTarget(), { outputs: new Map([["usb", back]]), inputs: new Map() });
+    vi.stubGlobal("navigator", { requestMIDIAccess: vi.fn(async () => fresh) });
+    (access.outputs as unknown as Map<string, unknown>).set("usb", back);
+    access.dispatchEvent(new Event("statechange"));
+    await vi.waitFor(() => expect(session.state.access).toBe(fresh));
+    expect(session.armed).toBe(false);
+    session.sendPerformance([0xc0, 4]);
+    expect(back.send).not.toHaveBeenCalled();
+    await session.exitRehearsal(shape);
+    expect(session.armed).toBe(true);
+  });
 });
