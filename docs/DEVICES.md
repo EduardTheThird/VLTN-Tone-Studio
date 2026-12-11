@@ -28,4 +28,4 @@ What Tone Studio does on each pedal. The short list is in the [README](../README
 
 ¹ **GP-200 knobs come from the built-in [effect list](../README.md#the-gp-200-family)**, or from Valeton's editor if you import its list.<br>
 ² **The Global EQ write** is known only from Valeton's GP-200 editor, so it's behind *Settings › Experimental pedal commands*.<br>
-³ **Some GP-50 commands sit behind Settings › Experimental pedal commands**: live footswitch, order and tempo changes, expression pedal settings, reading a slot without selecting it, and the pedal's own delete, copy and move. With the switch off, footswitches, order and tempo reach the pedal when you save. The simulator always has them.
+³ **Some GP-50 commands sit behind Settings › Experimental pedal commands**: live footswitch, order and tempo changes, expression pedal settings, reading a slot without selecting it, and the pedal's own delete, copy and move. With the switch off, footswitches, order and tempo reach the pedal when you save. On every pedal the switch also allows **Arrange in slots** for a preset setlist, which is not yet checked on a real unit. The simulator always has them.

@@ -40,6 +40,8 @@ interface SetlistState extends Saved {
   /** Point an item at another slot and/or name (after the slot list changed) */
   relink(id: string, itemId: string, to: { slot: number; name: string }): void;
   importAll(lists: Setlist[]): void;
+  /** After the setlist's presets were copied into consecutive slots from `target`: each item points at its new slot. */
+  arranged(id: string, target: number): void;
 }
 
 const libraryFile = () => typeof host.song?.library?.readPedalSettings === "function";
@@ -81,6 +83,7 @@ export const useSetlists = create<SetlistState>((set, get) => {
     moveItem: (id, from, to) => edit(id, (l) => ({ ...l, items: move(l.items, from, to) })),
     setNote: (id, itemId, note) => editItem(id, itemId, (i) => ({ ...i, note: note.slice(0, NOTE_MAX) })),
     relink: (id, itemId, to) => editItem(id, itemId, (i) => ({ ...i, ...to })),
+    arranged: (id, target) => edit(id, (l) => ({ ...l, items: l.items.map((i, n) => ({ ...i, slot: target + n })) })),
     importAll(lists) {
       commit({ setlists: [...get().setlists, ...lists], currentId: lists[0]?.id ?? get().currentId });
     },

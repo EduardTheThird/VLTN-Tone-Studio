@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, ImportIcon, PlayIcon, PlusIcon, PresentationIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon, DownloadIcon, ListOrderedIcon, ImportIcon, PlayIcon, PlusIcon, PresentationIcon, Trash2Icon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -15,6 +15,7 @@ import type { SlotName } from "@/state/device-types";
 import { drift, parseImport, serialize, type Setlist, type SetlistItem } from "./setlist";
 import { useSetlists } from "./store";
 import { TextImportDialog, type TextImport } from "./TextImportDialog";
+import { ArrangeDialog } from "./ArrangeDialog";
 
 /** Setlists: ordered pedal presets for a gig, with a stage mode that steps through them. */
 export function SetlistScreen() {
@@ -105,6 +106,7 @@ function Detail({ list }: { list: Setlist }) {
   const { slotLabel } = profileOrDefault(list.device);
   const [picker, setPicker] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [arranging, setArranging] = useState(false);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [title, setTitle] = useState(list.name);
   const s = useSetlists.getState();
@@ -133,6 +135,10 @@ function Detail({ list }: { list: Setlist }) {
         <Button disabled={list.items.length === 0} onClick={() => s.setStage(true)}>
           <PresentationIcon data-icon="inline-start" />
           Stage mode
+        </Button>
+        <Button variant="ghost" title="Experimental: copy the presets into consecutive slots in setlist order" disabled={list.items.length === 0} onClick={() => setArranging(true)}>
+          <ListOrderedIcon data-icon="inline-start" />
+          Arrange in slots
         </Button>
         <Button variant="ghost" size="icon" aria-label="Export setlist" onClick={exportList}>
           <DownloadIcon aria-hidden />
@@ -187,6 +193,8 @@ function Detail({ list }: { list: Setlist }) {
           </CommandGroup>
         </CommandList>
       </CommandDialog>
+
+      <ArrangeDialog list={list} open={arranging} onOpenChange={setArranging} />
 
       <AlertDialog open={deleting} onOpenChange={setDeleting}>
         <AlertDialogContent>
