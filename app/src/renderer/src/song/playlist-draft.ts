@@ -9,6 +9,7 @@ import type { Playlist, PlaylistSet } from "@shared/song-library";
 /** A static playlist's name, entries, set headings and per-entry overrides, as the editor holds them. */
 export interface PlaylistDraft {
   name: string;
+  times?: Playlist["times"];
   songs: string[];
   sets: PlaylistSet[];
   /** Lined up with `songs`, the same as the saved playlist's overrides. */
@@ -19,6 +20,7 @@ export interface PlaylistDraft {
 export function draftOf(playlist: Playlist): PlaylistDraft {
   return {
     name: playlist.name,
+    times: playlist.times,
     songs: [...playlist.songs],
     sets: [...(playlist.sets ?? [])],
     overrides: overridesFor(playlist.songs.length, playlist.overrides),
@@ -31,8 +33,8 @@ export function isDirty(draft: PlaylistDraft, base: PlaylistDraft): boolean {
 }
 
 /** What Save writes: the name without its outer spaces, and the entries, sets and overrides as they are. */
-export function changeOf(draft: PlaylistDraft): Pick<Playlist, "name" | "songs" | "sets" | "overrides"> {
-  return { name: draft.name.trim(), songs: draft.songs, sets: draft.sets, overrides: draft.overrides };
+export function changeOf(draft: PlaylistDraft): Pick<Playlist, "name" | "songs" | "sets" | "overrides" | "times"> {
+  return { name: draft.name.trim(), songs: draft.songs, sets: draft.sets, overrides: draft.overrides, times: draft.times };
 }
 
 /**

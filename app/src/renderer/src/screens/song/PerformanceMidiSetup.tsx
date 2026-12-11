@@ -26,6 +26,8 @@ import type { MidiFileOption } from "@/song/performance/smf";
 import { MidiHealth } from "./MidiHealth";
 import { TimecodeSettings } from "./TimecodeSettings";
 import { HelpNote } from "@/components/ui/help-note";
+import { ControlSetups } from "./ControlSetups";
+import { MidiDeviceCheck } from "./MidiDeviceCheck";
 import { MidiCuePreview } from "./MidiCuePreview";
 import { channelLabel, gpName, useMyRigMode } from "@/state/my-rig-mode";
 
@@ -382,6 +384,8 @@ export function PerformanceMidiSetup({
           ? `${portId === "bluetooth-midi" ? "Bluetooth" : "System MIDI"} output: ${output.name} · ${armed ? "Song cues enabled" : "Song cues off"}`
           : "Connect Bluetooth MIDI or enable USB / system MIDI, then select an output."}
       </p>
+      <ControlSetups session={session} />
+      <MidiDeviceCheck session={session} />
       <HelpNote>
         <p>
           For GP-150 / GP-180 tempo control, use the named Set tempo (BPM) command at song start with app MIDI Clock off, GP-150 / GP-180 clock source Internal
