@@ -7,7 +7,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import { c as createTar, x as extractTar, Header } from "tar";
 import { decodeFlac, encodeFlac, matchesQuantized } from "@shared/flac";
-import { emptyPedalSettings } from "@shared/pedal-settings";
+import { emptyPedalSettings, parsePedalSettings } from "@shared/pedal-settings";
 import { CONVERTING_PHASE, isLegacySong } from "@shared/song-library";
 import { SongLibraryStore } from "./song-library-store";
 import { FRAMES, flacSong, legacySong, pcm, readSaved, saveFlacSong, writeLegacyLibrary, type FixtureSong } from "./song-library-fixtures";
@@ -358,6 +358,32 @@ it("backs up the checked pedal file and restores its channels, assignments and p
   expect(await restored.readPedalSettings()).toEqual(data);
 });
 
+it("backs up preset setlists with the pedal file and adds only the ones a library doesn't have on restore", async () => {
+  const setlist = (id: string, name: string) => ({ id, name, device: "gp5" as const, items: [{ id: id + "-1", slot: 12, name: "Clean", note: "verse" }] });
+  await store.savePedalSettings({ ...emptyPedalSettings(), setlists: [setlist("friday", "Friday"), setlist("saturday", "Saturday")] });
+  await store.exportBackup(archive);
+  const fresh = new SongLibraryStore(join(temp, "fresh"));
+  await fresh.restoreBackup(archive, undefined, "copy", true);
+  expect((await fresh.readPedalSettings())?.setlists?.map(({ name }) => name)).toEqual(["Friday", "Saturday"]);
+  const existing = new SongLibraryStore(join(temp, "existing"));
+  await existing.savePedalSettings({ ...emptyPedalSettings(), setlists: [{ ...setlist("friday", "Friday (edited here)"), items: [] }] });
+  await existing.restoreBackup(archive, undefined, "copy", true);
+  const merged = (await existing.readPedalSettings())?.setlists;
+  expect(merged?.map(({ name }) => name)).toEqual(["Friday (edited here)", "Saturday"]);
+  expect(merged?.[0].items).toEqual([]);
+});
+it("rejects a pedal file whose setlists are damaged", async () => {
+  const base = { ...emptyPedalSettings(), setlists: [{ id: "a", name: "Gig", device: "gp5", items: [{ id: "b", slot: 3, name: "Lead", note: "" }] }] };
+  expect(parsePedalSettings(JSON.stringify(base)).setlists).toEqual(base.setlists);
+  for (const broken of [
+    { ...base.setlists[0], device: "nope" },
+    { ...base.setlists[0], items: [{ id: "b", slot: -1, name: "Lead", note: "" }] },
+    { ...base.setlists[0], items: [{ id: "b", slot: 3, name: "Lead" }] },
+    { ...base.setlists[0], name: "x".repeat(61) },
+  ])
+    expect(() => parsePedalSettings(JSON.stringify({ ...base, setlists: [broken] }))).toThrow("Invalid pedal settings.");
+  expect(() => parsePedalSettings(JSON.stringify({ ...base, setlists: [base.setlists[0], base.setlists[0]] }))).toThrow("Invalid pedal settings.");
+});
 it("preserves the song library's pedals when restoring an older backup", async () => {
   await store.exportBackup(archive);
   const data = { ...emptyPedalSettings(), channels: { "boss-sy200": 4 } };

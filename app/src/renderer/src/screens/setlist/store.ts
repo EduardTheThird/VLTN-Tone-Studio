@@ -1,7 +1,11 @@
-// Setlist state, kept in localStorage (like the library's tags): setlists are small and per computer.
-// ponytail: export/import (setlist.ts) is the backup; move to a file in userData if losing browser storage ever bites.
+// Setlist state. In the desktop app the setlists live in the song library's pedal settings file (pedals.json), so library
+// backups and set exports carry them; local storage keeps a copy and the current choice for this computer. The web app has
+// no library file and keeps them in local storage only. The first time the library file is read without setlists, the ones
+// in local storage are moved into it.
 import { create } from "zustand";
 import type { DeviceKey } from "@shared/devices";
+import { host } from "@/host";
+import { usePedalLibrary } from "@/song/performance/pedal-library";
 import { move, newId, NAME_MAX, NOTE_MAX, type Setlist, type SetlistItem } from "./setlist";
 
 const KEY = "vltn.setlists.v1";
@@ -38,15 +42,22 @@ interface SetlistState extends Saved {
   importAll(lists: Setlist[]): void;
 }
 
+const libraryFile = () => typeof host.song?.library?.readPedalSettings === "function";
+
+function remember({ setlists, currentId }: Saved) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ v: 1, setlists, currentId }));
+  } catch {
+    /* storage full or blocked: setlists last for this session */
+  }
+}
+
 export const useSetlists = create<SetlistState>((set, get) => {
   const commit = (patch: Partial<Saved>) => {
+    const before = get().setlists;
     set(patch);
-    const { setlists, currentId } = get();
-    try {
-      localStorage.setItem(KEY, JSON.stringify({ v: 1, setlists, currentId }));
-    } catch {
-      /* storage full or blocked: setlists last for this session */
-    }
+    remember(get());
+    if (get().setlists !== before && libraryFile()) usePedalLibrary.getState().saveSetlists(get().setlists);
   };
   const edit = (id: string, f: (l: Setlist) => Setlist) => commit({ setlists: get().setlists.map((l) => (l.id === id ? f(l) : l)) });
   const editItem = (id: string, itemId: string, f: (i: SetlistItem) => SetlistItem) => edit(id, (l) => ({ ...l, items: l.items.map((i) => (i.id === itemId ? f(i) : i)) }));
@@ -75,3 +86,19 @@ export const useSetlists = create<SetlistState>((set, get) => {
     },
   };
 });
+
+/** Follow the library file: adopt its setlists when it is read (and after a restore), or move local ones into it the first time. */
+function follow({ loaded, setlists }: { loaded: boolean; setlists?: Setlist[] }) {
+  if (!loaded || !libraryFile()) return;
+  const state = useSetlists.getState();
+  if (setlists === undefined) {
+    if (state.setlists.length) usePedalLibrary.getState().saveSetlists(state.setlists);
+    return;
+  }
+  if (setlists === state.setlists) return;
+  const currentId = setlists.some(({ id }) => id === state.currentId) ? state.currentId : (setlists[0]?.id ?? null);
+  useSetlists.setState({ setlists, currentId });
+  remember(useSetlists.getState());
+}
+usePedalLibrary.subscribe(follow);
+follow(usePedalLibrary.getState());

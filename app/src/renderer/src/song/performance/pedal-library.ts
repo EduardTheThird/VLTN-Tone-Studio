@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { host } from "@/host";
-import { emptyPedalSettings, parsePedalSettings, type PedalSettingsApi, type PedalSettingsFile, type PresetEntry } from "@shared/pedal-settings";
+import { emptyPedalSettings, parsePedalSettings, type PedalSettingsApi, type PedalSettingsFile, type PresetEntry, type PresetSetlist } from "@shared/pedal-settings";
 import type { TriggerCc } from "./midi-chase";
 import { DEFAULT_PEDAL_CHANNELS, PEDAL_PROFILES, parsePedalProfile, type PedalProfile } from "./pedal-profiles";
 export { DEFAULT_PEDAL_CHANNELS } from "./pedal-profiles";
@@ -56,14 +56,19 @@ function readLegacy(storage: LegacyStorage): PedalSettingsFile | null {
   }
 }
 
-function libraryData({ profiles, channels, assignments, presets, owned, tempoFollow }: LibraryData): LibraryData {
-  return { profiles: profiles.filter((profile) => !PEDAL_PROFILES.some((builtIn) => builtIn.id === profile.id)), channels, assignments, presets, owned, tempoFollow };
+function libraryData({ profiles, channels, assignments, presets, owned, tempoFollow, setlists }: LibraryData): LibraryData {
+  return {
+    profiles: profiles.filter((profile) => !PEDAL_PROFILES.some((builtIn) => builtIn.id === profile.id)), channels, assignments, presets, owned, tempoFollow,
+    ...(setlists ? { setlists } : {}),
+  };
 }
 
 export function createPedalLibrary(storage: LegacyStorage, backing: () => PedalSettingsApi | undefined) {
   return create<
     LibraryData & {
       saveError: string;
+      /** The library's file has been read (or there is none to read, as in the web app). */
+      loaded: boolean;
       load: (force?: boolean) => Promise<void>;
       flush: () => Promise<void>;
       importProfile: (text: string) => PedalProfile;
@@ -72,6 +77,7 @@ export function createPedalLibrary(storage: LegacyStorage, backing: () => PedalS
       savePresets: (id: string, entries: PresetEntry[]) => void;
       setOwned: (id: string, enabled: boolean) => void;
       setTempoFollow: (id: string, enabled: boolean) => void;
+      saveSetlists: (setlists: PresetSetlist[]) => void;
     }
   >((set, get) => {
     const legacy = readLegacy(storage);
@@ -92,7 +98,8 @@ export function createPedalLibrary(storage: LegacyStorage, backing: () => PedalS
       const current = await api.readPedalSettings();
       const saved = current ?? (legacy ? await api.savePedalSettings({ version: 1, ...libraryData(legacy) }, true) : null);
       const data = libraryData(saved ?? emptyPedalSettings());
-      set({ ...pending.reduce((result, edit) => ({ ...result, ...edit(result) }), data), saveError: "" });
+      // A forced reload replaces the state, so a field the file doesn't hold must not survive from before.
+      set({ setlists: undefined, ...pending.reduce((result, edit) => ({ ...result, ...edit(result) }), data), saveError: "", loaded: true });
       ready = true;
     }
 
@@ -123,6 +130,7 @@ export function createPedalLibrary(storage: LegacyStorage, backing: () => PedalS
     return {
       ...libraryData(legacy ?? emptyPedalSettings()),
       saveError: "",
+      loaded: !backing(),
       load: (force) => serial(() => load(force)),
       flush,
       importProfile(text) {
@@ -145,6 +153,9 @@ export function createPedalLibrary(storage: LegacyStorage, backing: () => PedalS
       },
       setTempoFollow(id, enabled) {
         save(({ tempoFollow }) => ({ tempoFollow: { ...tempoFollow, [id]: enabled } }));
+      },
+      saveSetlists(setlists) {
+        save(() => ({ setlists }));
       },
       savePresets(id, entries) {
         if (entries.some(({ slot, name, note }) => !Number.isInteger(slot) || slot < 0 || slot > 16_383 || name.length > 32 || (note?.length ?? 0) > 1000))

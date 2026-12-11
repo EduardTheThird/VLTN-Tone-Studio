@@ -4,6 +4,10 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+### Changed
+
+- Preset setlists are saved in the song library instead of only on this computer, so library backups and set exports carry them. Restoring with **Add missing pedal settings** adds the setlists the library doesn't have. Setlists saved by an earlier version move into the library the first time it opens.
+
 ### Fixed
 
 - Restoring a backup on a computer with no saved pedal settings now ticks **Add missing pedal settings** by default, so the backup's pedal setup is kept. The dialog says why the box is ticked or not.

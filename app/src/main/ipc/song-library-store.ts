@@ -1,5 +1,5 @@
 import { evaluateSmart } from "@shared/library-filter";
-import { PEDAL_SETTINGS_FILE, parsePedalSettings, type PedalSettingsFile } from "@shared/pedal-settings";
+import { PEDAL_SETTINGS_FILE, SETLISTS_MAX, parsePedalSettings, type PedalSettingsFile, type PresetSetlist } from "@shared/pedal-settings";
 import { copyFile, link, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
@@ -174,6 +174,12 @@ function rigIds(settings?: PedalSettingsFile): string[] {
     ...(settings?.profiles.map(({ id }) => id) ?? [])])].sort();
 }
 
+/** Local setlists stay as they are; a backup's setlist is added when this library has none with its id. */
+function mergeSetlists(local: PresetSetlist[], incoming: PresetSetlist[]): PresetSetlist[] {
+  const ids = new Set(local.map(({ id }) => id));
+  return [...local, ...incoming.filter(({ id }) => !ids.has(id))].slice(0, SETLISTS_MAX);
+}
+
 /** Import pedal metadata without replacing any locally configured field or preset name. */
 function mergePedals(local: PedalSettingsFile | undefined, incoming: PedalSettingsFile): PedalSettingsFile {
   if (!local) return incoming;
@@ -191,6 +197,7 @@ function mergePedals(local: PedalSettingsFile | undefined, incoming: PedalSettin
     assignments: { ...incoming.assignments, ...local.assignments },
     tempoFollow: { ...incoming.tempoFollow, ...local.tempoFollow },
     presets,
+    ...(local.setlists || incoming.setlists ? { setlists: mergeSetlists(local.setlists ?? [], incoming.setlists ?? []) } : {}),
   };
 }
 

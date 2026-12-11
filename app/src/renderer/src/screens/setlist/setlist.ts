@@ -1,27 +1,16 @@
 // Setlists: ordered pedal presets for a gig. An item points at a pedal slot and remembers the preset's name, because
 // slots get overwritten: if the name in the slot changes, the setlist says so instead of silently playing another sound.
-import { isDeviceKey, type DeviceKey } from "@shared/devices";
+import { isDeviceKey } from "@shared/devices";
+import { SETLIST_ITEMS_MAX, SETLIST_NAME_MAX, SETLIST_NOTE_MAX, type PresetSetlist, type PresetSetlistItem } from "@shared/pedal-settings";
 import type { SlotName } from "@/state/device-types";
 
-export interface SetlistItem {
-  id: string;
-  slot: number;
-  /** The preset's name when it was added (or last relinked) */
-  name: string;
-  note: string;
-}
+/** An item's `name` is the preset's name when it was added (or last relinked). */
+export type SetlistItem = PresetSetlistItem;
+export type Setlist = PresetSetlist;
 
-export interface Setlist {
-  id: string;
-  name: string;
-  /** Slots differ between models, so a setlist belongs to one */
-  device: DeviceKey;
-  items: SetlistItem[];
-}
-
-export const NAME_MAX = 60;
-export const NOTE_MAX = 200;
-const ITEMS_MAX = 500;
+export const NAME_MAX = SETLIST_NAME_MAX;
+export const NOTE_MAX = SETLIST_NOTE_MAX;
+const ITEMS_MAX = SETLIST_ITEMS_MAX;
 
 export const newId = () => crypto.randomUUID();
 
