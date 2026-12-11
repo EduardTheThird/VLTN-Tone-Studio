@@ -47,7 +47,7 @@ export function previousChartOf(options: Record<string, unknown>): PreviousChart
  */
 export type LyricTimings = Record<string, LineTiming>;
 
-const TIMINGS = new Set<string>(["aligned", "heard", "estimated"]);
+const TIMINGS = new Set<string>(["aligned", "heard", "estimated", "not-sung"]);
 
 /** The line key: the LRC line without surrounding spaces. */
 export const lyricLineKey = (line: string): string => line.trim();
@@ -68,8 +68,8 @@ export function lyricTimings(chart: string, lines: readonly { text: string; timi
   return result;
 }
 
-/** The lines still worth a listen: placed between neighbours, or timed from the transcript rather than by their sound. */
-export const lineNeedsCheck = (timing: LineTiming | undefined): boolean => timing === "estimated" || timing === "heard";
+/** The lines still worth a listen: placed between neighbours, timed from the transcript rather than by their sound, or seemingly not sung. */
+export const lineNeedsCheck = (timing: LineTiming | undefined): boolean => timing === "estimated" || timing === "heard" || timing === "not-sung";
 
 /** Removes one line's mark after the performer listened to it. The chart text is not touched. */
 export function markLyricLineChecked(songKey: string, line: string): void {

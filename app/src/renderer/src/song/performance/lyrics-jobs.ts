@@ -95,11 +95,46 @@ export async function generateLyrics(key: string, audio: PcmAudio, options: Lyri
   }
 }
 
-/** What timing pasted lyrics did: how many lines the aligner placed by their sound, and how many sit between their neighbours. */
-export function timedStatus(result: { placed: number; aligned?: number; alignerError?: string }): string {
+/** The most extra passages the status names; the rest are counted. */
+const EXTRA_NAMED = 3;
+
+/** m:ss for a time in seconds. */
+function clock(seconds: number): string {
+  const whole = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+}
+
+/** A few words of a passage, shortened to fit in a sentence. */
+function quote(words: string): string {
+  if (words.length <= 40) return `“${words}”`;
+  const cut = words.slice(0, 40);
+  const space = cut.lastIndexOf(" ");
+  return `“${(space > 20 ? cut.slice(0, space) : cut).trimEnd()}…”`;
+}
+
+/**
+ * What timing pasted lyrics did: how many lines the aligner placed by their sound, how many sit between their neighbours, which the
+ * recording seems to leave out, and where it sings words that are not in the lyrics.
+ */
+export function timedStatus(result: {
+  placed: number;
+  aligned?: number;
+  notSung?: number;
+  extra?: readonly { start: number; words: string; repeats?: string }[];
+  alignerError?: string;
+}): string {
   const plural = (count: number) => `${count} line${count === 1 ? "" : "s"}`;
   const aligned = result.aligned ? ` ${plural(result.aligned)} placed by their sound.` : "";
   const placed = result.placed ? ` ${plural(result.placed)} with no heard words sit between their neighbours; check those.` : "";
+  const notSung = result.notSung
+    ? ` ${plural(result.notSung)} ${result.notSung === 1 ? "seems" : "seem"} not to be sung in this recording; ${result.notSung === 1 ? "it stays" : "they stay"} in your lyrics, marked “not sung”.`
+    : "";
+  const extra = result.extra?.length
+    ? ` The recording also sings words that are not in your lyrics: ${result.extra
+        .slice(0, EXTRA_NAMED)
+        .map((passage) => `${clock(passage.start)} (${passage.repeats ? `${quote(passage.repeats)} again` : quote(passage.words)})`)
+        .join(", ")}${result.extra.length > EXTRA_NAMED ? ` and ${result.extra.length - EXTRA_NAMED} more` : ""}. They were not added.`
+    : "";
   const failed = result.alignerError ? ` The aligner did not run (${result.alignerError}), so the times come from the transcript.` : "";
-  return `Lyrics timed to the vocals.${aligned}${placed}${failed}`;
+  return `Lyrics timed to the vocals.${aligned}${placed}${notSung}${extra}${failed}`;
 }

@@ -35,6 +35,10 @@ const SOURCE_NOTE = {
 const TIMING_MARK = {
   heard: { label: "transcript", title: "Timed from the transcript's words, not placed by its sound. Listen to check it." },
   estimated: { label: "check", title: "No words were heard here, so the line sits between its neighbours. Listen and fix its time." },
+  "not-sung": {
+    label: "not sung",
+    title: "Nothing was heard between the lines around it, so this recording seems to leave the line out. It stays in your lyrics. Listen to check.",
+  },
 } as const;
 
 export function LyricsTrack({
@@ -247,15 +251,15 @@ export function LyricsTrack({
         <>
           {toCheck > 0 && (
             <p className="text-sm text-silkscreen-2">
-              {toCheck} line{toCheck === 1 ? "" : "s"} to check. “check” lines sit between their neighbours and “transcript” lines were timed from the
-              transcript. Listen to each, fix its time if needed, then mark it checked.
+              {toCheck} line{toCheck === 1 ? "" : "s"} to check. “check” lines sit between their neighbours, “transcript” lines were timed from the
+              transcript and “not sung” lines seem to be left out of this recording. Listen to each, fix its time if needed, then mark it checked.
             </p>
           )}
           <div aria-label="Transcribed lyrics" className="max-h-64 overflow-auto text-2xl leading-relaxed">
             {lines.length ? (
               lines.map((line, i) => {
                 const timing = timings[line.key];
-                const mark = timing === "heard" || timing === "estimated" ? TIMING_MARK[timing] : null;
+                const mark = timing && timing !== "aligned" ? TIMING_MARK[timing] : null;
                 return (
                   <p key={i} ref={i === active ? activeLine : undefined} className={i === active ? "rounded bg-white/10 font-bold" : "text-silkscreen-3"}>
                     {line.text}
