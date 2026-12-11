@@ -1,6 +1,6 @@
 import { PEDAL_SETTINGS_FILE, PEDAL_SETTINGS_MAX_BYTES, parsePedalSettings, type PedalSettingsFile } from "@shared/pedal-settings";
 import { createReadStream, createWriteStream } from "node:fs";
-import { link, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { copyFile, link, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { Transform } from "node:stream";
@@ -123,6 +123,19 @@ export async function readPedalSettingsFile(root: string): Promise<{ data: Pedal
   }
 }
 
+/** Errors from a drive or folder that cannot hold hard links (exFAT/FAT, some network shares, a link-count limit). */
+const NO_HARD_LINKS = new Set(["EPERM", "EXDEV", "ENOTSUP", "EMLINK"]);
+
+/** Hard-link a file into the export stage, or copy it where the disk does not allow hard links. */
+export async function linkOrCopy(from: string, to: string): Promise<void> {
+  try {
+    await link(from, to);
+  } catch (e) {
+    if (!NO_HARD_LINKS.has((e as NodeJS.ErrnoException).code ?? "")) throw e;
+    await copyFile(from, to);
+  }
+}
+
 /** The caller holds the store's serialization lock for a consistent snapshot. */
 export async function exportBackup(root: string, index: DiskIndex, target: string, progress: Progress = () => {}, portableSet?: PortableSet): Promise<void> {
   validateDiskIndex(index);
@@ -178,7 +191,7 @@ export async function exportBackup(root: string, index: DiskIndex, target: strin
         if (path === INDEX) continue;
         const destination = join(stage, path);
         await mkdir(dirname(destination), { recursive: true });
-        await link(join(root, path), destination);
+        await linkOrCopy(join(root, path), destination);
       }
     }
     await writeFile(join(stage, MANIFEST), manifestBytes);

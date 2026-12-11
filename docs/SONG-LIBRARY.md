@@ -31,7 +31,7 @@ Save a newly imported song or new stem split before exporting. Current local tex
 
 ### Restore a set offline
 
-1. On the first computer, save playlist and song edits. Open **Playlist menu → Export this set…**. The backup includes saved audio, rendered parts, charts, mixes, cues, and any recorded rig or dependency information. For a smart playlist, it includes the songs that match at export time.
+1. On the first computer, save playlist and song edits. Open **Playlist menu → Export this set…**. The backup includes saved audio, rendered parts, charts, mixes, cues, and any recorded rig or dependency information. For a smart playlist, it includes the songs that match at export time. On a drive without hard links, such as an exFAT external drive, the set's files are copied while the archive is built, so allow room for one extra copy of the set.
 2. Copy the archive to the destination computer. With Tone Studio open, go to **Songs & sets → Restore backup…** and choose the local file.
 3. Review the song and playlist counts. When the same recording has a different chart, mix, or tracks, the preview lists it as a separate arrangement. Choose **Restore and reuse identical songs** to reuse matching arrangements, or **Import all as copies** to keep independent copies. Older backups without audio checksums are restored as copies.
 4. The destination rig and macros take precedence. For a set archive, **Add missing pedal settings** fills in gaps and **Import missing MIDI macros** adds available definitions. On a computer with no saved pedal settings, the pedal box starts ticked so the backup's rig comes across; otherwise it starts unticked. The preview lists macro conflicts and any tone files to relink for regeneration.
