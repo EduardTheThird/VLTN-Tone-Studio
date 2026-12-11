@@ -85,8 +85,11 @@ export interface AppApi {
   launchSuite(): Promise<void>;
   /** Taskbar/dock progress for long jobs (0..1), null clears it. */
   setProgress(fraction: number | null): Promise<void>;
-  /** Tells the main process a song or playlist is playing, so quitting or restarting for an update asks first. */
-  setShowRunning(running: boolean): Promise<void>;
+  /**
+   * Tells the main process a show is running, so quitting or restarting for an update asks first: true while a song or playlist plays,
+   * "setlist" while a preset setlist is on stage, false when neither.
+   */
+  setShowRunning(running: boolean | "setlist"): Promise<void>;
   /** Files passed on launch ("Open with", command line) that arrived before the renderer listened; empties the queue. */
   takeOpenedFiles(): Promise<string[]>;
   /** Memory of this window's renderer and of the machine. Null in the web build, or when it cannot be read. Never throws. */

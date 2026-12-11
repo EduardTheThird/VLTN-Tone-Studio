@@ -169,6 +169,16 @@ describe("app:setShowRunning", () => {
     expect(isShowRunning()).toBe(false);
   });
 
+  it("tells a preset setlist on stage from a playing song, and ignores anything else", async () => {
+    const { isShowRunning, showKind } = await import("./app");
+    await call("app:setShowRunning", "setlist");
+    expect([isShowRunning(), showKind()]).toEqual([true, "setlist"]);
+    await call("app:setShowRunning", true);
+    expect(showKind()).toBe("song");
+    await call("app:setShowRunning", "anything");
+    expect([isShowRunning(), showKind()]).toEqual([false, null]);
+  });
+
   it("clears the flag when the sender is destroyed or its process is gone", async () => {
     const { isShowRunning } = await import("./app");
     for (const event of ["destroyed", "render-process-gone"]) {
