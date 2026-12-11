@@ -6,6 +6,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **Import** on the Setlist screen also reads a text or CSV list of presets, one slot or preset name per line with an optional note. A preview shows what each line matched on the connected pedal before the setlist is created.
 - The preset setlist stage view has the **Daylight** theme (the sun button in its top bar), keeps the computer awake while it shows, and makes quitting or restarting for an update ask first.
 - Remote control can step through a preset setlist: **Next preset in setlist**, **Previous preset in setlist** and **Go to setlist preset**. These bindings work on every screen, so a MIDI controller or page-turner can drive the setlist's stage view.
 

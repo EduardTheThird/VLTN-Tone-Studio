@@ -72,3 +72,85 @@ export function parseImport(text: string): Setlist[] {
 }
 
 export const serialize = (lists: readonly Setlist[]) => JSON.stringify({ v: 1, setlists: lists }, null, 2);
+
+/** One line of a text or CSV list, and the pedal preset it was matched to. */
+export interface TextRow {
+  /** Line number in the file, from 1 */
+  line: number;
+  /** What the line names: a slot as the pedal shows it ("07", "12-C") or a preset name */
+  text: string;
+  note: string;
+  /** The matched slot, or null when nothing matched */
+  slot: number | null;
+  /** The preset's name in that slot, when the pedal's names are loaded */
+  name: string;
+  /** slot: the line names a slot. name: one preset has that name. several: more than one does, and the first is used. none: no match. */
+  how: "slot" | "name" | "several" | "none";
+}
+
+/** The cells of one CSV or tab-separated line. Quotes may wrap a cell, and "" inside them is a quote. */
+function cells(line: string): string[] {
+  const sep = line.includes("\t") ? "\t" : ",";
+  const out: string[] = [];
+  let cell = "",
+    quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quoted) {
+      if (c === '"' && line[i + 1] === '"') (cell += '"'), i++;
+      else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"' && !cell.trim()) (cell = ""), (quoted = true);
+    else if (c === sep) out.push(cell.trim()), (cell = "");
+    else cell += c;
+  }
+  out.push(cell.trim());
+  return out;
+}
+
+const HEADERS = new Set(["preset", "presets", "slot", "name", "patch", "song"]);
+const fold = (s: string) => s.trim().toLocaleLowerCase();
+
+/**
+ * Reads a plain list of presets, one per line: a slot as the pedal shows it, or a preset name, optionally followed by a note after a
+ * comma or tab (CSV). Blank lines, lines starting with #, and a header row are skipped. Names are matched to `names` (the pedal's slot
+ * list) without regard to case; a number is padded the way the pedal shows slots, so "7" finds "07".
+ */
+export function parseTextImport(text: string, profile: { slotCount: number; parseSlotLabel(label: string): number | null }, names: readonly SlotName[]): TextRow[] {
+  const nameAt = (slot: number) => names.find((n) => n.slot === slot)?.name.trim() ?? "";
+  const slotOf = (token: string): number | null => {
+    for (const label of [token, token.toUpperCase(), token.padStart(2, "0"), token.padStart(3, "0")]) {
+      const slot = profile.parseSlotLabel(label);
+      if (slot !== null && slot < profile.slotCount) return slot;
+    }
+    return null;
+  };
+  const rows: TextRow[] = [];
+  text
+    .replace(/^﻿/, "")
+    .split(/\r\n|\r|\n/)
+    .forEach((raw, i) => {
+      if (!raw.trim() || raw.trim().startsWith("#")) return;
+      const [first = "", ...rest] = cells(raw);
+      const note = rest.filter(Boolean).join(", ").slice(0, NOTE_MAX);
+      if (!first) return;
+      if (!rows.length && HEADERS.has(fold(first)) && slotOf(first) === null && !names.some((n) => fold(n.name) === fold(first))) return;
+      const base = { line: i + 1, text: first.slice(0, NAME_MAX), note };
+      const slot = slotOf(first);
+      if (slot !== null) return void rows.push({ ...base, slot, name: nameAt(slot), how: "slot" });
+      const found = names.filter((n) => fold(n.name) === fold(first));
+      if (!found.length) return void rows.push({ ...base, slot: null, name: "", how: "none" });
+      rows.push({ ...base, slot: found[0].slot, name: found[0].name.trim(), how: found.length > 1 ? "several" : "name" });
+    });
+  return rows.slice(0, ITEMS_MAX);
+}
+
+/** A new setlist from the matched rows of a text import. Rows that matched nothing are left out. */
+export function fromTextRows(name: string, device: Setlist["device"], rows: readonly TextRow[]): Setlist {
+  return {
+    id: newId(),
+    name: name.trim().slice(0, NAME_MAX) || "Imported setlist",
+    device,
+    items: rows.flatMap(({ slot, name, text, note }) => (slot === null ? [] : [{ id: newId(), slot, name: name || text, note }])),
+  };
+}
