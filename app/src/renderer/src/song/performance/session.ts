@@ -25,7 +25,8 @@ import type { Cue, MidiTrigger } from "@/song/performance/chart";
 import { clockPosition, setClockPosition } from "@/song/performance/playback-clock";
 import { useDrill, type DrillFault } from "@/song/performance/drill";
 import { getSetting, performanceKey, readOptions, readSettings } from "@/song/performance/settings";
-import { playerShapeFromOptions } from "@/song/performance/song-shape";
+import { playerShapeFromOptions, type SongShape } from "@/song/performance/song-shape";
+import { rehearsalRanges, type RehearsalRange } from "./rehearsal-ranges";
 import { prepareMidiScheduler, type SchedulerDegraded, startMidiScheduler } from "@/song/performance/midi-scheduler-client";
 import { usePedalLibrary } from "./pedal-library";
 import { currentRhythmAutomation, rhythmControlOverrides, type RhythmControls } from "./rhythm-automation";
@@ -121,6 +122,9 @@ export class PerformanceSession {
   private readonly playlistPart = new SessionPlaylist(this);
   private readonly startPart = new SessionStart(this);
   private readonly effectsPart = new SessionEffects(this);
+  /** Where the song was before a rehearsal range, and the output that was armed then. */
+  private rehearsalReturn = 0;
+  private rehearsalArmed: MidiOutput | null = null;
   private effects: Effect[];
   /** Stage mode: seeking is refused however it is requested. */
   locked = false;
@@ -256,6 +260,7 @@ export class PerformanceSession {
       starting: false,
       sections: [],
       sectionLive: NO_LIVE,
+      rehearsal: false,
       sectionNext: null,
       speed: DEFAULT_SPEED,
       rendering: null,
@@ -648,10 +653,48 @@ export class PerformanceSession {
   setArmed = (value: boolean) => this.outputPart.setArmed(value);
 
   /** The Send cues choice: arms or disarms, and remembers it for the selected output so later songs and sessions follow. */
-  sendCues = (on: boolean) => this.outputPart.sendCues(on);
+  sendCues = (on: boolean) => {
+    if (on && this.state.rehearsal) return;
+    if (!on) this.rehearsalArmed = null;
+    this.outputPart.sendCues(on);
+  };
 
   /** The explicit stop: disarms and turns the remembered preference off. */
-  disarm = () => this.outputPart.disarm();
+  disarm = () => {
+    this.rehearsalArmed = null;
+    this.outputPart.disarm();
+  };
+
+  enterRehearsal = async (range: RehearsalRange): Promise<boolean> => {
+    const { player, playing, starting, playlistPlaying, rehearsal } = this.state;
+    if (!player || playing || starting || playlistPlaying || rehearsal || this.locked) return false;
+    if (!rehearsalRanges([range], player.length).length) return false;
+    // Hold cues off for this rehearsal only. The remembered Send cues choice stays as it is, so the show starts armed as before.
+    this.rehearsalArmed = this.state.armedOutput;
+    if (this.rehearsalArmed) this.outputPart.setArmed(false);
+    this.rehearsalReturn = player.position;
+    player.setShape({ trimStart: range.start, trimEnd: range.end, endBehaviour: "loop" });
+    this.set({ rehearsal: true });
+    await player.seek(range.start);
+    setClockPosition(player.position);
+    return true;
+  };
+
+  exitRehearsal = async (shape: SongShape): Promise<void> => {
+    const { player, rehearsal } = this.state;
+    if (!player || !rehearsal) return;
+    this.pause();
+    player.setShape(shape);
+    const { queueOverrides, position } = useSongLibrary.getState();
+    player.setEndBehaviour(queueOverrides[position]?.endBehaviour ?? player.behaviour);
+    await player.seek(this.rehearsalReturn);
+    setClockPosition(player.position);
+    this.set({ rehearsal: false });
+    const armed = this.rehearsalArmed;
+    this.rehearsalArmed = null;
+    if (armed && armed === this.output && armed.state === "connected") this.outputPart.setArmed(true);
+    else this.outputPart.armRemembered();
+  };
 
   /** Whether the Send cues preference was turned on for this port. */
   rememberedFor(portId: string) {
@@ -812,6 +855,10 @@ export class PerformanceSession {
 
   /** Play, or start the whole playlist when the queue is at its end. */
   startPlayback = () => {
+    if (this.state.rehearsal) {
+      void this.play();
+      return;
+    }
     if (stageOperationActive()) {
       this.fail("Close native pedal transfer before starting playback.");
       return;

@@ -23,13 +23,15 @@ export interface SetupViewProps {
   setPosition: number | undefined;
   inputReady: boolean;
   songs: readonly LibrarySong[];
+  /** Output changes wait while a song or set plays or starts. */
+  locked: boolean;
 }
 
-export const SetupView = memo(function SetupView({ session, player, reveal, clickEnabled, songTitle, setPosition, inputReady, songs }: SetupViewProps) {
+export const SetupView = memo(function SetupView({ session, player, reveal, clickEnabled, songTitle, setPosition, inputReady, songs, locked }: SetupViewProps) {
   return (
     <ScreenBoundary name="Performance setup">
       <p className="text-xs text-silkscreen-3">These settings apply to every song.</p>
-      <PerformanceOutputs player={player} reveal={reveal} clickEnabled={clickEnabled} />
+      <PerformanceOutputs player={player} reveal={reveal} clickEnabled={clickEnabled} locked={locked} />
       <DrillCard session={session} />
       <MixerInputs session={session} songTitle={songTitle} setPosition={setPosition} />
       <ThemeSettings />

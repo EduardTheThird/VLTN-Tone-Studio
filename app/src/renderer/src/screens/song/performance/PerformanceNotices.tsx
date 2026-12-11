@@ -23,6 +23,8 @@ export function PerformanceNotices({
   playing,
   partNote,
   analysis,
+  showStageEntry = true,
+  rehearsing = false,
 }: {
   session: PerformanceSession;
   setStage: (value: boolean) => void;
@@ -36,6 +38,10 @@ export function PerformanceNotices({
   playing: boolean;
   partNote: string | null;
   analysis: SongAnalysisControl;
+  /** Setlist: false where the workspace has its own Stage tab. */
+  showStageEntry?: boolean;
+  /** Stage mode waits until a rehearsal range ends. */
+  rehearsing?: boolean;
 }) {
   return (
     <>
@@ -43,9 +49,11 @@ export function PerformanceNotices({
       <MainLostBanner session={session} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PerformanceViewSwitcher view={view} onView={onView} />
-        <Button variant="outline" onClick={() => setStage(true)}>
-          Enter stage mode
-        </Button>
+        {showStageEntry && (
+          <Button variant="outline" disabled={rehearsing} onClick={() => setStage(true)}>
+            Enter stage mode
+          </Button>
+        )}
       </div>
       <PracticeMuteBanner note={noTrackNote(practiceSet(practiceKinds), practiceTracks)} />
       <MissingPartsNotice songKey={songKey} sections={sections} playing={playing} />

@@ -63,6 +63,8 @@ export function usePerformanceSession({ song, values, mix, cues, stage, setStage
   sessionRef.current = session;
   const player = useSession(session, (s) => s.player);
   const playing = useSession(session, (s) => s.playing);
+  const starting = useSession(session, (s) => s.starting);
+  const rehearsing = useSession(session, (s) => s.rehearsal);
   const theme = useTheme((s) => s.theme);
   useEffect(() => useTheme.getState().setPlaying(playing), [playing]);
   const armed = useSession(session, selectArmed);
@@ -162,7 +164,10 @@ export function usePerformanceSession({ song, values, mix, cues, stage, setStage
     session.setView(
       buildViewHost({
         stage,
-        setStage,
+        // A rehearsal range keeps stage mode closed until the rehearsal ends.
+        setStage: (open) => {
+          if (!open || !rehearsing) setStage(open);
+        },
         metronome,
         setMetronome,
         mix: mix.mix,
@@ -175,7 +180,7 @@ export function usePerformanceSession({ song, values, mix, cues, stage, setStage
     );
   });
 
-  return { session, player, playing, theme, armed, outputConnected, outputName, clock, speed, inputReady, shapeShift, chords, analysing, tap };
+  return { session, player, playing, starting, rehearsing, theme, armed, outputConnected, outputName, clock, speed, inputReady, shapeShift, chords, analysing, tap };
 }
 
 export type PerformanceLive = ReturnType<typeof usePerformanceSession>;

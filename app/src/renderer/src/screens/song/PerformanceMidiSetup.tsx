@@ -181,6 +181,7 @@ export function PerformanceMidiSetup({
   const armed = useSession(session, selectArmed);
   const remembered = useSession(session, (s) => s.armedByPreference);
   const playing = useSession(session, (s) => s.playing);
+  const rehearsing = useSession(session, (s) => s.rehearsal);
   const starting = useSession(session, (s) => s.starting);
   const latestChart = useRef(chart);
   latestChart.current = chart;
@@ -334,7 +335,7 @@ export function PerformanceMidiSetup({
         <label>
           <input
             type="checkbox"
-            disabled={output?.state !== "connected" || !!parseError}
+            disabled={output?.state !== "connected" || !!parseError || rehearsing}
             checked={armed}
             onChange={(e) => {
               setSendCues(session, e.target.checked);

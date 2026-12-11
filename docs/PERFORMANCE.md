@@ -54,6 +54,8 @@ The **Rig audio check** in Audio outputs and MIDI health lists the active routes
 
 If the saved Main device disconnects while a song plays, playback pauses instead of carrying on through the computer's speakers. A banner names the device, and **Continue on …** resumes on the fallback output. Plug the device back in and press Play to carry on through it. Band previews, rhythm previews and style auditions also play through the saved Main device.
 
+**Saved output layouts** keep the whole routing under a name, up to 30 of them. Press **Save current outputs**, then pick a layout and **Apply output layout** at the next venue. A device is found by its ID, or by its name when exactly one device has that name. When the main or click device can't be found, choose a replacement before applying. Layouts can't be applied while a song or set plays or starts. Test each bus after applying one.
+
 ### Speed and pitch
 
 - **Speed** runs from 50% to 150%. **Pitch** shifts up to ±6 semitones, with ±50 cents of fine tune.
@@ -236,6 +238,10 @@ Make playlists under **Songs & sets**. Sets, smart playlists, the queue and hist
 - **Tap a section** to arm a jump. **Double-tap** to jump now.
 - **Loop** repeats the current section until you tap **Exit loop**.
 - Jumps keep the metronome on the bar grid. Cues in a skipped section are not sent.
+
+### Rehearsal ranges
+
+Open **Rehearsal ranges** in the This song view to save a named range in seconds of the source song, up to 24 for each song. Choose a range while stopped, press **Enter rehearsal range**, then Play: the range loops with your count-in and mix. During a rehearsal, Send cues is held off without changing your saved choice, sections and play counts pause, and stage mode can't open. **Exit rehearsal** restores the song's live range and where it was, and re-arms the output that was armed before. If you pressed Panic during the rehearsal, cues stay off.
 
 ## Stage mode
 

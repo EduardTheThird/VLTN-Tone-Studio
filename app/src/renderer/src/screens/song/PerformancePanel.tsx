@@ -107,6 +107,7 @@ function PerformanceView({
             songKey={key}
             sections={sectionList}
             playing={playing || library.playlistPlaying}
+            rehearsing={live.rehearsing}
             partNote={song.partNote}
             analysis={playback.analysis}
           />
@@ -155,6 +156,7 @@ function PerformanceView({
             hasRhythmCues={cues.hasRhythmCues}
             onPartChoice={mixState.choosePart}
             onView={chooseView}
+            stage={stage}
           />
         </div>
         <div style={{ display: stage || view === "play" ? "contents" : "none" }}>
@@ -211,6 +213,7 @@ function PerformanceView({
             setPosition={queued ? library.position : undefined}
             inputReady={inputReady}
             songs={library.index.songs}
+            locked={playing || live.starting || !!library.playlistPlaying}
           />
         </div>
         <div style={{ display: shownView("lyrics") }}>
