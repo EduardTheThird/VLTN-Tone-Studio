@@ -3,6 +3,11 @@ import { BUS_NAMES, type OutputConfig, type OutputDevice } from "./outputs";
 export interface OutputLayout { name: string; config: OutputConfig }
 const key = "setlist-midi.output-layouts.v1";
 
+/** A layout file for moving one layout to another computer. Devices are found there by ID, or by a name only one device has. */
+export const LAYOUT_FILE_FORMAT = "setlist-midi-output-layout-v1";
+export const LAYOUT_FILE_LIMIT = 64 * 1024;
+export const LAYOUT_LIMIT = 30;
+
 export function matchingOutput(saved: OutputDevice, devices: readonly OutputDevice[]): OutputDevice | null {
   if (!saved.deviceId) return { deviceId: "", label: "" };
   const exact = devices.find(({ deviceId }) => deviceId === saved.deviceId);
@@ -29,10 +34,24 @@ function validLayout(raw: unknown): raw is OutputLayout {
   });
 }
 
+/** The file contents for one saved layout. */
+export function layoutFile(layout: OutputLayout): string {
+  return JSON.stringify({ format: LAYOUT_FILE_FORMAT, name: layout.name, config: layout.config }, null, 2);
+}
+
+/** A layout read from a file, checked like a saved one. */
+export function parseLayoutFile(raw: unknown): OutputLayout {
+  const { format, name, config } = (raw ?? {}) as { format?: unknown; name?: unknown; config?: unknown };
+  if (format !== LAYOUT_FILE_FORMAT) throw new Error("Choose an output layout file exported from Saved output layouts.");
+  const layout = { name: typeof name === "string" ? name.trim() : name, config };
+  if (!validLayout(layout)) throw new Error("The output layout file has invalid devices, channels or gains.");
+  return structuredClone(layout);
+}
+
 export function readLayouts(): OutputLayout[] {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
-    return Array.isArray(stored) ? stored.filter(validLayout).slice(0, 30) : [];
+    return Array.isArray(stored) ? stored.filter(validLayout).slice(0, LAYOUT_LIMIT) : [];
   } catch { return []; }
 }
 

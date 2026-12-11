@@ -54,7 +54,7 @@ The **Rig audio check** in Audio outputs and MIDI health lists the active routes
 
 If the saved Main device disconnects while a song plays, playback pauses instead of carrying on through the computer's speakers. A banner names the device, and **Continue on …** resumes on the fallback output. Plug the device back in and press Play to carry on through it. Band previews, rhythm previews and style auditions also play through the saved Main device.
 
-**Saved output layouts** keep the whole routing under a name, up to 30 of them. Press **Save current outputs**, then pick a layout and **Apply output layout** at the next venue. A device is found by its ID, or by its name when exactly one device has that name. When the main or click device can't be found, choose a replacement before applying. Layouts can't be applied while a song or set plays or starts. Test each bus after applying one.
+**Saved output layouts** keep the whole routing under a name, up to 30 of them. Press **Save current outputs**, then pick a layout and **Apply output layout** at the next venue. A device is found by its ID, or by its name when exactly one device has that name. When the main or click device can't be found, choose a replacement before applying. Layouts can't be applied while a song or set plays or starts. Test each bus after applying one. **Export layout** saves one as a file and **Import layout…** adds it on another computer, replacing a layout of the same name. Setlist MIDI reads the same files.
 
 ### Speed and pitch
 
