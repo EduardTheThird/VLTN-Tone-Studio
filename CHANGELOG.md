@@ -8,6 +8,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 - Restoring a backup on a computer with no saved pedal settings now ticks **Add missing pedal settings** by default, so the backup's pedal setup is kept. The dialog says why the box is ticked or not.
 - **Export this set…** no longer fails when the song library is on a drive without hard links (exFAT or FAT drives, some network folders). The set's files are copied instead.
+- A library or set backup that finds a missing or damaged saved file now lists every such file, by song, in one message instead of stopping at the first. It still writes no backup until they are fixed.
 
 ## [0.9.68] — 2026-12-10
 

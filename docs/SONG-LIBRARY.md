@@ -27,7 +27,7 @@ A save writes every audio asset before atomically replacing the index. Incomplet
 
 In **Songs & sets**, use **Export library backup…**. Choose where to save the `.tar.gz` archive. It includes every saved song's copied source audio, available stems, every imported track, any PDF chart with its annotations, chord/MIDI chart, separate lyrics, BPM, key estimate/manual correction, mixer/performance options, and all playlists with their order and repeated entries intact. Original audio/NAS files are not needed to restore it.
 
-Save a newly imported song or new stem split before exporting. Current local text/settings edits to an already-saved song are flushed before the backup begins. Audio and metadata are then exported as one consistent snapshot. Later edits and transcription results belong to a subsequent backup. The UI shows file-based progress while the main process streams the audio; the whole library is not copied into renderer memory.
+Before writing anything, the export checks every saved file against the library's sizes and checksums. If any are missing or damaged, it lists all of them by song and writes no backup, so you can fix them in one pass. Save a newly imported song or new stem split before exporting. Current local text/settings edits to an already-saved song are flushed before the backup begins. Audio and metadata are then exported as one consistent snapshot. Later edits and transcription results belong to a subsequent backup. The UI shows file-based progress while the main process streams the audio; the whole library is not copied into renderer memory.
 
 ### Restore a set offline
 

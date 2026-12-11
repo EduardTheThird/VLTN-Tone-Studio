@@ -165,21 +165,36 @@ export async function exportBackup(root: string, index: DiskIndex, target: strin
     };
   }
   const hashes = audioHashes(index);
+  // Check every file before refusing, so all missing or damaged files can be fixed in one pass.
+  const titles = new Map(index.songs.map((song) => [index.revisions[song.id], song.title]));
+  const label = (path: string) => {
+    const [revision, ...file] = path.split("/");
+    const title = titles.get(revision);
+    return title && file.length ? `${title}: ${file.join("/")}` : path;
+  };
+  const damaged: string[] = [];
   let total = 0,
     done = 0;
   for (const [path, bytes] of files) {
+    progress({ phase: "Checking saved files", completed: done++, total: files.size });
     if (path !== INDEX) {
-      const info = await lstat(join(root, path));
-      if (!info.isFile() || info.size !== bytes) throw new Error(`Missing or damaged saved file: ${path}`);
+      const info = await lstat(join(root, path)).catch(() => null);
+      if (!info?.isFile() || info.size !== bytes) {
+        damaged.push(`${label(path)} (missing or wrong size)`);
+        continue;
+      }
     }
     total += bytes;
     if (total > MAX_BYTES) throw new Error("Library backup exceeds 512 GiB uncompressed.");
-    progress({ phase: "Checking saved files", completed: done, total: files.size });
     const sha256 = path === INDEX ? createHash("sha256").update(metadata).digest("hex") : await fileHash(join(root, path));
-    if (hashes.has(path) && hashes.get(path) !== sha256) throw new Error(`Checksum mismatch in saved file: ${path}`);
+    if (hashes.has(path) && hashes.get(path) !== sha256) {
+      damaged.push(`${label(path)} (checksum mismatch)`);
+      continue;
+    }
     manifest.files.push({ path, bytes, sha256 });
-    done++;
   }
+  if (damaged.length)
+    throw new Error(`Missing or damaged saved ${damaged.length === 1 ? "file" : `files (${damaged.length})`}, so no backup was written: ${damaged.join("; ")}.`);
   const manifestBytes = Buffer.from(JSON.stringify(manifest));
   if (manifestBytes.length > MAX_METADATA) throw new Error("Backup manifest exceeds the supported size.");
   const temp = join(parent, `.${basename(target)}.${randomUUID()}.partial`);
