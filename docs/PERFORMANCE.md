@@ -93,6 +93,7 @@ On the Play tab, tick **Guitar**, **Vocals**, **Bass**, **Drums**, **Piano** or 
 ## Lyrics and chords
 
 - **Generate lyrics from vocals** writes lyrics with a local Whisper model. Nothing is uploaded. Set **Lyrics language** first if you know it.
+- **Time pasted lyrics** keeps your own words and times them to the vocals. Lines that need a listen are marked: **check** (placed between its neighbours), **transcript** (timed from the transcript's words, not by their sound) and **not sung** (this recording seems to leave the line out; it stays in your lyrics). Mark each one checked after listening. When the recording sings words that are not in your lyrics, such as a line sung twice or an ad-lib, the status names where; those words are not added.
 - After a split, the app drafts chords from the stems. Check drafts before you play. Your own chart always wins.
 - The reader follows playback when **Follow playback** is on. Click a chord for a guitar shape. **A− / A+** changes the text size.
 - **Edit chords, lyrics & MIDI** edits each row. Playback pauses while you edit.

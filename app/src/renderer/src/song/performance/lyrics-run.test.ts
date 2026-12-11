@@ -127,6 +127,35 @@ describe("transcribeLyrics", () => {
     expect(timed.aligned).toBe(2);
   });
 
+  it("marks a pasted line the recording leaves out and reports words that are not in the lyrics", async () => {
+    const result = transcribeLyrics({ audio: audio(voice), options, pasted: ["Hold on now", "Never heard this", "I'm coming home"] });
+    await vi.waitFor(() => expect(FakeWorker.current).toBeDefined());
+    const transcriber = FakeWorker.current;
+    transcriber.onmessage?.({
+      data: {
+        words: [
+          { text: "hold", start: 1, end: 1.3 },
+          { text: "on", start: 1.4, end: 1.7 },
+          { text: "now", start: 1.8, end: 2.1 },
+          { text: "i'm", start: 4, end: 4.3 },
+          { text: "coming", start: 4.4, end: 4.7 },
+          { text: "home", start: 4.8, end: 5.1 },
+          { text: "na", start: 6, end: 6.2 },
+          { text: "na", start: 6.3, end: 6.5 },
+          { text: "na", start: 6.6, end: 6.8 },
+          { text: "hey", start: 6.9, end: 7.2 },
+        ],
+      },
+    });
+    await vi.waitFor(() => expect(FakeWorker.current).not.toBe(transcriber));
+    FakeWorker.current.onmessage?.({ data: { error: "offline" } });
+    const timed = await result;
+    expect(timed.lines?.map((line) => line.timing)).toEqual(["heard", "not-sung", "heard"]);
+    expect(timed.notSung).toBe(1);
+    expect(timed.placed).toBe(0);
+    expect(timed.extra).toEqual([{ start: 6, end: 7.2, words: "na na na hey" }]);
+  });
+
   it("stops at once when the signal aborts: the worker is ended and nothing is returned", async () => {
     const controller = new AbortController();
     const result = transcribeLyrics({ audio: audio(voice), options, signal: controller.signal });

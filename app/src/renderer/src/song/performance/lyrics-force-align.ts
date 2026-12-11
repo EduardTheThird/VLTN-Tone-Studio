@@ -181,8 +181,11 @@ export interface TranscriptLine {
   estimated: boolean;
 }
 
-/** Where a line's time came from: the aligner, the transcript's heard words, or placed between its neighbours. */
-export type LineTiming = "aligned" | "heard" | "estimated";
+/**
+ * Where a line's time came from: the aligner, the transcript's heard words, or placed between its neighbours. "not-sung" is a placed
+ * line that the recording seems to leave out (spec 185): nothing at all was heard between its neighbours.
+ */
+export type LineTiming = "aligned" | "heard" | "estimated" | "not-sung";
 
 /** The piece of vocals, in song seconds, the aligner reads for each sung line (by its index in `lines`). Breaks ("") get none. */
 export function linePieces(lines: readonly TranscriptLine[], duration: number): { line: number; start: number; end: number }[] {

@@ -201,3 +201,20 @@ it("marks the lines to check, counts them, and clears a mark when checked or whe
   await waitFor(() => expect(screen.queryByText("transcript")).toBeNull());
   expect(screen.queryByText(/to check/)).toBeNull();
 });
+
+it("marks a line the recording seems to leave out, and counts it as one to check", () => {
+  setSetting("song", ":lyrics", "[00:01.00] First line\n[00:04.00] Left out\n[00:06.00] Last line");
+  setSetting(
+    "song",
+    ":options",
+    JSON.stringify({
+      chartSource: "aligned",
+      lyricTimings: { "[00:01.00] First line": "aligned", "[00:04.00] Left out": "not-sung", "[00:06.00] Last line": "aligned" },
+    }),
+  );
+  render(<LyricsTrack audio={audio} storageKey="song" />);
+  expect(screen.getByText(/1 line to check/)).toBeTruthy();
+  expect(screen.getByText("not sung")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Mark “Left out” checked" }));
+  expect(screen.queryByText("not sung")).toBeNull();
+});
