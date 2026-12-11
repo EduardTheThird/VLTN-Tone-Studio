@@ -52,6 +52,10 @@ export interface ActionHost {
   practiceToggle(kind: PracticeKind): Hint;
   /** Turns every practice mute off. */
   practiceClear(): Hint;
+  /** Switches the pedal to the next (1) or previous (-1) preset of the open preset setlist. */
+  setlistStep(dir: 1 | -1): Hint;
+  /** Switches the pedal to item n (from 1) of the open preset setlist. */
+  setlistSelect(n: number): Hint;
 }
 
 /** The part of `ActionHost` that the performance screen supplies. */
@@ -138,6 +142,9 @@ const DEFINITIONS = {
   "practice.toggle.piano": { label: "Practice mute: piano", group: "Practice", run: (h) => h.practiceToggle("piano") },
   "practice.toggle.other": { label: "Practice mute: other", group: "Practice", run: (h) => h.practiceToggle("other") },
   "practice.clear": { label: "Practice mute: all off", group: "Practice", run: (h) => h.practiceClear() },
+  "setlist.next": { label: "Next preset in setlist", group: "Preset setlists", run: (h) => h.setlistStep(1) },
+  "setlist.previous": { label: "Previous preset in setlist", group: "Preset setlists", run: (h) => h.setlistStep(-1) },
+  "setlist.select": { label: "Go to setlist preset", group: "Preset setlists", number: { min: 1, max: 99, noun: "Setlist preset" }, run: (h, n) => h.setlistSelect(n) },
   "midi.arm": { label: "Arm MIDI cues", group: "MIDI", run: (h) => h.arm() },
   "midi.disarm": { label: "Disarm MIDI cues", group: "MIDI", run: (h) => h.disarm() },
 } satisfies Record<string, ActionDef>;

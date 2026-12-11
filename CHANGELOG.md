@@ -4,6 +4,10 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+### Added
+
+- Remote control can step through a preset setlist: **Next preset in setlist**, **Previous preset in setlist** and **Go to setlist preset**. These bindings work on every screen, so a MIDI controller or page-turner can drive the setlist's stage view.
+
 ### Changed
 
 - Preset setlists are saved in the song library instead of only on this computer, so library backups and set exports carry them. Restoring with **Add missing pedal settings** adds the setlists the library doesn't have. Setlists saved by an earlier version move into the library the first time it opens.
