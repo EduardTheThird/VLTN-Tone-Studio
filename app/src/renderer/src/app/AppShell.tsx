@@ -29,6 +29,7 @@ import { CaptureEditorScreen } from "@/screens/capture/CaptureEditorScreen";
 import { SongScreen } from "@/screens/song/SongScreen";
 import { SetlistScreen } from "@/screens/setlist/SetlistScreen";
 import { StageMode } from "@/screens/setlist/StageMode";
+import { useSetlistRemote } from "@/screens/setlist/remote";
 
 const SCREENS: Record<Screen, ComponentType> = {
   rig: RigScreen,
@@ -47,6 +48,7 @@ export function AppShell() {
   useAppCommands();
   useDeviceWatch();
   useShowGuard();
+  useSetlistRemote();
   useResumeAfterCrash();
   useUpdateWatch();
   useWhatsNewOnLaunch();

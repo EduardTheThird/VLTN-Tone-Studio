@@ -40,6 +40,8 @@ export function StageMode() {
   useEffect(() => {
     if (!stage) return;
     const onKey = (e: KeyboardEvent) => {
+      // a remote control binding already took this key
+      if (e.defaultPrevented) return;
       if (e.key === "Escape") return useSetlists.getState().setStage(false);
       // a dialog (e.g. unsaved changes) has focus: leave its keys alone
       if (document.querySelector('[role="alertdialog"], [role="dialog"]')) return;

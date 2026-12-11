@@ -204,6 +204,7 @@ Every live action can run from a MIDI message, a key or a Bluetooth page-turner.
 - **Learn MIDI** or **Learn key** binds the next message. Controllers can be **Momentary**, **Threshold** or **Toggle**.
 - Tick **Double press** for risky actions such as Stop or Panic.
 - Keys do nothing while you type in a field.
+- **Preset setlists** has **Next preset in setlist**, **Previous preset in setlist** and **Go to setlist preset**. They switch the pedal through the open preset setlist and work on every screen, not only in Songs & sets, so a page-turner can step through presets from the setlist's stage view. Away from Songs & sets they answer keys and the saved USB MIDI input; a Bluetooth MIDI input is read only in Songs & sets. Learn the bindings here.
 
 ### Load songs from MIDI
 

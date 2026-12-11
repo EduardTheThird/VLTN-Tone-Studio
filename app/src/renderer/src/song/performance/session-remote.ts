@@ -25,9 +25,10 @@ import {
 } from "./bindings";
 import { bindingClaiming, describeTrigger, songEntries, type SongEntry, songForEvent, songLearnStep, songsInScope, triggerClashes } from "./song-triggers";
 import type { SessionCore, SessionHost } from "./session-core";
+import { selectPreset, stepPreset } from "@/screens/setlist/remote";
 
 /** The action groups a key may run while the performance screen is hidden by another Song tab. */
-const HIDDEN_KEY_GROUPS = new Set<string>(["Transport", "Songs", "Practice"]);
+const HIDDEN_KEY_GROUPS = new Set<string>(["Transport", "Songs", "Practice", "Preset setlists"]);
 
 /** Whether a binding's action is a transport or song action, which still runs while the screen is hidden. */
 const runsWhileHidden = (action: string): boolean => isActionId(action) && HIDDEN_KEY_GROUPS.has(ACTIONS[action].group);
@@ -122,6 +123,8 @@ export class SessionRemote {
       usePracticeMute.getState().clear();
       showToast({ tone: "info", title: "Practice mute off" });
     },
+    setlistStep: (dir) => stepPreset(dir),
+    setlistSelect: (n) => selectPreset(n),
   };
 
   /** Supplies the performance screen's view actions (stage, click, mixer, tap, lyrics). Called again whenever they change. */
