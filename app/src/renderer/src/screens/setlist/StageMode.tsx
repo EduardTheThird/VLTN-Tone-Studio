@@ -1,9 +1,11 @@
 import { useEffect } from "react";
-import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, SunIcon, XIcon } from "lucide-react";
 import { requestPresetSwitch } from "@/app/preset-switch";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useDevice } from "@/state/device";
+import { useTheme } from "@/state/theme";
+import { useStagePower } from "@/screens/song/use-stage-power";
 import { DEFAULT_DEVICE, pedalName, profileOrDefault } from "@/state/device-model";
 import { drift, indexOfSlot, stepIndex } from "./setlist";
 import { useSetlists } from "./store";
@@ -11,7 +13,8 @@ import { useSetlists } from "./store";
 /**
  * Full-window view for the stage: the current preset very large, the next one under it, your note. → / Space / Page Down
  * play the next preset, ← / Page Up the previous, Esc leaves. Follows the footswitch: when the pedal changes preset, the
- * list moves with it. Sits under the app's dialogs (z-40 < 50), so "Save your changes?" still shows on top.
+ * list moves with it. Sits under the app's dialogs (z-40 < 50), so "Save your changes?" still shows on top. Uses the Performance
+ * theme (Daylight for glare), keeps the computer awake while it shows, and while it shows quitting asks first (see show-guard.ts).
  */
 export function StageMode() {
   const stage = useSetlists((s) => s.stage);
@@ -26,6 +29,8 @@ export function StageMode() {
   const items = list?.items ?? [];
   const at = indexOfSlot(items, connected ? slot : null);
   const can = connected && !busy && items.length > 0;
+  const theme = useTheme((s) => s.theme);
+  const powerError = useStagePower(stage && !!list);
 
   const go = (dir: 1 | -1) => {
     const target = items[stepIndex(at, dir, items.length)];
@@ -78,12 +83,23 @@ export function StageMode() {
   const warn = current && drift(current, names).kind !== "ok";
 
   return (
-    <div role="region" aria-label="Stage mode" className="fixed inset-x-0 top-[52px] bottom-0 z-40 flex flex-col bg-[var(--enclosure)] p-8 text-silkscreen">
+    <div role="region" aria-label="Stage mode" data-theme={theme} className="fixed inset-x-0 top-[52px] bottom-0 z-40 flex flex-col bg-[var(--enclosure)] p-8 text-silkscreen">
       <div className="flex items-center gap-3 text-silkscreen-3">
         <span className="text-lg font-[650]">{list.name}</span>
         <span className="text-sm">{at >= 0 ? `${at + 1} of ${items.length}` : `${items.length} presets`}</span>
         {!connected && <span className="text-sm text-led-warn">The {pedalName(device)} isn't connected</span>}
         <span className="flex-1" />
+        {powerError && <span className="text-sm text-silkscreen-3">{powerError}</span>}
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Daylight"
+          aria-pressed={theme === "daylight"}
+          title="Daylight: a light page for stages in sun"
+          onClick={() => useTheme.getState().choose(theme === "daylight" ? "dark" : "daylight")}
+        >
+          <SunIcon aria-hidden />
+        </Button>
         <Button variant="ghost" size="icon" aria-label="Leave stage mode" onClick={() => useSetlists.getState().setStage(false)}>
           <XIcon aria-hidden />
         </Button>

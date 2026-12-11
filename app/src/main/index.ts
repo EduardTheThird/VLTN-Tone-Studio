@@ -3,7 +3,7 @@ import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { readFile } from "node:fs/promises";
 import { buildMenu } from "./menu";
-import { closeDecision, isJobRunning, isShowRunning, queueOpenedFiles, registerAppIpc, routeOpenedFile } from "./ipc/app";
+import { closeDecision, isJobRunning, isShowRunning, queueOpenedFiles, registerAppIpc, routeOpenedFile, showKind } from "./ipc/app";
 import { sendTo } from "./ipc/handle";
 import { registerFilesIpc } from "./ipc/files";
 import { writeJsonAtomicSync } from "./ipc/fs-atomic";
@@ -391,13 +391,14 @@ function keepNativeTransferOpen(win: BrowserWindow): void {
 }
 
 function askKeepPlaying(win: BrowserWindow): number {
+  const setlist = showKind() === "setlist";
   return dialog.showMessageBoxSync(win, {
     type: "warning",
-    buttons: ["Keep playing", "Stop and close"],
+    buttons: setlist ? ["Stay on stage", "Close"] : ["Keep playing", "Stop and close"],
     defaultId: 0,
     cancelId: 0,
-    message: "A song is playing",
-    detail: "Closing now stops the music and the pedal cues.",
+    message: setlist ? "A preset setlist is on stage" : "A song is playing",
+    detail: setlist ? "Closing now leaves stage mode. The pedal keeps its current preset." : "Closing now stops the music and the pedal cues.",
   });
 }
 

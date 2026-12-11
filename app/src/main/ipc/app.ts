@@ -58,10 +58,12 @@ export function chooseSuitePath(path: string): Promise<AppSettings> {
 let jobProgress: number | null = null;
 export const isJobRunning = () => jobProgress !== null || isRc10rBusy();
 
-/** A song or playlist is playing (the renderer reports it); quitting and "Restart to update" ask first. */
-let showRunning = false;
+/** A song or playlist is playing, or a preset setlist is on stage (the renderer reports it); quitting and "Restart to update" ask first. */
+let showRunning: "song" | "setlist" | null = null;
 const watchedSenders = new WeakSet<object>();
-export const isShowRunning = () => showRunning;
+export const isShowRunning = () => showRunning !== null;
+/** What kind of show is running, for the question asked before quitting. */
+export const showKind = () => showRunning;
 
 /** What closing the window should do: ask about a pedal job first, then about a running show, else close. */
 export function closeDecision({
@@ -143,12 +145,12 @@ export function registerAppIpc(getWindow: () => BrowserWindow | null): void {
     win.setProgressBar(jobProgress === null ? -1 : jobProgress);
   });
   handle("app:setShowRunning", (e, running: unknown) => {
-    showRunning = running === true;
+    showRunning = running === true ? "song" : running === "setlist" ? "setlist" : null;
     if (!showRunning || watchedSenders.has(e.sender)) return;
     // A renderer that crashed or closed can never say "stopped", so it must not block quitting for good.
     watchedSenders.add(e.sender);
     const clear = () => {
-      showRunning = false;
+      showRunning = null;
     };
     // `on`, not `once`: the same sender can crash, reload and report again, and is not added twice.
     e.sender.on("render-process-gone", clear);

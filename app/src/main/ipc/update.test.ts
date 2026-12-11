@@ -3,13 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const hoisted = vi.hoisted(() => ({
   showRunning: false,
+  showKind: "song" as "song" | "setlist",
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
   updater: { on: vi.fn(), off: vi.fn(), checkForUpdates: vi.fn(), downloadUpdate: vi.fn() },
 }));
 
 vi.mock("electron", () => ({ app: { isPackaged: true, getVersion: () => "1.0.0" }, net: { fetch: vi.fn() } }));
 vi.mock("./handle", () => ({ handle: (channel: string, fn: (...args: unknown[]) => unknown) => hoisted.handlers.set(channel, fn), sendTo: vi.fn() }));
-vi.mock("./app", () => ({ isJobRunning: () => false, isShowRunning: () => hoisted.showRunning, loadSettings: async () => ({ checkForUpdates: false }) }));
+vi.mock("./app", () => ({ isJobRunning: () => false, isShowRunning: () => hoisted.showRunning, showKind: () => (hoisted.showRunning ? hoisted.showKind : null), loadSettings: async () => ({ checkForUpdates: false }) }));
 vi.mock("./log", () => ({ logMain: vi.fn() }));
 vi.mock("electron-updater", () => {
   const { updater } = hoisted;
@@ -79,6 +80,7 @@ describe("update download", () => {
 describe("update install", () => {
   afterEach(() => {
     hoisted.showRunning = false;
+    hoisted.showKind = "song";
   });
 
   it("refuses to restart while a song is playing, and goes ahead once it stops", async () => {
@@ -88,5 +90,13 @@ describe("update install", () => {
     await expect(hoisted.handlers.get("update:install")!()).rejects.toThrow("A song is playing");
     hoisted.showRunning = false;
     await expect(hoisted.handlers.get("update:install")!()).resolves.toBeUndefined();
+  });
+
+  it("names a preset setlist on stage when that is what holds the restart", async () => {
+    await hoisted.handlers.get("update:check")!();
+    await hoisted.handlers.get("update:download")!();
+    hoisted.showRunning = true;
+    hoisted.showKind = "setlist";
+    await expect(hoisted.handlers.get("update:install")!()).rejects.toThrow("A preset setlist is on stage");
   });
 });
