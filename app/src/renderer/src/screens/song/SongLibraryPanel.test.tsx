@@ -51,6 +51,32 @@ it("offers to skip songs that are already in the library", async () => {
   expect(api.restoreBackup).toHaveBeenCalledWith("skip", false);
 });
 
+async function restoreWithPedals(current: string[]) {
+  api.inspectBackup.mockResolvedValue({ fileName: "set.tar.gz", songs: 1, playlists: 1, duplicates: 0, pedalSettings: { current, incoming: ["valeton-gp180"] } });
+  api.restoreBackup.mockResolvedValue({ songs: 1, playlists: 1, skipped: 0, fileName: "set.tar.gz" });
+  await act(async () => {
+    render(<SongLibraryPanel onPick={vi.fn()} />);
+  });
+  openLibraryMenu();
+  await act(async () => {
+    fireEvent.click(screen.getByRole("menuitem", { name: "Restore backup…" }));
+  });
+  const box = screen.getByRole("checkbox", { name: "Add missing pedal settings" }) as HTMLInputElement;
+  const checked = box.checked;
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Restore backup" }));
+  });
+  return checked;
+}
+it("adds the backup's pedal settings by default on a computer that has none", async () => {
+  expect(await restoreWithPedals([])).toBe(true);
+  expect(api.restoreBackup).toHaveBeenCalledWith("copy", true);
+});
+it("leaves the pedal settings box unticked when this computer already has pedal settings", async () => {
+  expect(await restoreWithPedals(["boss-sy200"])).toBe(false);
+  expect(api.restoreBackup).toHaveBeenCalledWith("copy", false);
+});
+
 it("opens on the song list: no save card or backup card above it, and the save bar only for an unsaved song", async () => {
   await act(async () => {
     render(<SongLibraryPanel onPick={vi.fn()} />);

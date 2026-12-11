@@ -206,6 +206,27 @@ it("does not overwrite an existing backup if a source asset is missing, and refu
   await expect(store.exportBackup(archive)).rejects.toThrow();
   expect(await readFile(archive)).toEqual(original);
 });
+it("lists every missing or damaged file in one error and still writes no backup", async () => {
+  const first = await flacSong(1),
+    second = await flacSong(2);
+  first.song.title = "First song";
+  second.song.title = "Second song";
+  await save(store, first);
+  await save(store, second);
+  await store.exportBackup(archive);
+  const original = await readFile(archive);
+  const index = JSON.parse(await readFile(join(root, "library.json"), "utf8"));
+  await rm(join(root, index.revisions[first.song.id], "source.flac"));
+  const guitar = join(root, index.revisions[second.song.id], "guitar.flac");
+  const bytes = await readFile(guitar);
+  bytes[bytes.length - 1] ^= 0xff;
+  await writeFile(guitar, bytes);
+  const error = await store.exportBackup(archive).then(() => null, (e: Error) => e);
+  expect(error?.message).toContain("Missing or damaged saved files (2)");
+  expect(error?.message).toContain("First song: source.flac (missing or wrong size)");
+  expect(error?.message).toContain("Second song: guitar.flac (checksum mismatch)");
+  expect(await readFile(archive)).toEqual(original);
+});
 it("restoring twice with skip adds no songs or playlists, and playlist entries point at the existing songs", async () => {
   const first = await flacSong(1),
     second = await flacSong(2);

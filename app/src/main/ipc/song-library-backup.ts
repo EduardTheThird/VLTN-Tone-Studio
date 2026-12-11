@@ -1,6 +1,6 @@
 import { PEDAL_SETTINGS_FILE, PEDAL_SETTINGS_MAX_BYTES, parsePedalSettings, type PedalSettingsFile } from "@shared/pedal-settings";
 import { createReadStream, createWriteStream } from "node:fs";
-import { link, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { copyFile, link, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { Transform } from "node:stream";
@@ -123,6 +123,19 @@ export async function readPedalSettingsFile(root: string): Promise<{ data: Pedal
   }
 }
 
+/** Errors from a drive or folder that cannot hold hard links (exFAT/FAT, some network shares, a link-count limit). */
+const NO_HARD_LINKS = new Set(["EPERM", "EXDEV", "ENOTSUP", "EMLINK"]);
+
+/** Hard-link a file into the export stage, or copy it where the disk does not allow hard links. */
+export async function linkOrCopy(from: string, to: string): Promise<void> {
+  try {
+    await link(from, to);
+  } catch (e) {
+    if (!NO_HARD_LINKS.has((e as NodeJS.ErrnoException).code ?? "")) throw e;
+    await copyFile(from, to);
+  }
+}
+
 /** The caller holds the store's serialization lock for a consistent snapshot. */
 export async function exportBackup(root: string, index: DiskIndex, target: string, progress: Progress = () => {}, portableSet?: PortableSet): Promise<void> {
   validateDiskIndex(index);
@@ -152,21 +165,36 @@ export async function exportBackup(root: string, index: DiskIndex, target: strin
     };
   }
   const hashes = audioHashes(index);
+  // Check every file before refusing, so all missing or damaged files can be fixed in one pass.
+  const titles = new Map(index.songs.map((song) => [index.revisions[song.id], song.title]));
+  const label = (path: string) => {
+    const [revision, ...file] = path.split("/");
+    const title = titles.get(revision);
+    return title && file.length ? `${title}: ${file.join("/")}` : path;
+  };
+  const damaged: string[] = [];
   let total = 0,
     done = 0;
   for (const [path, bytes] of files) {
+    progress({ phase: "Checking saved files", completed: done++, total: files.size });
     if (path !== INDEX) {
-      const info = await lstat(join(root, path));
-      if (!info.isFile() || info.size !== bytes) throw new Error(`Missing or damaged saved file: ${path}`);
+      const info = await lstat(join(root, path)).catch(() => null);
+      if (!info?.isFile() || info.size !== bytes) {
+        damaged.push(`${label(path)} (missing or wrong size)`);
+        continue;
+      }
     }
     total += bytes;
     if (total > MAX_BYTES) throw new Error("Library backup exceeds 512 GiB uncompressed.");
-    progress({ phase: "Checking saved files", completed: done, total: files.size });
     const sha256 = path === INDEX ? createHash("sha256").update(metadata).digest("hex") : await fileHash(join(root, path));
-    if (hashes.has(path) && hashes.get(path) !== sha256) throw new Error(`Checksum mismatch in saved file: ${path}`);
+    if (hashes.has(path) && hashes.get(path) !== sha256) {
+      damaged.push(`${label(path)} (checksum mismatch)`);
+      continue;
+    }
     manifest.files.push({ path, bytes, sha256 });
-    done++;
   }
+  if (damaged.length)
+    throw new Error(`Missing or damaged saved ${damaged.length === 1 ? "file" : `files (${damaged.length})`}, so no backup was written: ${damaged.join("; ")}.`);
   const manifestBytes = Buffer.from(JSON.stringify(manifest));
   if (manifestBytes.length > MAX_METADATA) throw new Error("Backup manifest exceeds the supported size.");
   const temp = join(parent, `.${basename(target)}.${randomUUID()}.partial`);
@@ -178,7 +206,7 @@ export async function exportBackup(root: string, index: DiskIndex, target: strin
         if (path === INDEX) continue;
         const destination = join(stage, path);
         await mkdir(dirname(destination), { recursive: true });
-        await link(join(root, path), destination);
+        await linkOrCopy(join(root, path), destination);
       }
     }
     await writeFile(join(stage, MANIFEST), manifestBytes);
