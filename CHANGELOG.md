@@ -4,6 +4,10 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+### Fixed
+
+- Restoring a backup on a computer with no saved pedal settings now ticks **Add missing pedal settings** by default, so the backup's pedal setup is kept. The dialog says why the box is ticked or not.
+
 ## [0.9.68] — 2026-12-10
 
 ### Added

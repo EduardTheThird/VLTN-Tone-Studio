@@ -107,7 +107,9 @@ function RestoreSetDialog({ preview, finish }: {
   preview: LibraryBackupPreview;
   finish: (mode: RestoreMode | null, pedals?: boolean, macros?: boolean) => Promise<void>;
 }) {
-  const [pedals, setPedals] = useState(false);
+  // A computer with no saved pedals gets the backup's settings by default, so a restore onto a new or reset computer keeps the rig.
+  const freshRig = !!preview.pedalSettings && !preview.pedalSettings.current.length;
+  const [pedals, setPedals] = useState(freshRig);
   const [macros, setMacros] = useState(false);
   const localMacros = useMidiConfiguration((state) => state.macros);
   const plan = planMacroRestore(localMacros, preview.macros ?? []);
@@ -130,6 +132,7 @@ function RestoreSetDialog({ preview, finish }: {
           <p>Current rig: {preview.pedalSettings.current.join(", ") || "No saved pedals"}</p>
           <p>Backup rig: {preview.pedalSettings.incoming?.join(", ") || (preview.pedalSettings.incoming ? "No named pedals" : "Settings in an older archive")}</p>
           <label className="flex gap-2"><input type="checkbox" checked={pedals} onChange={(e) => setPedals(e.target.checked)} /> Add missing pedal settings</label>
+          <p className="text-sm text-silkscreen-3">{freshRig ? "Ticked because this computer has no pedal settings yet." : "Unticked because this computer already has pedal settings."}</p>
           <p className="text-sm text-silkscreen-3">Your current pedal channels, assignments and named presets take precedence.</p>
         </fieldset>}
         {!!plan.conflicts.length && <p>Keeping local definitions for {plan.conflicts.map((code) => "$" + code).join(", ")}.</p>}
