@@ -18,6 +18,7 @@ export interface TextImport {
 
 const HOW: Record<TextRow["how"], string> = {
   slot: "slot",
+  differs: "the list names another preset for this slot; the slot is used",
   name: "name",
   several: "several presets have this name; the first is used",
   none: "not found on the pedal; left out",
@@ -69,10 +70,11 @@ function Preview({ file, device, onClose }: { file: TextImport; device: DeviceKe
                 <li key={row.line} className={cn("flex items-baseline gap-3 rounded-md px-2 py-1 text-sm", row.how === "none" ? "text-silkscreen-3" : "bg-white/4")}>
                   <span className="w-10 shrink-0 text-silkscreen-3 tabular-nums">{row.slot === null ? "—" : profile.slotLabel(row.slot)}</span>
                   <span className="min-w-0 flex-1 truncate">
-                    <span className={cn(row.how === "none" && "line-through")}>{row.how === "slot" ? row.name || row.text : row.text}</span>
+                    <span className={cn(row.how === "none" && "line-through")}>{row.how === "slot" || row.how === "differs" ? row.name || row.text : row.text}</span>
+                    {row.how === "differs" && <span className="text-silkscreen-3"> (list: {row.listed})</span>}
                     {row.note && <span className="text-silkscreen-3"> · {row.note}</span>}
                   </span>
-                  <span className={cn("shrink-0 text-xs", row.how === "several" || row.how === "none" ? "text-led-warn" : "text-silkscreen-3")}>{HOW[row.how]}</span>
+                  <span className={cn("shrink-0 text-xs", row.how === "several" || row.how === "differs" || row.how === "none" ? "text-led-warn" : "text-silkscreen-3")}>{HOW[row.how]}</span>
                 </li>
               ))}
             </ol>
