@@ -1866,7 +1866,7 @@ describe("remote actions", () => {
     const before = useMidiConfiguration.getState().bindings.length;
     startLearn({ source: "key", action: "song.next" });
     session.keyDown(press("PageDown"));
-    expect(useRemoteLearn.getState().result).toBe("Already bound to Key PageDown. Remove that binding first.");
+    expect(useRemoteLearn.getState().result).toBe("Already bound to Key PageDown (Next section, or next PDF page). Remove that binding first.");
     expect(useMidiConfiguration.getState().bindings).toHaveLength(before);
     session.dispose();
   });

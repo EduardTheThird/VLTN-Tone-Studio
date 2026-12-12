@@ -316,7 +316,9 @@ export class SessionRemote {
   private capture(binding: Binding): void {
     const clash = findConflict(this.core.state.bindings, binding);
     if (clash >= 0) {
-      stopLearn(`Already bound to ${describeBinding(this.core.state.bindings[clash])}. Remove that binding first.`);
+      const taken = this.core.state.bindings[clash];
+      const runs = isActionId(taken.action) ? ` (${actionLabel(taken.action, taken.index)})` : "";
+      stopLearn(`Already bound to ${describeBinding(taken)}${runs}. Remove that binding first.`);
       return;
     }
     const bindings = [...this.core.state.bindings, binding];

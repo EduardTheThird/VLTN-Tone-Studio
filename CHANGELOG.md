@@ -27,6 +27,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Fixed
 
+- When **Learn key** or **Learn MIDI** finds the key or message already bound, the message now names the action that uses it, not only the key.
 - Importing a setlist from a CSV with a slot column and a name column no longer drops lines whose slot cell is empty, and no longer stores the preset's name as its note. A name that doesn't match the preset in that slot is flagged in the preview.
 - Restoring a backup on a computer with no saved pedal settings now ticks **Add missing pedal settings** by default, so the backup's pedal setup is kept. The dialog says why the box is ticked or not.
 - **Export this set…** no longer fails when the song library is on a drive without hard links (exFAT or FAT drives, some network folders). The set's files are copied instead.
