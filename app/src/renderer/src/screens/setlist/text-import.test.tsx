@@ -26,6 +26,17 @@ describe("parseTextImport", () => {
     ]);
   });
 
+  it("reads a slot column and a name column, including lines with no slot", () => {
+    const csv = "Slot,Preset,Note\n01,Crunch,opener\n,Clean,name only\n07,Clean,\n,Nope,missing\n";
+    const rows = parseTextImport(csv, gp5, names);
+    expect(rows.map(({ line, slot, name, how, note, listed }) => [line, slot, name, how, note, listed])).toEqual([
+      [2, 1, "Crunch", "slot", "opener", undefined],
+      [3, 0, "Clean", "name", "name only", undefined],
+      [4, 7, "Lead", "differs", "", "Clean"],
+      [5, null, "", "none", "missing", undefined],
+    ]);
+  });
+
   it("reads the GP-200's bank labels in either case", () => {
     const rows = parseTextImport("12-c\n01-A\n", profileFor("gp200"), []);
     expect(rows.map(({ slot, how }) => [slot, how])).toEqual([
@@ -62,6 +73,12 @@ describe("TextImportDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create setlist with 2 presets" }));
     const [list] = useSetlists.getState().setlists;
     expect([list.name, list.items.map(({ slot }) => slot), useSetlists.getState().currentId, closed]).toEqual(["Friday gig", [0, 7], list.id, true]);
+  });
+
+  it("warns when the list names another preset for a slot", () => {
+    render(<TextImportDialog file={{ title: "Friday", text: "07,Clean" }} device="gp5" onClose={() => {}} />);
+    expect(screen.getByText("the list names another preset for this slot; the slot is used")).toBeTruthy();
+    expect(screen.getByText(/list: Clean/)).toBeTruthy();
   });
 
   it("waits for the pedal's preset names before matching", () => {

@@ -84,8 +84,13 @@ export interface TextRow {
   slot: number | null;
   /** The preset's name in that slot, when the pedal's names are loaded */
   name: string;
-  /** slot: the line names a slot. name: one preset has that name. several: more than one does, and the first is used. none: no match. */
-  how: "slot" | "name" | "several" | "none";
+  /**
+   * slot: the line names a slot. differs: it names a slot and, next to it, a preset name the slot doesn't hold; the slot is used.
+   * name: one preset has that name. several: more than one does, and the first is used. none: no match.
+   */
+  how: "slot" | "differs" | "name" | "several" | "none";
+  /** For differs: the preset name the line gives next to the slot */
+  listed?: string;
 }
 
 /** The cells of one CSV or tab-separated line. Quotes may wrap a cell, and "" inside them is a quote. */
@@ -115,6 +120,9 @@ const fold = (s: string) => s.trim().toLocaleLowerCase();
  * Reads a plain list of presets, one per line: a slot as the pedal shows it, or a preset name, optionally followed by a note after a
  * comma or tab (CSV). Blank lines, lines starting with #, and a header row are skipped. Names are matched to `names` (the pedal's slot
  * list) without regard to case; a number is padded the way the pedal shows slots, so "7" finds "07".
+ *
+ * A CSV with a slot column and a name column works too: a line whose slot cell is empty is read from its name, and a name next to a
+ * slot is checked against the preset in that slot instead of being kept as a note.
  */
 export function parseTextImport(text: string, profile: { slotCount: number; parseSlotLabel(label: string): number | null }, names: readonly SlotName[]): TextRow[] {
   const nameAt = (slot: number) => names.find((n) => n.slot === slot)?.name.trim() ?? "";
@@ -131,13 +139,25 @@ export function parseTextImport(text: string, profile: { slotCount: number; pars
     .split(/\r\n|\r|\n/)
     .forEach((raw, i) => {
       if (!raw.trim() || raw.trim().startsWith("#")) return;
-      const [first = "", ...rest] = cells(raw);
-      const note = rest.filter(Boolean).join(", ").slice(0, NOTE_MAX);
-      if (!first) return;
-      if (!rows.length && HEADERS.has(fold(first)) && slotOf(first) === null && !names.some((n) => fold(n.name) === fold(first))) return;
-      const base = { line: i + 1, text: first.slice(0, NAME_MAX), note };
+      // The first filled cell names the preset; an empty slot column in a CSV must not hide the name next to it.
+      const row = cells(raw);
+      const at = row.findIndex(Boolean);
+      if (at < 0) return;
+      const first = row[at];
+      const rest = row.slice(at + 1);
+      const isName = (cell: string) => names.some((n) => fold(n.name) === fold(cell));
+      if (!rows.length && HEADERS.has(fold(first)) && slotOf(first) === null && !isName(first)) return;
+      const noteOf = (cellsLeft: string[]) => cellsLeft.filter(Boolean).join(", ").slice(0, NOTE_MAX);
+      const base = { line: i + 1, text: first.slice(0, NAME_MAX), note: noteOf(rest) };
       const slot = slotOf(first);
-      if (slot !== null) return void rows.push({ ...base, slot, name: nameAt(slot), how: "slot" });
+      if (slot !== null) {
+        const name = nameAt(slot);
+        const [next = "", ...after] = rest;
+        // A name column next to the slot: the same name is not a note, and a different preset's name is a warning.
+        if (next && name && fold(next) === fold(name)) return void rows.push({ ...base, note: noteOf(after), slot, name, how: "slot" });
+        if (next && isName(next)) return void rows.push({ ...base, note: noteOf(after), slot, name, how: "differs", listed: next.slice(0, NAME_MAX) });
+        return void rows.push({ ...base, slot, name, how: "slot" });
+      }
       const found = names.filter((n) => fold(n.name) === fold(first));
       if (!found.length) return void rows.push({ ...base, slot: null, name: "", how: "none" });
       rows.push({ ...base, slot: found[0].slot, name: found[0].name.trim(), how: found.length > 1 ? "several" : "name" });
