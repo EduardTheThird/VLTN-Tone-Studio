@@ -1,6 +1,7 @@
 import { app, type BrowserWindow } from "electron";
 import { arch, release } from "node:os";
 import { join } from "node:path";
+import { versionLabel } from "@shared/build-info";
 import { SESSION_LOG_MAX_BATCH, SESSION_LOG_MAX_LINE, sessionLogLine } from "@shared/host/log";
 import { HostError } from "@shared/ipc";
 import { handle, showSaveDialog } from "./handle";
@@ -16,7 +17,7 @@ export function logMain(kind: string, text: string): void {
 export function registerLogIpc(getWindow: () => BrowserWindow | null): void {
   store = new SessionLogStore(join(app.getPath("userData"), "logs"));
   const s = store;
-  logMain("Start", `VLTN Tone Studio ${app.getVersion()}, Electron ${process.versions.electron}, ${process.platform} ${release()} ${arch()}`);
+  logMain("Start", `VLTN Tone Studio ${versionLabel(app.getVersion())}, Electron ${process.versions.electron}, ${process.platform} ${release()} ${arch()}`);
 
   handle("log:append", (_e, lines: unknown) => {
     if (!Array.isArray(lines) || lines.length > SESSION_LOG_MAX_BATCH || !lines.every((l) => typeof l === "string"))

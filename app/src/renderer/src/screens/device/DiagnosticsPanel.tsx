@@ -1,5 +1,6 @@
 import { useCallback, useState, type Ref } from "react";
 import { ChevronDown, CircleCheck, CircleX, Copy, Download, ExternalLink, FileText, FolderOpen, Info, LoaderCircle, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
+import { versionLabel } from "@shared/build-info";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Separator } from "@/components/ui/separator";
@@ -54,7 +55,7 @@ export async function currentReport(checks: Check[]): Promise<string> {
   const d = useDevice.getState();
   const bluetooth = useBluetooth.getState();
   return buildReport({
-    appVersion: await host.app.version().catch(() => "unknown"),
+    appVersion: await host.app.version().then(versionLabel, () => "unknown"),
     platform: host.platform,
     host: d.hostStatus ?? (await d.checkHost()),
     checks,
