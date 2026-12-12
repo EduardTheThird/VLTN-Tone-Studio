@@ -33,6 +33,19 @@ describe("suggestTarget", () => {
     expect(suggestTarget(names, 2, 5)).toBe(3);
     expect(suggestTarget(names, 3, 5)).toBe(0);
   });
+
+  it("reads the GP-180's blank patch as an empty slot", () => {
+    const device = useDevice.getState().device;
+    useDevice.setState({ device: "gp180" });
+    try {
+      const names = ["Insomnia", "Silence", "It's GP-180", "It's GP-180", "It's GP-180"].map((name, slot) => ({ slot, name }));
+      expect(suggestTarget(names, 3, 5)).toBe(2);
+      expect(isEmptyName("It's GP-180")).toBe(true);
+      expect(isEmptyName("Insomnia")).toBe(false);
+    } finally {
+      useDevice.setState({ device });
+    }
+  });
 });
 
 describe("arrangeBlock", () => {

@@ -50,6 +50,12 @@ describe("profiles", () => {
     expect([PROFILES.gp5.emptyName, PROFILES.gp50.emptyName]).toEqual(["GP-5", "GP-50"]);
   });
 
+  it("knows the GP-180's blank slot name but still clears a GP-180 slot with the init patch", () => {
+    expect(PROFILES.gp180.blankName).toBe("It's GP-180");
+    expect(PROFILES.gp180.emptyName).toBeNull();
+    expect(PROFILES.gp150.blankName).toBeUndefined();
+  });
+
   it("labels GP-200 slots by bank and letter, 255 on the JR", () => {
     const p = PROFILES.gp200;
     expect([p.slotLabel(0), p.slotLabel(3), p.slotLabel(46), p.slotLabel(255)]).toEqual(["01-A", "01-D", "12-C", "64-D"]);
