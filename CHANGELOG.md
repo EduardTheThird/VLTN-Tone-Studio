@@ -6,6 +6,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **About** and the diagnostics report show the commit a build was made from next to the version, so a build made from fork main can be told apart from the release with the same number.
 - The app has its own icon: a pedal knob with a lit green LED, on macOS, Windows and Linux and in the browser tab. Preset (`.prst`) and capture (`.nam`) files get matching file icons, and the macOS disk image and the Windows installer get their own artwork.
 - **Export layout** and **Import layout…** in Saved output layouts move a layout to another computer as a file. The devices are found there by ID or by a name only one device has, and a missing device asks for a replacement.
 - **Download set sheet** in a set or smart playlist saves the running order as text or CSV, with durations, running time, entry instructions and stage notes. Sets also take a crew call, a show start and a break before each set, and each entry can have a stage note.

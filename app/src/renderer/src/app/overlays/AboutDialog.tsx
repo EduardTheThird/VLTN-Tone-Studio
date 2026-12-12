@@ -3,6 +3,7 @@ import { Cable } from "lucide-react";
 import { listNames, profileFor } from "@shared/devices";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
+import { versionLabel } from "@shared/build-info";
 import { host } from "@/host";
 import { SUPPORTED_DEVICE_KEYS } from "@/state/driver/types";
 import { useUi } from "@/state/ui";
@@ -35,7 +36,7 @@ export function AboutDialog() {
           <div className="flex flex-col gap-0.5">
             <DialogTitle className="text-lg font-semibold tracking-[-0.012em]">VLTN Tone Studio</DialogTitle>
             <span className="text-xs text-silkscreen-3 tabular-nums">
-              {version ? (version === "web" ? where : `Version ${version} · ${where}`) : where}
+              {version ? (version === "web" ? where : `Version ${versionLabel(version)} · ${where}`) : where}
             </span>
           </div>
         </div>
