@@ -22,7 +22,7 @@ import { mixerRouteIssues } from "@/song/audio/mixer-profiles";
 import { LINE_CHECK_FRESH_MS, readLineCheck } from "@/song/performance/line-check";
 import { sharedPlaybackEngine } from "@/song/audio/playback-engine";
 import { isMetronomeMode, readGlobalMetronome } from "@/song/performance/rhythm";
-import { rememberedPort, useMidiConfiguration } from "@/song/performance/midi-configuration";
+import { rememberedPort, sendCuesRemembered, useMidiConfiguration } from "@/song/performance/midi-configuration";
 import { configuredPedals, usePedalLibrary } from "@/song/performance/pedal-library";
 import { currentRigFacts } from "@/song/performance/rig-facts";
 import { playlistPreflight, type PlaylistCheck } from "@/song/performance/playlist-preflight";
@@ -190,7 +190,8 @@ export function PlaylistPreflight({
         rig,
         rigLibrary: pedals,
         rhythmControls: rhythmControlOverrides(pedals),
-        cuesArmed: useSongLibrary.getState().midiSession?.armed,
+        // The carried session is armed only while a playlist plays; stopped, the remembered Send cues choice decides.
+        cuesArmed: !!useSongLibrary.getState().midiSession?.armed || sendCuesRemembered(config),
         rc10rReading: useRc10rPedalReading.getState().saved,
       });
       // Reading the tone files is asynchronous, so the song's own checks are done first and the tone warnings are added to them.

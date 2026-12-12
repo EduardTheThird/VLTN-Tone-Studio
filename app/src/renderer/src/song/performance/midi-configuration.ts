@@ -159,6 +159,15 @@ export const MIDI_SETUP_PRESETS = [
     description: "Receiver must accept external MIDI clock. Continuous clock failed the GP-180/TimeLine hardware test; use one-time GP-180 tempo for that rig.",
   },
 ] as const;
+/**
+ * Whether songs will arm their cues when they load: Send cues is remembered for the selected output (the rule
+ * session-output.ts applies on load). Pre-show checks use it while no song is armed, as between songs or before a set.
+ */
+export function sendCuesRemembered(config: Pick<MidiConfiguration, "sendCues" | "output">): boolean {
+  const { on, outputId } = config.sendCues;
+  return on && outputId !== "" && outputId === config.output?.id;
+}
+
 export function rememberedPort<T extends { id: string; name?: string | null; state: string }>(ports: T[], choice: PortChoice | null): T | undefined {
   if (!choice) return;
   const connected = ports.filter((p) => p.state === "connected");
