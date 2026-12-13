@@ -27,6 +27,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Fixed
 
+- **Check playlist** and **Verify for show** no longer warn that songs using RC-10R drums will play their fallback while the playlist is stopped and Send cues is on for the selected output.
 - On the GP-180, slots holding the pedal's blank patch ("It's GP-180") now count as empty: **Arrange in slots** suggests the first run of them instead of slot 001, write pickers start at an empty slot, and restores no longer count them as presets. Clearing a GP-180 slot still writes the init patch.
 - When **Learn key** or **Learn MIDI** finds the key or message already bound, the message now names the action that uses it, not only the key.
 - Importing a setlist from a CSV with a slot column and a name column no longer drops lines whose slot cell is empty, and no longer stores the preset's name as its note. A name that doesn't match the preset in that slot is flagged in the preview.

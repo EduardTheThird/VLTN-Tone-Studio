@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { MIDI_CONFIG_KEY, readMidiConfiguration, removeMacro, rememberedPort, saveMacro, useMidiConfiguration } from "./midi-configuration";
+import { MIDI_CONFIG_KEY, readMidiConfiguration, removeMacro, rememberedPort, saveMacro, sendCuesRemembered, useMidiConfiguration } from "./midi-configuration";
 afterEach(() => {
   localStorage.clear();
   useMidiConfiguration.setState(readMidiConfiguration());
@@ -52,4 +52,12 @@ it("keeps timecode off by default, and falls back to 25 fps for a rate that is n
   expect(readMidiConfiguration().timecode).toEqual({ enabled: true, fps: 25 });
   localStorage.setItem(MIDI_CONFIG_KEY, JSON.stringify({ timecode: { enabled: "yes", fps: 30 } }));
   expect(readMidiConfiguration().timecode).toEqual({ enabled: false, fps: 30 });
+});
+
+it("treats Send cues as on only for the output it was turned on for", () => {
+  const output = { id: "gp180", name: "GP-180", transport: "system" as const };
+  expect(sendCuesRemembered({ sendCues: { on: true, outputId: "gp180" }, output })).toBe(true);
+  expect(sendCuesRemembered({ sendCues: { on: true, outputId: "other" }, output })).toBe(false);
+  expect(sendCuesRemembered({ sendCues: { on: false, outputId: "" }, output })).toBe(false);
+  expect(sendCuesRemembered({ sendCues: { on: true, outputId: "gp180" }, output: null })).toBe(false);
 });
