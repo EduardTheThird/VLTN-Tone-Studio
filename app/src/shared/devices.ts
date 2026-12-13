@@ -70,6 +70,11 @@ export interface DeviceProfile {
   nameLength: number;
   /** What the pedal names a slot without a user preset; null when every slot always holds a patch */
   emptyName: string | null;
+  /**
+   * The name of the blank patch in an unused slot, on a model whose clear still writes the init patch (emptyName null).
+   * Such slots count as empty (setlist arrange, slot pickers, restore counts) but are never written as a copy of the blank.
+   */
+  blankName?: string;
   prst: PrstFormat;
   /** Pedal settings can be read and changed */
   globals: boolean;
@@ -234,7 +239,19 @@ export const PROFILES: Readonly<Record<DeviceKey, DeviceProfile>> = Object.freez
   gp200jr: { ...gp200Family, ...bankSlots(255), key: "gp200jr", name: "GP-200JR", usbPids: [0x0180], usbMidiInterface: null, portPattern: /GP-200JR/, footswitches: 3 },
   gp150: { ...gp150Family, key: "gp150", name: "GP-150", usbPids: [0x0186], portPattern: /GP-150(?!\d)/, footswitches: 2, ctrls: 2 },
   // MIDI interface MI_03 (a user's driver log in cesardamien/hotone-family-firmware-fix)
-  gp180: { ...gp150Family, key: "gp180", name: "GP-180", usbPids: [0x0188], usbMidiInterface: 3, portPattern: /GP-180(?!\d)/, footswitches: 3, ctrls: 3 },
+  gp180: {
+    ...gp150Family,
+    key: "gp180",
+    name: "GP-180",
+    usbPids: [0x0188],
+    usbMidiInterface: 3,
+    portPattern: /GP-180(?!\d)/,
+    footswitches: 3,
+    ctrls: 3,
+    // Unused GP-180 slots hold one blank patch with this name: 99 slots in two backups of a real pedal (25 Oct and
+    // 12 Dec 2026) were byte-identical apart from the slot number and checksum.
+    blankName: "It's GP-180",
+  },
 });
 
 export function isDeviceKey(v: unknown): v is DeviceKey {
