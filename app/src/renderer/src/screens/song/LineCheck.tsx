@@ -8,6 +8,9 @@ import { rhythmControlOverrides, RHYTHM_PEDAL_ID } from "@/song/performance/rhyt
 import { usePedalLibrary } from "@/song/performance/pedal-library";
 import { selectArmed, selectOutput, useSession, type PerformanceSession } from "@/song/performance/session";
 
+/** A step that passes when nothing is heard, such as the click on the PA. */
+const silent = (step: LineCheckStep) => step.kind === "audio" && step.passWhen === "silent";
+
 const storage = () => {
   try {
     return globalThis.localStorage ?? null;
@@ -100,6 +103,7 @@ export function LineCheck({ session, cards }: { session: PerformanceSession; car
         <>
           <p className="text-xs text-silkscreen-3">
             Lower the PA first. Press each step and mark what you heard or saw. Main left plays one beep, Main right two, and the click three.
+            With a private click, Click on the PA passes only when neither Main output plays the three beeps.
           </p>
           {!player && <p className="text-sm">Load a song to play the audio steps.</p>}
           {!midiReady && steps.some((step) => step.kind === "midi") && <p className="text-sm">Select a connected MIDI output and enable Send cues for the pedal steps.</p>}
@@ -112,7 +116,7 @@ export function LineCheck({ session, cards }: { session: PerformanceSession; car
                   {sending === step.id ? "Undoing…" : step.kind === "audio" ? "Play" : "Send"}
                 </Button>
                 <Button variant={results[step.id] === "heard" ? "default" : "outline"} size="sm" aria-label={`Heard ${step.label}`} onClick={() => mark(step.id, "heard")}>
-                  Heard it
+                  {silent(step) ? "PA played it" : "Heard it"}
                 </Button>
                 <Button
                   variant={results[step.id] === "missing" ? "default" : "outline"}
@@ -120,7 +124,7 @@ export function LineCheck({ session, cards }: { session: PerformanceSession; car
                   aria-label={`Missing ${step.label}`}
                   onClick={() => mark(step.id, "missing")}
                 >
-                  Didn't
+                  {silent(step) ? "PA silent" : "Didn't"}
                 </Button>
               </li>
             ))}

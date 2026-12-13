@@ -27,5 +27,5 @@ it("routes the set through a connected Onyx8 in one tap and lists the desk steps
   expect(config.buses.click.channels).toEqual([2, 3]);
   expect(screen.getByText("Mackie Onyx8: backing on USB 1/2, click on USB 3/4.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Mixer steps" }));
-  expect(screen.getByRole("region", { name: "Mackie Onyx8 setup" }).textContent).toContain("leave its main L-R assign off");
+  expect(screen.getByRole("region", { name: "Mackie Onyx8 setup" }).textContent).toContain("Turn that strip's level knob fully down");
 });

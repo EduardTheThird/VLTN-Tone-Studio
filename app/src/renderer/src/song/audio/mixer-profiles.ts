@@ -5,11 +5,15 @@ import { BUS_NAMES, type Bus, type BusName, type OutputConfig, type OutputDevice
  * offer the routing that suits it in one tap: backing tracks on one USB return, the click on the other, and a setup sheet that says
  * what to do on the desk. The same profile names the mixer's USB inputs for meters and show recording.
  *
- * Mackie Onyx8 (manual, front and rear panel items 38 and 39, and technical specifications): USB 2.0, eight inputs to the computer and
- * two stereo returns, USB 1/2 and USB 3/4, at 24-bit 44.1, 48 or 96 kHz. A return plays through a channel strip whose USB switch is
- * engaged in place of that strip's own input; there is no dedicated USB return. One post-fader Aux/Mon send per channel feeds the
- * monitor outputs. The mixer has no MIDI. On macOS it runs on the class-compliant driver. Its Bluetooth input appears as a separate
- * two-channel output named "Onyx"; that is a way to stream into the mixer, not the USB interface, so it is never matched.
+ * Mackie Onyx8 (Onyx Series manual, items 23, 26, 28, 29, 32 and 52, and technical specifications): USB 2.0, eight inputs to the
+ * computer and two stereo returns, USB 1/2 and USB 3/4, at 24-bit 44.1, 48 or 96 kHz. A return plays through the stereo strip whose
+ * USB switch is engaged, in place of that strip's own input; there is no dedicated USB return. The Onyx8 has a level knob per strip
+ * (item 28) and no per-strip L-R assign switch (item 29 lists those for the Onyx12, 16 and 24 only), so a strip's level knob is the
+ * only thing that keeps it out of the main mix. The Aux Mon send is pre-fader (item 23): the level knob and pan do not change it, but
+ * the strip's mute does (item 26). So the click strip's level stays fully down, unmuted, with its Mon send up. The Main USB switch
+ * (item 52) puts the main mix on USB inputs 7/8. The mixer has no MIDI. On macOS it runs on the class-compliant driver. Its Bluetooth
+ * input appears as a separate two-channel output named "Onyx"; that is a way to stream into the mixer, not the USB interface, so it is
+ * never matched. None of this is checked on Eduard's desk yet (MIX-H1).
  */
 
 export interface MixerInput {
@@ -56,11 +60,13 @@ export const MIXER_PROFILES: readonly MixerProfile[] = [
     buses: { main: [0, 1], click: [2, 3] },
     returnNames: { 0: "USB 1/2", 2: "USB 3/4" },
     sheet: [
-      "Connect the Onyx8 to the Mac by USB and choose it as the Main device in Audio outputs.",
-      "Engage the USB 1/2 switch on the strip that should carry the backing tracks. Pan it hard left and right as a pair, and assign it to the main mix.",
-      "Engage the USB 3/4 switch on another strip for the click. Turn its fader up but leave its main L-R assign off, so the click never reaches the PA.",
-      "Raise the Aux/Mon send on the click strip and on the backing strip for your in-ear or headphone mix. The send is post-fader on this mixer.",
-      "Leave the Main USB send switch off unless you want to record the main mix on USB 1/2 instead of channels 1 and 2.",
+      "Lower the PA and your in-ears first. Connect the Onyx8 to the Mac by USB and choose it as the Main device in Audio outputs.",
+      "Engage the USB 1/2 switch on the strip that carries it, for the backing tracks. That strip now plays the USB return instead of its own input, so move anything plugged into it to a free strip. Turn its level knob up for the main mix.",
+      "Engage the USB 3/4 switch for the click. Turn that strip's level knob fully down and leave it unmuted: the Onyx8 has no L-R assign switch, so the level knob is what keeps the click out of the PA.",
+      "Raise the Mon send on the click strip, and on the backing strip if you want it in your ears. The Mon send is pre-fader, so it still carries the click with the level knob down. Muting the strip cuts its Mon send too.",
+      "Feed your in-ears from the Mon output. The headphone jack is a separate path, so don't take your in-ears from it.",
+      "Run the line check in My rig: hear the click in your ears, then confirm it is absent from both Main outputs, before you raise the PA.",
+      "Leave the Main USB send switch off unless you want to record the main mix: engaged, it puts the mix on USB inputs 7/8 in place of strip 7/8.",
       "Don't choose the output named \"Onyx\": that is the mixer's Bluetooth input, not its USB interface.",
     ],
   },
