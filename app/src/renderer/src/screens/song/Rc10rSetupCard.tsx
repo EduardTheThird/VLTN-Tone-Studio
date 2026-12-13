@@ -49,7 +49,8 @@ export function rc10rSummary({ choice, drums }: Pick<Rc10rSetupState, "choice" |
 
 /** The pedal transfer state in words: what to do next, not the internal status name. */
 export function transferText(transfer: Rc10rSetupState["transfer"]): string {
-  if (transfer === "Transfer confirmed") return "Rhythm transferred and confirmed on the pedal";
+  // Confirming records which phrase memory and User rhythm you set on the pedal; nobody has listened to it from here.
+  if (transfer === "Transfer confirmed") return "Rhythm transferred and marked by you on the pedal. Play it once to hear it";
   if (transfer === "Needs export") return "Export the rhythm, then confirm it on the pedal";
   return "Confirm the transferred rhythm on the pedal";
 }

@@ -102,7 +102,7 @@ it("calls a song that plays its own drums a choice, not a fault", () => {
 it("words the transfer state as the next step", () => {
   expect(transferText("Needs export")).toBe("Export the rhythm, then confirm it on the pedal");
   expect(transferText("Needs transfer confirmation")).toBe("Confirm the transferred rhythm on the pedal");
-  expect(transferText("Transfer confirmed")).toBe("Rhythm transferred and confirmed on the pedal");
+  expect(transferText("Transfer confirmed")).toBe("Rhythm transferred and marked by you on the pedal. Play it once to hear it");
 });
 
 it("marks a missing break assignment and opens the controls from the fix button", () => {
