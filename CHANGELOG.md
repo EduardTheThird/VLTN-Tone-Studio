@@ -27,6 +27,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Fixed
 
+- In stage mode, **Pause** needs a 0.6 s hold or a second press while a song plays, like **Stop playback**. A single brush used to pause the song, which runs the same stop as Stop: stop cues go out, a join is cancelled and pedal drums need a restart.
 - The **Mackie Onyx8** mixer steps no longer tell you to turn the click strip up and switch off its L-R assign. The Onyx8 has level knobs and no L-R assign switch, and its Mon send is pre-fader, so the steps now keep the click strip's level knob fully down and unmuted with its Mon send up, warn that a USB switch replaces that strip's own input, and say that the Main USB switch records the mix on USB 7/8. Check this on your desk before trusting it.
 - With a private click, the **line check** asks two questions: whether you hear the click in your ears, and whether it is absent from both Main outputs (**PA silent** or **PA played it**). **Verify for show** warns until the second one is marked silent, and reports an error when the PA played it.
 - **Check playlist** and **Verify for show** no longer warn that songs using RC-10R drums will play their fallback while the playlist is stopped and Send cues is on for the selected output.

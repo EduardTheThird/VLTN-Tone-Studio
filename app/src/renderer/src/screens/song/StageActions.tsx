@@ -7,7 +7,10 @@ import { useSession, type PerformanceSession } from "@/song/performance/session"
 import { HoldButton } from "./HoldButton";
 import { PreparePedalsButton } from "./PreparePedalsButton";
 
-/** The actions that are live in stage mode, at touch size: play, loop, next section and, before the song starts, Prepare pedals. Stop and Panic are at the right. */
+/**
+ * The actions that are live in stage mode, at touch size: play, loop, next section and, before the song starts, Prepare pedals. Stop and
+ * Panic are at the right. While a song plays, Pause needs a hold or a second press, like Stop: both end the song the same way.
+ */
 export function StageActions({ session }: { session: PerformanceSession }) {
   const library = useSongLibrary();
   const player = useSession(session, (s) => s.player);
@@ -25,13 +28,20 @@ export function StageActions({ session }: { session: PerformanceSession }) {
   const looping = !!current && (live.loop === current.id || (current.mode === "loop" && !live.released.includes(current.id)));
   return (
     <div aria-label="Stage actions" className="flex shrink-0 flex-wrap items-center gap-3 [&_button]:min-h-14 [&_button]:text-lg">
-      <Button
-        className="min-w-36"
-        disabled={!starting && (!player || !!parseError || library.busy)}
-        onClick={() => (starting ? session.cancelStart() : playing ? session.pause() : session.startPlayback())}
-      >
-        {starting ? "Cancel start" : playing ? "Pause" : queued && library.queue.length > 1 ? "Play playlist" : "Play song"}
-      </Button>
+      {playing && !starting ? (
+        // Pause runs the same stop as Stop playback (stop cues, a drum restart, a cancelled join), so a brush must not do it.
+        <HoldButton className="min-w-36" tone="neutral" armedLabel="Press again to pause" onConfirm={session.pause}>
+          Pause
+        </HoldButton>
+      ) : (
+        <Button
+          className="min-w-36"
+          disabled={!starting && (!player || !!parseError || library.busy)}
+          onClick={() => (starting ? session.cancelStart() : session.startPlayback())}
+        >
+          {starting ? "Cancel start" : queued && library.queue.length > 1 ? "Play playlist" : "Play song"}
+        </Button>
+      )}
       <Button
         variant="outline"
         aria-pressed={looping}

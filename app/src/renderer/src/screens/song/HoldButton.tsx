@@ -11,11 +11,16 @@ export function HoldButton({
   armedLabel,
   onConfirm,
   className,
+  tone = "danger",
+  disabled,
 }: {
   children: ReactNode;
   armedLabel: string;
   onConfirm: () => void;
   className?: string;
+  /** Danger for Stop and Panic; neutral for an action that is ordinary once confirmed, such as Pause */
+  tone?: "danger" | "neutral";
+  disabled?: boolean;
 }) {
   const gate = useRef(new FollowerGate());
   const [armed, setArmed] = useState(false);
@@ -67,7 +72,8 @@ export function HoldButton({
       variant="outline"
       data-armed={armed || undefined}
       data-holding={holding || undefined}
-      className={`relative min-h-14 overflow-hidden text-lg font-semibold shadow-[0_0_0_2px_currentColor] hover:shadow-[0_0_0_2px_currentColor] ${armed ? "text-led-warn" : "text-led-fault"} ${className ?? ""}`}
+      disabled={disabled}
+      className={`relative min-h-14 overflow-hidden text-lg font-semibold shadow-[0_0_0_2px_currentColor] hover:shadow-[0_0_0_2px_currentColor] ${armed ? "text-led-warn" : tone === "danger" ? "text-led-fault" : ""} ${className ?? ""}`}
       onPointerDown={pressDown}
       onPointerUp={release}
       onPointerLeave={release}

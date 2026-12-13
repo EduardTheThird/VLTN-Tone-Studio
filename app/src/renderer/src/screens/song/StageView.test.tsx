@@ -198,6 +198,31 @@ it("takes two presses to stop: the first only arms the button", () => {
   expect(session.pause).toHaveBeenCalledTimes(1);
 });
 
+it("takes a hold or two presses to pause while playing, and one tap to play", () => {
+  const session = fakeSession({ playing: true });
+  mount(session);
+  fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+  expect(session.pause).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Press again to pause" }));
+  expect(session.pause).toHaveBeenCalledTimes(1);
+  cleanup();
+  const stopped = fakeSession();
+  mount(stopped);
+  fireEvent.click(screen.getByRole("button", { name: "Play song" }));
+  expect(stopped.startPlayback).toHaveBeenCalledTimes(1);
+  expect(stopped.pause).not.toHaveBeenCalled();
+});
+
+it("lets a pause arming lapse, so a stray tap later does not pause", () => {
+  vi.useFakeTimers();
+  const session = fakeSession({ playing: true });
+  mount(session);
+  fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+  act(() => void vi.advanceTimersByTime(700));
+  fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+  expect(session.pause).not.toHaveBeenCalled();
+});
+
 it("lets the arming lapse after 0.6 s", () => {
   vi.useFakeTimers();
   const session = fakeSession({ playing: true });

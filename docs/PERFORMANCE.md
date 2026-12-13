@@ -260,7 +260,7 @@ Open **Rehearsal ranges** in the This song view to save a named range in seconds
 Prepare the song or set, arm MIDI if it uses cues, and choose **Enter stage mode**.
 
 - Large lyrics, a status strip (section, bars left, what is next) and a timeline. Setup, the mixer and seeking are locked. A song without lyrics or chords shows its road map instead: one block per section, sized by its length, with the current section filled and the next one outlined.
-- **Play/Pause** is always there. **Stop playback** and **Panic / stop MIDI** need a 0.6 s hold or a second press. The button fills from left to right while you hold it.
+- **Play/Pause** is always there. Play starts with one tap. While a song plays, **Pause**, **Stop playback** and **Panic / stop MIDI** need a 0.6 s hold or a second press, because a pause stops the song the same way Stop does. The button fills from left to right while you hold it.
 - **Panic / stop MIDI** pauses, clears queued MIDI, disarms and turns Send cues off.
 - Stage mode does not arm MIDI or change the BPM. It stays on across playlist songs.
 - **Audio ready** means the song can play without cues, MIDI clock, timecode or a tempo send. For songs that use MIDI, **No MIDI** asks for the assigned output and **Cues off** means it is connected but disarmed.
