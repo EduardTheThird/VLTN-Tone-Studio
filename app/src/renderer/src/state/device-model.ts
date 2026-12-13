@@ -116,10 +116,16 @@ export function slotLabel(device: DeviceKey | null, slot: number): string {
   return profileOrDefault(device).slotLabel(slot);
 }
 
-/** The name the pedal gives a slot without a user preset. Unknown model: any supported model's default name counts. */
+/**
+ * The name the pedal gives a slot without a user preset, or the name of its blank patch. Unknown model: any supported
+ * model's names count.
+ */
 export function isEmptySlotName(name: string, device: DeviceKey | null): boolean {
   const n = name.trim();
-  return (device ? [device] : SUPPORTED_DEVICE_KEYS).some((k) => profileFor(k).emptyName === n);
+  return (device ? [device] : SUPPORTED_DEVICE_KEYS).some((k) => {
+    const profile = profileFor(k);
+    return profile.emptyName === n || profile.blankName === n;
+  });
 }
 
 export function isGp5Family(device: DeviceKey): device is Gp5FamilyKey {
