@@ -27,6 +27,8 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Fixed
 
+- The **Mackie Onyx8** mixer steps no longer tell you to turn the click strip up and switch off its L-R assign. The Onyx8 has level knobs and no L-R assign switch, and its Mon send is pre-fader, so the steps now keep the click strip's level knob fully down and unmuted with its Mon send up, warn that a USB switch replaces that strip's own input, and say that the Main USB switch records the mix on USB 7/8. Check this on your desk before trusting it.
+- With a private click, the **line check** asks two questions: whether you hear the click in your ears, and whether it is absent from both Main outputs (**PA silent** or **PA played it**). **Verify for show** warns until the second one is marked silent, and reports an error when the PA played it.
 - **Check playlist** and **Verify for show** no longer warn that songs using RC-10R drums will play their fallback while the playlist is stopped and Send cues is on for the selected output.
 - On the GP-180, slots holding the pedal's blank patch ("It's GP-180") now count as empty: **Arrange in slots** suggests the first run of them instead of slot 001, write pickers start at an empty slot, and restores no longer count them as presets. Clearing a GP-180 slot still writes the init patch.
 - When **Learn key** or **Learn MIDI** finds the key or message already bound, the message now names the action that uses it, not only the key.

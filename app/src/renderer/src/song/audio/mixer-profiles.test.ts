@@ -30,6 +30,28 @@ describe("mixer profiles", () => {
   });
 });
 
+describe("Onyx8 setup sheet", () => {
+  // The Onyx8 has level knobs and no L-R assign switch, and its Mon send is pre-fader (manual items 23, 28, 29). A sheet that says to
+  // turn the click strip up and deselect its assign would put the click in the PA.
+  const sheet = mixerProfileFor("Onyx8")!.sheet.join("\n");
+
+  it("keeps the click strip's level down and feeds the ears from the pre-fader Mon send", () => {
+    expect(sheet).toContain("level knob fully down");
+    expect(sheet).toContain("leave it unmuted");
+    expect(sheet).toContain("The Mon send is pre-fader");
+    expect(sheet).toContain("absent from both Main outputs");
+  });
+
+  it("names no control the Onyx8 lacks and no post-fader send", () => {
+    expect(sheet).not.toMatch(/fader up|L-R assign off|assign off|post-fader/i);
+  });
+
+  it("warns that a USB switch replaces the strip's own input and records the mix on 7/8", () => {
+    expect(sheet).toContain("instead of its own input");
+    expect(sheet).toContain("USB inputs 7/8");
+  });
+});
+
 describe("mixerRouteIssues", () => {
   const profile = mixerProfileFor("Onyx8")!;
   const ready = applyMixerPreset(DEFAULT_OUTPUTS, onyx, profile);

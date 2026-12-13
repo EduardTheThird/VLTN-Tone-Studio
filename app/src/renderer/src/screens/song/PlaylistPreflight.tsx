@@ -19,7 +19,7 @@ import { useBluetooth } from "@/bluetooth/connection";
 import { useOutputSettings } from "@/song/audio/output-settings";
 import { listOutputDevices, separateClickPair } from "@/song/audio/outputs";
 import { mixerRouteIssues } from "@/song/audio/mixer-profiles";
-import { LINE_CHECK_FRESH_MS, readLineCheck } from "@/song/performance/line-check";
+import { lineCheckShowIssues, readLineCheck } from "@/song/performance/line-check";
 import { sharedPlaybackEngine } from "@/song/audio/playback-engine";
 import { isMetronomeMode, readGlobalMetronome } from "@/song/performance/rhythm";
 import { rememberedPort, sendCuesRemembered, useMidiConfiguration } from "@/song/performance/midi-configuration";
@@ -42,6 +42,7 @@ async function verifyRoutes(snapshot: Awaited<ReturnType<NonNullable<typeof host
   const errors: string[] = [];
   const outputs = useOutputSettings.getState().config;
   let audio = "Audio route is unverified.";
+  let privateClickInUse = false;
   try {
     const { router } = sharedPlaybackEngine();
     await router.apply(outputs);
@@ -66,6 +67,7 @@ async function verifyRoutes(snapshot: Awaited<ReturnType<NonNullable<typeof host
       return (isMetronomeMode(mode) ? mode : globalClick) !== "off" || songCountIn(song.settings, defaults).countInBars > 0;
     });
     if (usesClick && !outputs.clickDevice && !separateClickPair(outputs)) warnings.push("Click or count-in shares Main and will reach the PA if Main feeds it.");
+    privateClickInUse = usesClick && (!!outputs.clickDevice || separateClickPair(outputs));
     // A known mixer gets its own checks: plugged in, opened with all its outputs, the click on its own return, never its Bluetooth input.
     const mixer = mixerRouteIssues({ devices: (await listOutputDevices()) ?? [], config: outputs, outputChannels: router.channels, usesClick });
     for (const issue of mixer) {
@@ -77,8 +79,9 @@ async function verifyRoutes(snapshot: Awaited<ReturnType<NonNullable<typeof host
   }
   // The line check is the only proof that sound and pedal messages reach the room, so a show check names a missing or stale one.
   const line = readLineCheck(globalThis.localStorage ?? null);
-  if (!line || Date.now() - Date.parse(line.at) > LINE_CHECK_FRESH_MS) warnings.push("No line check in the last 12 hours. Run it from My rig at soundcheck.");
-  else if (Object.values(line.results).includes("missing")) warnings.push("The last line check had steps you did not hear. Fix them and run it again.");
+  const lineIssues = lineCheckShowIssues(line, Date.now(), privateClickInUse);
+  errors.push(...lineIssues.errors);
+  warnings.push(...lineIssues.warnings);
   let midi = "No MIDI output configured.";
   const selected = useMidiConfiguration.getState().output;
   if (selected) {

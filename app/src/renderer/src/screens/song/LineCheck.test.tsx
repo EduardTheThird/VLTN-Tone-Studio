@@ -52,3 +52,21 @@ it("plays numbered beeps per output, starts and stops the RC-10R, and keeps what
   expect(screen.getByText(/not heard: Main right/)).toBeTruthy();
   expect(localStorage.getItem("vltn.performance.line-check.v1")).toContain("missing");
 });
+
+it("asks separately whether a private click reached the PA", async () => {
+  const { useOutputSettings } = await import("@/song/audio/output-settings");
+  const { DEFAULT_OUTPUTS } = await import("@/song/audio/outputs");
+  useOutputSettings.getState().update({ ...DEFAULT_OUTPUTS, buses: { ...DEFAULT_OUTPUTS.buses, click: { channels: [2, 3], gain: 1 } } });
+  const { identify } = fixture();
+  fireEvent.click(screen.getByRole("button", { name: "Start line check" }));
+  expect(screen.getByText("Click on the PA")).toBeTruthy();
+  fireEvent.click(screen.getAllByRole("button", { name: "Play" })[3]);
+  expect(identify).toHaveBeenLastCalledWith("click", "both", 3);
+  fireEvent.click(screen.getByRole("button", { name: "Heard Click" }));
+  fireEvent.click(screen.getByRole("button", { name: "Heard Click on the PA" }));
+  expect(screen.getByRole("button", { name: "Heard Click on the PA" }).textContent).toBe("PA played it");
+  expect(screen.getByText(/the click reached the PA/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Missing Click on the PA" }));
+  expect(screen.getByRole("button", { name: "Missing Click on the PA" }).textContent).toBe("PA silent");
+  useOutputSettings.getState().update(DEFAULT_OUTPUTS);
+});
