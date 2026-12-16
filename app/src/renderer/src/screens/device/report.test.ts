@@ -46,3 +46,11 @@ describe("diagnostic report", () => {
     expect(report).toContain("Last Bluetooth error: No device");
   });
 });
+
+describe("diagnostic report endpoints (spec 247)", () => {
+  it("places the MIDI endpoints section after the visible ports", () => {
+    const report = buildReport({ ...base, endpoints: ["MIDI endpoints:", "  Web MIDI: available"] });
+    expect(report.indexOf("MIDI endpoints:")).toBeGreaterThan(report.indexOf("Visible MIDI ports:"));
+    expect(buildReport(base)).not.toContain("MIDI endpoints:");
+  });
+});

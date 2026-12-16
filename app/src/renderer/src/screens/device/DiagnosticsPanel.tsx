@@ -16,6 +16,7 @@ import { formatLogLine } from "@/state/midi-log";
 import { flushSessionLog } from "@/state/session-log";
 import { clock, diagnosticChecks, vendorApps, type Check, type CheckState } from "./guidance";
 import { buildReport } from "./report";
+import { endpointLines, readEndpoints } from "@/song/performance/midi-endpoints";
 import { MidiLog } from "./MidiLog";
 import { useBluetooth } from "@/bluetooth/connection";
 
@@ -75,6 +76,7 @@ export async function currentReport(checks: Check[]): Promise<string> {
     lastError: d.lastError,
     monitor: d.monitor ? getMidiLog() : null,
     logFolder: await host.log.folder().catch(() => null),
+    endpoints: endpointLines(await readEndpoints(navigator, isElectron), { portName: d.portName, replied: d.status === "connected" && d.mode === "webmidi" }),
   });
 }
 

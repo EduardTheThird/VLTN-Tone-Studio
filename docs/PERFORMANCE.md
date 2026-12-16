@@ -332,6 +332,7 @@ The chooser lists GP-150, GP-180 and Valeton devices, and any device with the st
 - A timed command more than 250 ms late is dropped and counted. The link stays open. Note-offs and the release of a switch press that went out are always sent.
 - A write that fails or takes over a second closes the link. It is not retried.
 - **Copy diagnostic report** and **Save log** include Bluetooth state and counters.
+- **Copy diagnostic report** also lists the MIDI ports the system shows: maker, state, which inputs and outputs pair up by name, ports that share a name, the MIDI and SysEx permission, and whether the pedal was heard on its port. **List MIDI ports** in a song's MIDI check shows the same list, with **Copy MIDI port list**. A port can be listed and still be held by another app.
 
 ### Hardware results
 
