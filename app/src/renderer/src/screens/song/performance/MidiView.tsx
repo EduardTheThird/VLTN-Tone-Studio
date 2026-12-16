@@ -1,12 +1,14 @@
 // The MIDI view: the song's readiness checks, MIDI health, the RC-10R cards, the rig tempo and rig table, and the cue setup.
 // Memoised: its handlers keep their identity (see use-stable-callback.ts), so it re-renders only when what it shows changes.
-import { memo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import type { LibrarySong } from "@shared/song-library";
 import { TIMELINE_DIVISIONS, TIMELINE_ID } from "@/song/performance/rig-tempo";
 import { pcmMemoryShape } from "@/song/audio/playback-pcm";
 import { useSong } from "@/song/store";
 import type { MidiFileOption } from "@/song/performance/smf";
-import type { PerformanceSession } from "@/song/performance/session";
+import { useSession, type PerformanceSession } from "@/song/performance/session";
+import { rc10rBenchLine, useBenchResults, type BenchResult } from "@/song/performance/bench-result";
+import { buildCueSheet } from "@/song/performance/cue-sheet";
 import type { Section } from "@/song/performance/sections";
 import { readOptions, readSettings, setSetting } from "@/song/performance/settings";
 import { songReadiness } from "@/song/performance/song-readiness";
@@ -31,6 +33,7 @@ import type { PerformanceCues } from "./use-performance-cues";
 import type { PerformanceLive } from "./use-performance-session";
 
 const RC10R_ID = "boss-rc10r";
+const NO_RESULTS: BenchResult[] = [];
 
 export interface MidiViewProps {
   session: PerformanceSession;
@@ -83,6 +86,20 @@ export const MidiView = memo(function MidiView(props: MidiViewProps) {
   // Spec 198: the RC-10R cards only matter when the pedal is in My rig, the song has RC-10R cues, or the song chose pedal drums.
   const rc10rRelevant = pedalSettings.owned.includes(RC10R_ID) || hasRhythmCues || drumsChoice === "pedal" || drumsChoice === "both";
   const activeRoute = useOutputSettings((s) => s.activeRoute);
+  // Spec 222: the newest RC-10R bench result, against the cues as the bench would see them now. RC-10R cues are named by their own
+  // rhythm automation, so the sheet needs no pedal list here.
+  const benchResults = useBenchResults((s) => s.bySong[key] ?? NO_RESULTS);
+  const sessionCues = useSession(session, (s) => s.cues);
+  const sessionSections = useSession(session, (s) => s.sections);
+  const sessionBpm = useSession(session, (s) => s.bpm);
+  const bench = useMemo(() => {
+    if (!benchResults.length) return null;
+    const { sheet } = buildCueSheet({
+      song: props.songTitle, bpm: sessionBpm, beatsPerBar: props.beatsPerBar, firstBeatSec: props.firstBeat, clock: false,
+      clockFollowsBeats: false, cues: sessionCues, sections: sessionSections, pedals: [],
+    });
+    return rc10rBenchLine(benchResults, sheet);
+  }, [benchResults, sessionCues, sessionSections, sessionBpm, props.songTitle, props.beatsPerBar, props.firstBeat]);
   const readiness = songReadiness({
     route: activeRoute,
     hasCues: props.hasCues,
@@ -130,6 +147,7 @@ export const MidiView = memo(function MidiView(props: MidiViewProps) {
             choice: drumsChoice,
             drums,
             fallbackWhy: fallbackReason(drums, outputConnected),
+            bench,
             pedal: {
               readAt: pedalReading?.readAt ?? null,
               checks: rc10rSettingChecks(

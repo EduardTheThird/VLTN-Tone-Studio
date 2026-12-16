@@ -150,3 +150,15 @@ it("offers a read when the pedal's settings are unknown", () => {
   fireEvent.click(within(line("pedal-settings")).getByRole("button", { name: "Read the RC-10R…" }));
   expect(onReadPedal).toHaveBeenCalled();
 });
+
+it("shows the newest bench result as a note on the checklist, never as a step with a fix (spec 222)", () => {
+  show(ready({ bench: { ok: false, text: "Bench test no longer matches this song's cues (tested 16 Dec 2026, USB MIDI): the song's tempo or first beat changed since the test" } }));
+  expect(line("bench").dataset.ok).toBe("false");
+  expect(within(line("bench")).queryByRole("button")).toBeNull();
+  cleanup();
+  show(ready({ bench: { ok: true, text: "Bench test on 16 Dec 2026, USB MIDI: all 3 cues passed" } }));
+  expect(line("bench").dataset.ok).toBe("true");
+  cleanup();
+  show(ready({ bench: null }));
+  expect(line("bench")).toBeNull();
+});
