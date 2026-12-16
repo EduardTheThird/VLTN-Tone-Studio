@@ -45,12 +45,13 @@ import { overridesFor, type EntryOverride } from "@shared/entry-overrides";
 import { decodeTrack, encodeTrack } from "./codec/flac-client";
 import { storedBits } from "@shared/flac";
 import { migrateLyricsJob } from "./performance/lyrics-jobs";
-import { playerShapeFromOptions } from "./performance/song-shape";
+import { playerShapeFromOptions, type SongShape } from "./performance/song-shape";
 import { sharedPlaybackEngine } from "./audio/playback-engine";
 import { loudnessFromOptions, normalisingGain } from "./audio/loudness";
-import { applyPartChoices, defaultPartChoices, muteSilencedParts, partKeysOf, pedalFallbackOf, readPartChoices } from "./band/part-choice";
-import { mixDefaults } from "./tracks";
-import type { Mix } from "./stems/mix";
+import { applyPartChoices, defaultPartChoices, muteSilencedParts, partKeysOf, pedalFallbackOf, readPartChoices, type PartChoice } from "./band/part-choice";
+import { BUS_NAMES, type BusName } from "./audio/outputs";
+import { busDefaults, mixDefaults, orderedKeys } from "./tracks";
+import { stemGains, type Mix } from "./stems/mix";
 import { StemPlayer, yieldToMain } from "./stems/player";
 import { playableStems } from "./stems/playable";
 import { bandPlayback, extraKeysIn, loadExtras } from "./band/extras";
@@ -448,6 +449,15 @@ async function readIndex(): Promise<SongLibrary> {
  * play every track at once (the original drums under the generated ones, say) until the screen applied the mix.
  */
 export function applyPracticeMute(song: PreparedSong): void {
+  const { mix, tracks, drums, gain } = savedSongMix(song, song.player.names, !!useSongLibrary.getState().midiSession?.armed);
+  song.player.setMix(pedalDrumMix(effectiveMute(mix, practiceSet(usePracticeMute.getState().kinds), tracks), tracks, drums.plays === "pedal"), gain);
+}
+/**
+ * A saved song's mix as it plays: the saved volumes, pans and mutes over each track's own defaults, with the drums and bass choice
+ * applied and the drums resolved for `armed` (the pedal plays only when the song has RC-10R cues and the set is armed). `keys` are the
+ * tracks the player plays. The practice mute is not applied here; the caller adds it where it applies.
+ */
+function savedSongMix(song: { settings: Record<string, string>; tracks: Record<string, TrackInfo>; stems: Stems }, keys: readonly string[], armed: boolean) {
   const options = song.settings[":options"] ?? "";
   let saved: { mix?: Mix; partChoice?: unknown } | null = null;
   try {
@@ -455,21 +465,75 @@ export function applyPracticeMute(song: PreparedSong): void {
   } catch {
     /* unreadable options: every track plays at the default */
   }
-  const keys = partKeysOf(song.tracks, song.stems);
-  const choices = readPartChoices(saved?.partChoice, defaultPartChoices(null, keys));
+  const parts = partKeysOf(song.tracks, song.stems);
+  const choices = readPartChoices(saved?.partChoice, defaultPartChoices(null, parts));
   const base = { ...mixDefaults(song.tracks), ...(saved?.mix && typeof saved.mix === "object" ? saved.mix : {}) };
   // A prepared song's drums are decided as it is handed over: the pedal plays only when the song has RC-10R cues and the set is armed.
   const drums = resolveDrums({
     choice: choices.drums,
-    fallback: pedalFallbackOf(choices, keys.drums?.generated !== undefined),
+    fallback: pedalFallbackOf(choices, parts.drums?.generated !== undefined),
     hasRhythmCues: hasSavedPedalRhythm(song.settings),
-    armed: !!useSongLibrary.getState().midiSession?.armed,
+    armed,
   });
-  const mix = muteSilencedParts(saved?.partChoice === undefined ? applyPartChoices(base, choices, keys) : base, withResolvedDrums(choices, drums), keys);
-  const tracks = { keys: song.player.names, info: song.tracks, split: Object.keys(song.stems).length > 0, countsAs: readCountsAs(saved) };
+  const mix = muteSilencedParts(saved?.partChoice === undefined ? applyPartChoices(base, choices, parts) : base, withResolvedDrums(choices, drums), parts);
+  const tracks = { keys, info: song.tracks, split: Object.keys(song.stems).length > 0, countsAs: readCountsAs(saved) };
   const loudness = loudnessFromOptions(options);
   const gain = loudness.normalise && loudness.lufs !== null ? normalisingGain(loudness.lufs, loudness.peakDb) : 1;
-  song.player.setMix(pedalDrumMix(effectiveMute(mix, practiceSet(usePracticeMute.getState().kinds), tracks), tracks, drums.plays === "pedal"), gain);
+  return { mix, tracks, drums, drumChoice: parts.drums ? choices.drums : null, gain, saved };
+}
+
+/** A saved song as the emergency tracks render it (spec 231). See loadSongForExport. */
+export interface ExportSong {
+  title: string;
+  settings: Record<string, string>;
+  /** Every track the player plays, rendered at the song's speed and pitch */
+  stems: Record<string, PcmAudio>;
+  /** Each track's mixer name and bus */
+  routes: { key: string; name: string; bus: BusName }[];
+  gains: Record<string, number>;
+  pans: Record<string, number | undefined>;
+  rate: number;
+  shape: SongShape;
+  gain: number;
+  /** What the drums play with no pedal, and what the song chose; null when the song has no drums part */
+  drums: { plays: "original" | "generated" | "both"; choice: PartChoice } | null;
+}
+
+/**
+ * Loads a saved song for the emergency tracks: its tracks rendered at its speed and pitch, each track's gain after its mutes and part
+ * choices, its pans and buses, its trims, fades and loudness gain. The drums are what the song plays with the pedal not armed, since a
+ * spare player has no pedal; the practice mute is a rehearsal setting and is not applied. Throws when any of its audio is missing. The
+ * open song, its screen and the player are not touched, and nothing is played.
+ */
+export async function loadSongForExport(id: string): Promise<ExportSong> {
+  const loaded = await fetchSong(await api().index(), id);
+  if (loaded.skipped.length) throw new Error(`Missing or damaged audio: ${loaded.skipped.join(", ")}.`);
+  const options = loaded.settings[":options"] ?? "";
+  const speed = speedFromOptions(options);
+  const extras = parseExtrasOptions(options);
+  // The live variants of a generated part play only at moments the performer picks, so the file has the part as it is saved.
+  const playable = bandPlayback(playableStems(loaded.stems, loaded.source.audio, extraKeysIn(extras)), extras, {}, false);
+  const stems = isPlainSpeed(speed) ? playable.stems : await new RenderQueue().render(playable.stems, speed);
+  if (!stems) throw new Error("The song's speed and pitch could not be rendered.");
+  const names = orderedKeys(Object.keys(stems).filter((key) => stems[key]));
+  const { mix, drums, drumChoice, gain, saved } = savedSongMix(loaded, names, false);
+  const savedBuses = (saved as { trackBuses?: unknown } | null)?.trackBuses;
+  const buses: Partial<Record<string, BusName>> = { ...busDefaults(loaded.tracks) };
+  if (savedBuses && typeof savedBuses === "object") {
+    for (const [key, bus] of Object.entries(savedBuses)) if ((BUS_NAMES as readonly unknown[]).includes(bus)) buses[key] = bus as BusName;
+  }
+  return {
+    title: loaded.title,
+    settings: loaded.settings,
+    stems: stems as Record<string, PcmAudio>,
+    routes: names.map((key) => ({ key, name: loaded.tracks[key]?.name ?? key, bus: buses[playable.tracks[key]?.track ?? key] ?? "main" })),
+    gains: stemGains(mix, names),
+    pans: Object.fromEntries(names.map((key) => [key, mix[key]?.pan])),
+    rate: speed.rate,
+    shape: playerShapeFromOptions(options),
+    gain,
+    drums: drumChoice && drums.plays !== "pedal" ? { plays: drums.plays, choice: drumChoice } : null,
+  };
 }
 const api = () => {
   if (!host.song.library) throw new Error("Saved songs are available in the desktop app.");

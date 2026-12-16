@@ -64,4 +64,24 @@ export const songApi: SongHostApi = {
     for (const f of files) await invoke("song:writeFile", f.name, f.bytes);
     return where;
   },
+  async saveFolder(folder, names, title, next) {
+    const parent = await invoke<string | null>("song:pickFolder", title);
+    if (!parent) return null;
+    await invoke("song:startFolder", folder);
+    try {
+      for (let i = 0; i < names.length; i++) {
+        const bytes = await next(i);
+        if (!bytes) {
+          await invoke("song:dropFolder");
+          return null;
+        }
+        await invoke("song:writeFile", names[i], bytes);
+      }
+    } catch (e) {
+      // The half-written folder goes; if it cannot be removed it keeps its "(incomplete)" name.
+      await invoke("song:dropFolder").catch(() => undefined);
+      throw e;
+    }
+    return invoke<string>("song:finishFolder");
+  },
 };

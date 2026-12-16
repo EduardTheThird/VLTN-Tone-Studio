@@ -2,7 +2,7 @@ import { sharePlaybackPcm } from "./audio/playback-pcm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyLibrary, type LibrarySong } from "@shared/song-library";
 import { useSong } from "./store";
-import { acceptUpgradedSong, applyPracticeMute, loadSongAudio, useSongLibrary, type PreparedSong } from "./library";
+import { acceptUpgradedSong, applyPracticeMute, loadSongAudio, loadSongForExport, useSongLibrary, type PreparedSong } from "./library";
 import { usePracticeMute } from "./performance/practice-mute";
 import { clearSettingsCache, flushSettings, getSetting, performanceKey, setSetting } from "./performance/settings";
 import { useNav } from "@/state/nav";
@@ -70,6 +70,25 @@ it("loads a saved song's audio for an analysis without opening it or changing th
   expect(useSong.getState().source).toBeNull();
   expect(useSong.getState().stems).toBeNull();
   expect(useNav.getState().param).not.toBe("performance");
+});
+
+it("loads a saved song for the emergency tracks with its mutes, buses and trims, and refuses missing audio", async () => {
+  const tracks = [...saved.audio, { ...saved.audio[1], name: "Click", file: "click.flac", kind: "user" as const, bus: "click" as const }];
+  const options = JSON.stringify({ mix: { guitar: { volume: 0.5, mute: false, solo: false, pan: -0.5 } }, trimStart: 1, fadeOut: 2, trackBuses: { guitar: "aux1" } });
+  api.index.mockResolvedValue({ ...emptyLibrary(), songs: [{ ...saved, audio: tracks, settings: { ...saved.settings, ":options": options } }] });
+  api.audioUrls.mockResolvedValue({ source: "app://l/source.flac", guitar: "app://l/guitar.flac", Click: "app://l/click.flac" });
+  const song = await loadSongForExport(saved.id);
+  expect(song.title).toBe("Saved song");
+  expect(song.shape).toMatchObject({ trimStart: 1, fadeOut: 2 });
+  expect(song.gains.guitar).toBe(0.5);
+  expect(song.pans.guitar).toBe(-0.5);
+  expect(song.routes.find((route) => route.key === "guitar")?.bus).toBe("aux1");
+  expect(song.routes.find((route) => route.name === "Click")?.bus).toBe("click");
+  expect(useSong.getState().source).toBeNull();
+  codec.decodeTrack.mockRejectedValueOnce(new Error("damaged"));
+  api.index.mockResolvedValue({ ...emptyLibrary(), songs: [saved] });
+  api.audioUrls.mockResolvedValue({ source: "app://l/source.flac", guitar: "app://l/guitar.flac" });
+  await expect(loadSongForExport(saved.id)).rejects.toThrow("Missing or damaged audio");
 });
 
 it("bounds decoder heaps while preserving track order and continuing after one track fails", async () => {
