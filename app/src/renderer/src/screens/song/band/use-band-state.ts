@@ -19,6 +19,7 @@ import type { BandNotes } from "@/song/band/stored-notes";
 import { useSongSettingsRevision } from "@/song/performance/use-song-settings";
 import { useBandRefreshStatus } from "@/song/band/refresh";
 import { readOptions } from "@/song/performance/settings";
+import { readNoThird } from "@/song/performance/key";
 import { useSongLibrary } from "@/song/library";
 import { bandAudioId } from "@/song/band/dependencies";
 import { chartChordEvents } from "@/song/band/harmony";
@@ -180,9 +181,11 @@ export function useBandState({
       check.cancel();
     };
   }, [checkingDrumPattern, drumsStem, source, grid, typedTempo, bpm, firstBeat, beats, songEnd, plans, songKey]);
+  // A song marked with no clear third plays its detected triads as power chords; the strip shows the harmony the parts are written from.
+  const noThird = useMemo(() => readNoThird(readOptions<Record<string, unknown>>(songKey, {})), [songKey, settingsVersion]);
   const harmony = useMemo<ChordAtBeat[]>(
-    () => (grid ? bandHarmony({ grid, cues, chords, songEnd, settings, bassLine }, plans) : []),
-    [grid, cues, chords, songEnd, settings, bassLine, plans],
+    () => (grid ? bandHarmony({ grid, cues, chords, songEnd, settings, bassLine, noThird }, plans) : []),
+    [grid, cues, chords, songEnd, settings, bassLine, plans, noThird],
   );
   const libraryBusy = useSongLibrary((state) => state.busy);
   const busy = work !== null;

@@ -34,7 +34,7 @@ Related guides: [song library](SONG-LIBRARY.md) (saving, playlists, backups), [M
 ### Key and sections
 
 - The analysis estimates the major or minor key. **Key override** saves a correction. The key only changes how chords are shown.
-- Tick **No clear third** when you hear only the root and fifth, as in a song on power chords. The key is then named by its tonic alone, such as **F#, no clear third**, and the solo scale stops taking a major or minor side. When the analysis could not tell a major third from a minor one, the key panel says so.
+- Tick **No clear third** when you hear only the root and fifth, as in a song on power chords. The key is then named by its tonic alone, such as **F#, no clear third**, and the solo scale stops taking a major or minor side. When the analysis could not tell a major third from a minor one, the key panel says so. The generated bass and keys follow the mark the next time you **Generate**: a detected major or minor chord plays as a power chord, and a bass figure plays the fifth where it would have guessed a third from the key. A chord you wrote in the chart keeps its third.
 - Sections are suggested on the bar lines: intro, verse, chorus, bridge, solo and outro. Name and edit them in the section editor.
 - Each section has an end mode: **Continue**, **Repeat once**, **Loop until released**, **Skip** or **Pause at end**.
 - Older songs have no suggested sections. Press **Analyse again** to get them.

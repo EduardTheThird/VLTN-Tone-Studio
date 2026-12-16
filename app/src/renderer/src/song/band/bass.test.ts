@@ -991,3 +991,22 @@ describe("how a section's bass meets the kick (spec 253)", () => {
     expect(inBar(notes, 1).every((note) => note.time >= 3)).toBe(true);
   });
 });
+
+describe("generateBass in a song with no clear third (spec 238)", () => {
+  it("plays a figure's third over a power chord as the fifth, where the key alone would have named a third", () => {
+    // B5 in F sharp minor: the key's scale puts D a third above B. With no clear third the figure plays the fifth, F sharp, instead.
+    const names = barsOf("B5", "B5", "B5", "B5", "B5", "B5", "B5", "B5");
+    const key = { start: 0, end: names.length * 0.5, tonic: 6, mode: "minor" as const };
+    const thirds = (keys: readonly (typeof key & { noThird?: true })[]) => {
+      let count = 0;
+      for (let seed = 1; seed <= 12; seed++) {
+        const plan = planFor(names.length, { style: "country", bassPart: "melodic", busy: 5, energy: 5, loud: 5 });
+        const notes = generateBass(gridOf(names.length), harmonyFor(names), [plan], settingsFor({ engine: 6 }), [], seed, undefined, undefined, keys);
+        count += notes.filter((note) => pc(note.pitch) === 2 || pc(note.pitch) === 3).length;
+      }
+      return count;
+    };
+    expect(thirds([key])).toBeGreaterThan(0);
+    expect(thirds([{ ...key, noThird: true }])).toBe(0);
+  });
+});

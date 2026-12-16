@@ -173,9 +173,9 @@ export function answerKick(notes: readonly BarNote[], light: ReadonlySet<number>
 
 /**
  * The pitch class a degree plays on a chord, or null for an approach, which depends on the next chord. A chord with no third or no seventh
- * takes the key's scale note a third or seventh above its root, and the fifth when no key is known.
+ * takes the key's scale note a third or seventh above its root, and the fifth when no key is known or the key has no clear third.
  */
-export function degreePitchClass(degree: Degree, chord: ParsedChord, key: Pick<BandKey, "tonic" | "mode"> | null): number | null {
+export function degreePitchClass(degree: Degree, chord: ParsedChord, key: Pick<BandKey, "tonic" | "mode" | "noThird"> | null): number | null {
   const fifth = pitchClass(chord.root + chordFifth(chord));
   const inKey = (...intervals: number[]): number | null => {
     if (!key) return null;
@@ -191,7 +191,9 @@ export function degreePitchClass(degree: Degree, chord: ParsedChord, key: Pick<B
       return fifth;
     case "3": {
       const own = THIRD[chord.quality];
-      return own !== null ? pitchClass(chord.root + own) : (inKey(3, 4) ?? fifth);
+      if (own !== null) return pitchClass(chord.root + own);
+      // In a song with no clear third, a chord without a third plays its fifth rather than a third guessed from the key (spec 254).
+      return key?.noThird ? fifth : (inKey(3, 4) ?? fifth);
     }
     case "7": {
       const own = SEVENTH[chord.seventh];
