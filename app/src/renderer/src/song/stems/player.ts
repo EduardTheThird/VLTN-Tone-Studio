@@ -155,6 +155,9 @@ function bufferSource(ctx: BaseAudioContext): AudioBufferSourceNode {
   return source;
 }
 
+/** A section call starts on the click beat whose song time is within this many seconds of its own. */
+const GUIDE_MATCH_S = 0.002;
+
 /** Stops and forgets every click in `clicks`: blips and drum samples alike. */
 function silence(clicks: Set<AudioScheduledSourceNode>): void {
   for (const source of clicks) {
@@ -253,6 +256,8 @@ export class StemPlayer {
   private clickLoading = new Set<number>();
   /** Your own samples for the "custom" sound: one for the downbeat and one for the other beats. A missing slot clicks as the blip. */
   private customBuffers: { down?: AudioBuffer; other?: AudioBuffer } = {};
+  /** The spoken section calls (spec 230): each plays on the click output at the click beat with the same song time. */
+  private guides: { time: number; buffer: AudioBuffer }[] = [];
   /** Told about every click as it is scheduled, so the MIDI click can send the same beat. See `setClickListener`. */
   private clickListener: ((click: ClickEvent) => void) | null = null;
   /** Called when playback stops or is cut, so a MIDI click can drop the clicks it has not sent yet. */
@@ -1106,6 +1111,42 @@ export class StemPlayer {
   }
 
   /**
+   * Hands over the spoken section calls: each one's audio and the song time of the click beat it starts on. Converted once, here. A call
+   * plays only while the song plays and the timeline reaches its beat, so a seek or a jump past the beat skips it. An empty list clears them.
+   */
+  setGuides(calls: readonly { time: number; audio: PcmAudio }[]): void {
+    const { ctx } = this.router.clickTarget();
+    this.guides = calls.flatMap(({ time, audio }) => {
+      if (!audio.channels.length || !audio.channels[0].length || !Number.isFinite(time)) return [];
+      const buffer = ctx.createBuffer(audio.channels.length, audio.channels[0].length, audio.sampleRate);
+      audio.channels.forEach((channel, index) => buffer.copyToChannel(channel as Float32Array<ArrayBuffer>, index));
+      return [{ time, buffer }];
+    });
+    if (this.playing && !this.next) {
+      this.stopMetronome();
+      this.startPlayingGrid();
+    }
+  }
+
+  /** One section call at `when` (a main-clock time), on the click output at the metronome's volume. */
+  private guide(when: number, buffer: AudioBuffer): void {
+    const { ctx, bus, localTime } = this.router.clickTarget();
+    const source = bufferSource(ctx);
+    source.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = Math.max(0, Math.min(1, this.metronome.volume));
+    source.connect(gain);
+    gain.connect(bus);
+    this.clicks.add(source);
+    source.onended = () => {
+      this.clicks.delete(source);
+      releaseSource(source);
+      gain.disconnect();
+    };
+    source.start(localTime(when));
+  }
+
+  /**
    * Sets who hears about each click (the MIDI click) and whether the built-in sound plays as well. With no listener every click sounds.
    * The listener is called when a click is scheduled, a little before it is due, and never at Play.
    */
@@ -1189,8 +1230,11 @@ export class StemPlayer {
     for (let beat = 0; beat < beats; beat++) this.click(when + beat * interval, beat % this.metronome.beats, this.countInClicks, this.sounds().countIn);
   }
 
-  /** Clicks on the grid along the current timeline, from where the timeline is now. Re-run by the timer, so a jump is followed. */
-  private startGrid(): void {
+  /**
+   * Clicks on the grid along the current timeline, from where the timeline is now. Re-run by the timer, so a jump is followed. With
+   * `clicks` false only the section calls play, on the beats the click would have played.
+   */
+  private startGrid(clicks = true): void {
     const { bpm, beats, grid } = this.metronome;
     if (!Number.isFinite(bpm) || bpm <= 0 || !Number.isInteger(beats) || beats < 1 || !this.segments.length) return;
     const firstBeat = this.firstBeat();
@@ -1200,7 +1244,12 @@ export class StemPlayer {
       const now = this.ctx.currentTime;
       const next = gridClicks(this.segments, cursor, now, now + 0.1, firstBeat, interval, grid);
       cursor = next.cursor;
-      for (const click of next.clicks) this.click(click.when, grid ? beatInBar(grid, click.beat) : click.beat % beats);
+      for (const click of next.clicks) {
+        if (clicks) this.click(click.when, grid ? beatInBar(grid, click.beat) : click.beat % beats);
+        if (!this.playing || !this.guides.length) continue;
+        const song = grid ? grid.beats[click.beat] : firstBeat + click.beat * interval;
+        for (const call of this.guides) if (Math.abs(call.time - song) < GUIDE_MATCH_S) this.guide(click.when, call.buffer);
+      }
     };
     fill();
     this.clickTimer = setInterval(fill, 25);
@@ -1208,8 +1257,9 @@ export class StemPlayer {
 
   /** While the song plays: the grid follows the song's timeline, so the bar phase survives pre-roll, seeks and jumps. */
   private startPlayingGrid(): void {
-    if (!clicksWhilePlaying(this.metronome.mode)) return;
-    this.startGrid();
+    const clicks = clicksWhilePlaying(this.metronome.mode);
+    if (!clicks && !this.guides.length) return;
+    this.startGrid(clicks);
   }
 
   /** While stopped: a grid that starts now, so a rehearsal keeps time without moving the song. */
@@ -1278,6 +1328,7 @@ export class StemPlayer {
     this.released = true;
     this.clickBuffers.clear();
     this.customBuffers = {};
+    this.guides = [];
     if (this.ownsEngine) await this.engine.close();
   }
 

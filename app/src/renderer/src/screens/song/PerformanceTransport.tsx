@@ -12,7 +12,7 @@ import { readCrossfade, writeCrossfade } from "@/song/performance/crossfade";
 import { CLICK_SOUNDS, isClickSound, isCountInSound, type ClickSounds, type ClickSoundsOwn } from "@/song/performance/click-sound";
 import { LEAD_IN_LIMITS, type LeadIn, type LeadInKey, type LeadInOwn } from "@/song/performance/lead-in";
 import { ClickSoundOptions } from "./ClickSoundOptions";
-import { ClickSampleSettings, useClickSampleSync } from "./ClickSampleSettings";
+import { ClickSampleSettings, SectionCallSettings, useClickSampleSync } from "./ClickSampleSettings";
 import { MidiClickSettingsView, useMidiClick } from "./MidiClickSettings";
 import { parseSeconds } from "./format";
 import { BeatIndicator } from "./BeatIndicator";
@@ -97,6 +97,9 @@ export interface MetronomeSettings {
   /** The global default sounds */
   soundDefaults: ClickSounds;
   onSoundDefaults: (value: ClickSounds) => void;
+  /** The song's spoken section calls on the click output (spec 230); the switch is shown only when it can be changed */
+  sectionCalls?: boolean;
+  onSectionCalls?: (on: boolean) => void;
 }
 
 const soundLabel = (id: string): string => CLICK_SOUNDS.find((sound) => sound.id === id)?.label ?? id;
@@ -342,6 +345,7 @@ export function PerformanceTransport({
               </select>
             </label>
             <ClickSampleSettings />
+            {metronome.onSectionCalls && <SectionCallSettings on={metronome.sectionCalls === true} onChange={metronome.onSectionCalls} />}
             <MidiClickSettingsView midi={midiClick} />
             <label className="block">
               Default sound{" "}

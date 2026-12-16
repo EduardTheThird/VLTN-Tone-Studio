@@ -88,6 +88,8 @@ export function PlayView({
             onSoundOwn: values.setSoundOwn,
             soundDefaults: values.soundDefaults,
             onSoundDefaults: values.setSoundDefault,
+            sectionCalls: values.sectionCalls,
+            onSectionCalls: values.setSectionCalls,
           }}
           onTap={live.tap}
           clockSource={{ choice: clockFollows, hasBeats: clockHasBeats, onChange: values.saveClockSource }}

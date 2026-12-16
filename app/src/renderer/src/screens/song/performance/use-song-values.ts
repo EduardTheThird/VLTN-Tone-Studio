@@ -94,6 +94,8 @@ export function useSongValues(song: PerformanceSong, sessionRef: RefObject<Perfo
   };
   // The metronome's and the count-in's sounds, the same way: a song's own value ("" uses the default) over a global default.
   const [soundOwn, setSoundOwn] = useState<ClickSoundsOwn>(() => ownClickSounds(options));
+  // Spoken section calls on the click output (spec 230), saved for each song and off until the performer turns them on.
+  const [sectionCalls, setSectionCalls] = useState(() => readOptions<{ sectionCalls?: unknown }>(key, {}).sectionCalls === true);
   const [soundDefaults, setSoundDefaults] = useState<ClickSounds>(readClickSoundDefaults);
   const sounds = useMemo(() => resolveClickSounds(soundOwn, soundDefaults), [soundOwn, soundDefaults]);
   const setSoundDefault = (next: ClickSounds) => {
@@ -233,6 +235,8 @@ export function useSongValues(song: PerformanceSong, sessionRef: RefObject<Perfo
     setLeadDefault,
     soundOwn,
     setSoundOwn,
+    sectionCalls,
+    setSectionCalls,
     soundDefaults,
     sounds,
     setSoundDefault,

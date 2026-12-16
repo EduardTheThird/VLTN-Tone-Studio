@@ -78,3 +78,19 @@ it("empties a slot, and leaves a saved file that no longer decodes empty with a 
   expect(restarted.getState().other).toBeNull();
   expect(restarted.getState().notice).toMatch(/Other beats/);
 });
+
+it("keeps a section call up to four seconds and finds it again after a restart", async () => {
+  const { api, decode } = fakes();
+  const store = createClickSampleStore({ api, decode });
+  await store.getState().set("guide-chorus", file("3.wav"));
+  expect(store.getState()["guide-chorus"]?.audio.channels[0]).toHaveLength(3000);
+  expect(store.getState().notice).toBe("");
+  await store.getState().set("guide-verse", file("5.wav"));
+  expect(store.getState()["guide-verse"]?.audio.channels[0]).toHaveLength(4000);
+  expect(store.getState().notice).toMatch(/Verse: 5\.wav is longer than 4 seconds/);
+  const restarted = createClickSampleStore({ api, decode });
+  await restarted.getState().load();
+  expect(restarted.getState()["guide-chorus"]?.name).toBe("3.wav");
+  expect(restarted.getState()["guide-verse"]?.audio.channels[0]).toHaveLength(4000);
+  expect(restarted.getState().down).toBeNull();
+});

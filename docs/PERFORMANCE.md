@@ -44,6 +44,7 @@ Related guides: [song library](SONG-LIBRARY.md) (saving, playlists, backups), [M
 - Pause on the first downbeat and choose **Set first beat here** to line up the click.
 - A count-in of one or two bars, a pre-roll and a start delay (up to 10 s) are set in **Metronome settings**. With a Band grid, the click follows its pulse times and bar accents. A 6/8 count-in uses two dotted-quarter pulses per bar.
 - **Sound** picks the click, sticks, hi-hat, kick and hat, or ride. **My samples** loads your own WAV, FLAC or MP3 (2 seconds at most).
+- **Section calls** in Metronome settings plays your own recorded word, such as "Chorus", one bar before each section with that name. Load one recording per kind (Intro, Verse, Pre-chorus, Chorus, Bridge, Solo, Outro; 4 seconds at most) and turn on **Spoken section calls for this song**. The calls play on the **Click** output at the metronome's level, so they stay as private as the click, and they play even with the metronome off. A section with no recording, or the song's first section, gets no call. A seek or a jump past the call's beat skips it.
 - **Send the click as MIDI** sends each beat as a drum note on channel 10, or the channel you choose. The MIDI click does not need **Send cues**.
 
 ### Audio outputs

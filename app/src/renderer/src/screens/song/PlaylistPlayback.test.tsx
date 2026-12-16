@@ -134,6 +134,7 @@ vi.mock("@/song/stems/player", () => ({
     setMix() {}
     setMetronome() {}
     setCustomClickSamples() {}
+    setGuides() {}
     setClickListener() {}
     async dispose() {
       this.isPlaying = false;

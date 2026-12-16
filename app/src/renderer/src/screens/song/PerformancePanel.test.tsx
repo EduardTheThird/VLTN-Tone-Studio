@@ -259,6 +259,7 @@ vi.mock("@/song/stems/player", () => ({
       this.duration = shape.trimEnd ?? 60;
     }
     setCustomClickSamples() {}
+    setGuides() {}
     setClickListener() {}
     async dispose() {}
     async play() {

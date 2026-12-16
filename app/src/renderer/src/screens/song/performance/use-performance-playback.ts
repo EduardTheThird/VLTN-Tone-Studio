@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useRef } from "react";
 import { defaultMix, mergeMix, type Mix } from "@/song/stems/mix";
 import { parseSections } from "@/song/performance/sections";
+import { sectionCalls as callsFor } from "@/song/performance/section-calls";
+import { useClickSamples } from "@/song/performance/click-samples";
+import type { PcmAudio } from "@/song/types";
 import { getSetting, readOptions, setSetting } from "@/song/performance/settings";
 import { playerShapeFromOptions } from "@/song/performance/song-shape";
 import { readTempoSource } from "@/song/performance/tempo-source";
@@ -21,7 +24,7 @@ import type { PerformanceLive } from "./use-performance-session";
 
 export function usePerformancePlayback(song: PerformanceSong, values: SongValues, mixState: PerformanceMixState, cues: PerformanceCues, live: PerformanceLive) {
   const { key, settingsVersion, tracks, stems, grid } = song;
-  const { bpm, tempoSource, beats, firstBeat, shift, capo, volume, metronome, lead, soundOwn, sounds, sectionList, chordChoice, loudness, shapeVersion } =
+  const { bpm, tempoSource, beats, firstBeat, shift, capo, volume, metronome, lead, soundOwn, sounds, sectionList, chordChoice, loudness, shapeVersion, sectionCalls } =
     values;
   const { mix, setMix, savedMix, partChoice, partChoiceNow, countsAs, setCountsAs, practiceKinds, trackBuses } = mixState;
   const { playingChoices, drums } = cues;
@@ -140,12 +143,13 @@ export function usePerformancePlayback(song: PerformanceSong, values: SongValues
           preRollBeats: lead.preRollBeats,
           startDelay: lead.startDelay,
           sections: sectionList,
+          sectionCalls,
         }),
       );
     } catch (e) {
       session.fail(e);
     }
-  }, [session, key, firstBeat, beats, shift, capo, clock, volume, mix, trackBuses, countsAs, partChoice, chordChoice, metronome, lead, soundOwn, sectionList]);
+  }, [session, key, firstBeat, beats, shift, capo, clock, volume, mix, trackBuses, countsAs, partChoice, chordChoice, metronome, lead, soundOwn, sectionList, sectionCalls]);
   useEffect(() => {
     player?.setMetronome({
       mode: metronome,
@@ -158,6 +162,23 @@ export function usePerformancePlayback(song: PerformanceSong, values: SongValues
       countInSound: sounds.countInSound,
     });
   }, [player, metronome, bpm, beats, grid, volume, firstBeat, sounds]);
+  // The spoken section calls ride the click output one bar before each section of a kind the performer recorded a call for.
+  const samples = useClickSamples();
+  useEffect(() => {
+    if (!player) return;
+    if (!sectionCalls) {
+      player.setGuides([]);
+      return;
+    }
+    const tempo = grid && grid.bpm > 0 ? grid.bpm : bpm;
+    const leadBeats = grid?.beatsPerBar ?? beats;
+    const guides: { time: number; audio: PcmAudio }[] = [];
+    for (const call of callsFor(sectionList, leadBeats, grid ?? undefined, firstBeat, 60 / tempo)) {
+      const audio = samples[call.kind]?.audio;
+      if (audio) guides.push({ time: call.time, audio });
+    }
+    player.setGuides(guides);
+  }, [player, sectionCalls, sectionList, grid, bpm, beats, firstBeat, samples]);
   // The song's trim, fades and end are read from its stored options, so a player always takes the song's own values.
   const playedShapeSignature = JSON.stringify(playerShapeFromOptions(getSetting(key, ":options")));
   useEffect(() => {

@@ -1373,3 +1373,56 @@ it("maps audio times onto the MIDI clock from the output timestamp, less the out
   expect(checkpoint.position).toBeCloseTo(player.position, 6);
   player.dispose();
 });
+
+describe("spoken section calls", () => {
+  const call = () => ({ sampleRate: 100, channels: [new Float32Array(50)] });
+  it("plays a call on its beat while the song plays, with the metronome off, and not while stopped", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("AudioContext", Context);
+    const player = new StemPlayer({ other: { sampleRate: 100, channels: [new Float32Array(1000)] } });
+    player.setMetronome({ mode: "off", bpm: 120, beats: 4, volume: 0.25 });
+    const audio = call();
+    player.setGuides([{ time: 0.5, audio }]);
+    const ctx = Context.instances[0];
+    const before = ctx.sources.length;
+    vi.advanceTimersByTime(1000);
+    expect(ctx.sources).toHaveLength(before);
+    await player.play();
+    const started = ctx.sources.length;
+    ctx.currentTime = 10.45;
+    vi.advanceTimersByTime(25);
+    const added = ctx.sources.slice(started);
+    expect(added).toHaveLength(1);
+    // Beat 1 of the song is at song second 0.5, which the timeline reaches at 10.52.
+    expect(added[0].start.mock.calls[0][0]).toBeCloseTo(10.52);
+    expect((added[0].buffer as unknown as { length: number }).length).toBe(50);
+    expect(ctx.oscillators).toHaveLength(0);
+    ctx.currentTime = 11.5;
+    vi.advanceTimersByTime(1000);
+    expect(ctx.sources).toHaveLength(started + 1);
+    await player.dispose();
+  });
+
+  it("skips a call whose beat a seek jumps past, and plays none after the calls are cleared", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("AudioContext", Context);
+    const player = new StemPlayer({ other: { sampleRate: 100, channels: [new Float32Array(1000)] } });
+    player.setMetronome({ mode: "playing", bpm: 120, beats: 4, volume: 0.25 });
+    player.setGuides([
+      { time: 1, audio: call() },
+      { time: 4, audio: call() },
+    ]);
+    await player.seek(2);
+    await player.play();
+    const ctx = Context.instances[0];
+    const started = ctx.sources.length;
+    ctx.currentTime = 11;
+    vi.advanceTimersByTime(1000);
+    expect(ctx.sources).toHaveLength(started);
+    player.setGuides([]);
+    ctx.currentTime = 12.5;
+    vi.advanceTimersByTime(2000);
+    expect(ctx.sources).toHaveLength(started);
+    await player.dispose();
+  });
+});
