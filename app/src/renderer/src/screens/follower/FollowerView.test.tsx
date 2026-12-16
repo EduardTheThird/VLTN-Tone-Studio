@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import type { AudienceModel } from "@shared/audience";
 import type { FollowerClient, FollowerState } from "./follower-client";
-import { FollowerView, lastSeen } from "./FollowerView";
+import { FollowerView, lastSeen, lostLabel, nextSection } from "./FollowerView";
 
 const MODEL: AudienceModel = {
   songKey: "G",
@@ -53,10 +53,32 @@ describe("lastSeen", () => {
   });
 });
 
+describe("nextSection", () => {
+  it("names the next section heading after the line, and nothing after the last", () => {
+    expect(nextSection(MODEL, 2)).toBe("Chorus");
+    expect(nextSection(MODEL, 0)).toBe("Verse 2");
+    expect(nextSection(MODEL, -1)).toBe("Verse 1");
+    expect(nextSection(MODEL, 3)).toBeNull();
+    expect(lostLabel(MODEL, 3)).toBe("Lost link · last seen Chorus");
+  });
+});
+
+describe("FollowerView next section", () => {
+  it("labels the next line when it starts a new section", () => {
+    render(<FollowerView client={client} state={state({ lost: { at: 13_000 } })} />);
+    expect(screen.getByText("Next: Chorus").className).toBe("follower-next-heading");
+  });
+
+  it("adds no label when the next line is in the same section", () => {
+    render(<FollowerView client={client} state={state({ lost: { at: 10_500 } })} />);
+    expect(screen.queryByText(/^Next:/)).toBeNull();
+  });
+});
+
 describe("FollowerView lost link", () => {
   it("says where the song was last seen and holds the line there", () => {
     render(<FollowerView client={client} state={state({ lost: { at: 13_000 }, message: "Lost the link to the performer." })} />);
-    expect(screen.getByRole("alert").textContent).toBe("Lost link · last seen Verse 2");
+    expect(screen.getByRole("alert").textContent).toBe("Lost link · last seen Verse 2 · next Chorus");
     expect(screen.getByText("More of verse two")).toBeTruthy();
     expect(screen.getByText("Chorus words").className).toBe("follower-next");
   });

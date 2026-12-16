@@ -50,3 +50,29 @@ it("follows the log as songs load and fails on a fault", () => {
   expect(screen.getByRole("status").textContent).toContain("Fail");
   expect(screen.getByRole("status").textContent).toContain("2 MIDI sends failed");
 });
+
+it("keeps the performer's choices for the run when the report is closed and opened again, and starts empty for a new run", () => {
+  let now = 1_000_000;
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+  resetShowLogForTests();
+  recordShow("start");
+  recordShowSong("song-1");
+  recordShow("play");
+  recordShow("stop");
+  const first = render(<RunSheet />);
+  fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "1" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "This run used" }), { target: { value: "pedal" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "What you heard in song 1" }), { target: { value: "clean" } });
+  first.unmount();
+  render(<RunSheet />);
+  expect(screen.getByRole("status").textContent).toContain("Pass");
+  expect((screen.getByRole("combobox", { name: "This run used" }) as HTMLSelectElement).value).toBe("pedal");
+  cleanup();
+  now += 5_000;
+  recordShow("start");
+  recordShowSong("song-2");
+  render(<RunSheet />);
+  expect((screen.getByRole("combobox", { name: "This run used" }) as HTMLSelectElement).value).toBe("");
+  expect((screen.getByRole("spinbutton") as HTMLInputElement).value).toBe("6");
+  clock.mockRestore();
+});

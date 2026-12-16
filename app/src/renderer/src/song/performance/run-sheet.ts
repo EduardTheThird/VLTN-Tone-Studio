@@ -142,3 +142,49 @@ export function runSheet(data: ShowLogData, input: RunSheetInput): string {
   if (!entries.length) lines.push("  No songs loaded since the app started.");
   return redact(lines.join("\n")) + "\n";
 }
+
+/** What the performer has chosen on the sheet so far, kept so leaving the show report does not lose it. */
+export interface RunDraft {
+  evidence: RunEvidence | null;
+  expectedSongs: number;
+  observations: Partial<Record<number, RunObservation>>;
+}
+
+const DRAFT_KEY = "vltn.run-sheet-draft.v1";
+const EVIDENCE_KINDS: readonly RunEvidence[] = ["simulator", "audio", "pedal"];
+
+/** Names the run the sheet is about: the log, and the last start in it. A new start is a new run, with an empty sheet. */
+export function runKey(data: ShowLogData): string {
+  let start: number | null = null;
+  for (const e of data.events) if (e.kind === "start") start = e.t;
+  return `${data.started}:${start ?? "none"}`;
+}
+
+/** The saved draft for this run, or null when none was saved or it was for another run. */
+export function loadRunDraft(key: string): RunDraft | null {
+  try {
+    const raw = JSON.parse(globalThis.localStorage?.getItem(DRAFT_KEY) ?? "null") as Record<string, unknown> | null;
+    if (!raw || typeof raw !== "object" || raw.key !== key) return null;
+    const evidence = EVIDENCE_KINDS.includes(raw.evidence as RunEvidence) ? (raw.evidence as RunEvidence) : null;
+    const expected = typeof raw.expectedSongs === "number" && Number.isSafeInteger(raw.expectedSongs) && raw.expectedSongs >= 1 && raw.expectedSongs <= 40 ? raw.expectedSongs : 6;
+    const observations: Partial<Record<number, RunObservation>> = {};
+    if (raw.observations && typeof raw.observations === "object") {
+      for (const [index, value] of Object.entries(raw.observations as Record<string, unknown>)) {
+        const n = Number(index);
+        if (Number.isSafeInteger(n) && n >= 1 && (value === "clean" || value === "problem")) observations[n] = value;
+      }
+    }
+    return { evidence, expectedSongs: expected, observations };
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps the draft for this run, replacing any older run's. A full or blocked store only loses the draft. */
+export function saveRunDraft(key: string, draft: RunDraft): void {
+  try {
+    globalThis.localStorage?.setItem(DRAFT_KEY, JSON.stringify({ key, ...draft }));
+  } catch {
+    // The sheet still works; it is only not kept.
+  }
+}

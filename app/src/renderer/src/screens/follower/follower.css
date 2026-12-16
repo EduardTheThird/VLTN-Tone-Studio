@@ -75,6 +75,13 @@ body,
   font-weight: 500;
 }
 
+.follower-next-heading {
+  margin: 0.8em 0 0;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  color: rgb(255 255 255 / 0.35);
+}
+
 .follower-heading {
   text-transform: uppercase;
   letter-spacing: 0.2em;
