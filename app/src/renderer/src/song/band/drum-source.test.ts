@@ -81,3 +81,23 @@ describe("cuesForDrums", () => {
     expect(cuesForDrums(cues, "generated", { plays: "generated", reason: "chosen" })).toBe(cues);
   });
 });
+
+describe("drums while the RC-10R may still be playing (spec 214)", () => {
+  const held = resolveDrums({ choice: "pedal", fallback: "generated", hasRhythmCues: true, armed: false, pedalUncertain: true });
+  it("holds the fallback silent until the performer says the pedal stopped", () => {
+    expect(held).toEqual({ plays: "generated", reason: "check-pedal", held: true });
+    expect(withResolvedDrums({ drums: "pedal", bass: "original" }, held)).toEqual({ drums: "pedal", bass: "original" });
+    expect(isFallback("pedal", held)).toBe(true);
+  });
+  it("lets armed cues drive the pedal, and leaves songs without pedal drums alone", () => {
+    expect(resolveDrums({ choice: "pedal", fallback: "generated", hasRhythmCues: true, armed: true, pedalUncertain: true })).toEqual({ plays: "pedal", reason: "pedal-ready" });
+    expect(resolveDrums({ choice: "pedal", fallback: "original", hasRhythmCues: false, armed: false, pedalUncertain: true })).toEqual({ plays: "original", reason: "no-cues" });
+    expect(resolveDrums({ choice: "generated", fallback: "generated", hasRhythmCues: true, armed: false, pedalUncertain: true })).toEqual({ plays: "generated", reason: "chosen" });
+  });
+  it("says why on the chip and in the reason", () => {
+    expect(fallbackReason(held, true)).toContain("may still be playing");
+    const chip = drumsChip("pedal", held, fallbackReason(held, true));
+    expect(chip).toMatchObject({ text: "Drums: off until the RC-10R is silent", tone: "warn" });
+    expect(chip.title).toContain("Generated drums stay off");
+  });
+});

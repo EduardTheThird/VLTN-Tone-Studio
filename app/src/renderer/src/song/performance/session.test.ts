@@ -11,6 +11,7 @@ import { parseChart } from "./chart";
 import { encodeMidiFile } from "./smf";
 import type { Section } from "./sections";
 import { useMidiDiagnostics } from "./midi-diagnostics";
+import { usePedalDrumsCheck } from "./pedal-drums-check";
 import { useOutputSettings } from "@/song/audio/output-settings";
 import { DEFAULT_OUTPUTS } from "@/song/audio/outputs";
 import { useNav } from "@/state/nav";
@@ -399,6 +400,7 @@ beforeEach(() => {
   mocks.schedules.length = 0;
   mocks.dropped.length = 0;
   useMidiConfiguration.setState({ sendCues: { on: false, outputId: "" } });
+  usePedalDrumsCheck.setState({ since: null });
 });
 afterEach(() => {
   vi.clearAllMocks();
@@ -2795,6 +2797,55 @@ describe("managed RC-10R preparation", () => {
       expect(session.state.playing).toBe(true);
       expect(session.state.rhythmRestart).toBe(false);
       expect(session.state.error).toBe("");
+    } finally {
+      session.pause();
+      unload();
+      session.dispose();
+    }
+  });
+  it("marks the RC-10R as possibly playing when cues drop mid-song, and clears it when cues drive the pedal again (spec 214)", async () => {
+    const { session, unload } = armedSession(output(), { cues: managed(chart) });
+    try {
+      session.setArmed(false);
+      expect(usePedalDrumsCheck.getState().since).toBeNull();
+      session.setArmed(true);
+      await session.play();
+      mocks.position = 10;
+      session.setArmed(false);
+      expect(session.state.playing).toBe(false);
+      expect(usePedalDrumsCheck.getState().since).not.toBeNull();
+      session.setArmed(true);
+      expect(session.armed).toBe(true);
+      expect(usePedalDrumsCheck.getState().since).toBeNull();
+    } finally {
+      session.pause();
+      unload();
+      session.dispose();
+    }
+  });
+  it("leaves the fallback drums free when cues drop before the pedal's rhythm started (spec 214)", async () => {
+    const late = chart.replace("[00:00]", "[00:20]");
+    const { session, unload } = armedSession(output(), { cues: managed(late) });
+    try {
+      await session.play();
+      mocks.position = 5;
+      session.setArmed(false);
+      expect(session.state.playing).toBe(false);
+      expect(usePedalDrumsCheck.getState().since).toBeNull();
+    } finally {
+      session.pause();
+      unload();
+      session.dispose();
+    }
+  });
+  it("marks the RC-10R as possibly playing when its output dies mid-song (spec 214)", async () => {
+    const { session, unload } = armedSession(output(), { cues: managed(chart) });
+    try {
+      await session.play();
+      mocks.position = 10;
+      session.deadOutput("MIDI send failed: gone. Cues disarmed.");
+      expect(session.armed).toBe(false);
+      expect(usePedalDrumsCheck.getState().since).not.toBeNull();
     } finally {
       session.pause();
       unload();

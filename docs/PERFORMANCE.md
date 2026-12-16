@@ -355,6 +355,7 @@ Rig: Valeton GP-180, firmware 1.1.1, with a Strymon TimeLine on its MIDI OUT. GP
 - **Tempo jumps.** Turn **Send MIDI Clock** off and use the one-time tempo command.
 - **A pedal answers the wrong command.** Two pedals share a channel, or the pedal is on OMNI. Give each its own channel.
 - **USB output silent after the Mac sleeps.** The app requests the ports again on wake. Send cues arms the pedal again if it returns, unless a song was playing when the computer slept.
+- **The RC-10R lost its MIDI while its drums played.** No Stop reached the pedal, so it may still be playing. Songs that chose the pedal keep their fallback drums off, so the set never plays two drummers at once. Stop the pedal by hand if it still plays, then press **The RC-10R is silent**, or turn Send cues on again so the cues drive it.
 - **The computer slept during a song.** The song paused before the sleep and stays silent on waking. Send cues is off. Choose **Continue from** the paused time, **Back to the top** or **Stay paused**, then turn Send cues on when the pedals are ready. A song with RC-10R drums offers only the top, since the pedal's place is unknown.
 - **USB editor does not connect.** Connect the powered pedal by USB and use **Look for the pedal**. Close other MIDI apps.
 - **Bug reports.** Use **Copy diagnostic report** or **Save log** in Diagnostics.
