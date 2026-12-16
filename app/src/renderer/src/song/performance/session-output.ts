@@ -14,6 +14,8 @@ import {
   type PanicContext,
   portIsDead,
   REARMED_STATUS,
+  OTHER_DEVICE_STATUS,
+  RECONNECT_CHECK_STATUS,
   RECONNECTED_STATUS,
   SLEPT_STATUS,
   type SessionCore,
@@ -110,6 +112,9 @@ export class SessionOutput {
   sendCues = (on: boolean) => {
     const { portId } = this.core.state;
     useMidiConfiguration.getState().update({ sendCues: { on, outputId: on ? portId : "" } });
+    // The performer's own choice settles a reconnect notice, and turning cues on sends the song's load triggers again (spec 215).
+    if (this.core.state.reconnected) this.core.set({ reconnected: null });
+    if (on) this.core.loadSent = null;
     this.setArmed(on);
   };
 
@@ -134,6 +139,55 @@ export class SessionOutput {
     this.core.set({ armedOutput: output, armedByPreference: true });
     return true;
   }
+
+  /** Whether a song is playing, about to start, or paused part-way through: a reconnect then is not the start of a song. */
+  songUnderWay(): boolean {
+    const { playing, starting, player } = this.core.state;
+    if (playing || starting || this.core.playPending) return true;
+    return !!player && player.position > player.start + 0.05;
+  }
+
+  /**
+   * The output Send cues was on for came back (spec 215). Reconnecting is not a new load: with a song under way cues stay off and the
+   * notice offers to send from the next cue, and a different Bluetooth device is never armed unasked. A Panic or Send cues off since then
+   * has turned the preference off, so nothing arms. Returns whether it armed.
+   */
+  rearmAfterReconnect(device: string, { sameDevice, midSong }: { sameDevice: boolean; midSong: boolean }): boolean {
+    const { portId, rehearsal, slept, cues } = this.core.state;
+    if (rehearsal || slept || !this.rememberedFor(portId)) return false;
+    const output = this.core.output;
+    if (!output || output.state !== "connected") return false;
+    if (midSong) {
+      this.core.set({ reconnected: { device, pedalDrums: hasPedalRhythm(cues) }, midiStatus: RECONNECT_CHECK_STATUS });
+      return false;
+    }
+    if (!sameDevice) {
+      this.core.set({ midiStatus: OTHER_DEVICE_STATUS(device) });
+      return false;
+    }
+    return this.armRemembered();
+  }
+
+  /**
+   * The performer's one deliberate choice after a mid-song reconnect: arm again and send from the next cue. The scheduler that starts at
+   * this point sends no chase of the earlier patch and controllers, and the song's load triggers count as sent, so nothing is recalled.
+   */
+  sendCuesAfterReconnect = () => {
+    if (!this.core.state.reconnected) return;
+    this.core.set({ reconnected: null });
+    const output = this.core.output;
+    const player = this.core.state.player;
+    if (!output || output.state !== "connected" || !this.rememberedFor(this.core.state.portId)) {
+      this.core.set({ midiStatus: "The MIDI output is not connected. Check the pedal, then turn Send cues on." });
+      return;
+    }
+    if (player) {
+      this.core.loadSent = { player, output: outputIdentity(this.core.state.portId, output) };
+      this.core.chaseSkipAt = player.position;
+    }
+    this.setArmed(true);
+    this.core.set({ midiStatus: REARMED_STATUS });
+  };
 
   /** Stops the scheduler and releases anything this session started. A second call for one stop does nothing. */
   panic = (context: PanicContext = this.context()) => {
@@ -297,11 +351,22 @@ export class SessionOutput {
       else if (wasArmed) useMidiDiagnostics.getState().fault("System MIDI output disconnected. Cues disarmed.");
       this.core.batch(() => {
         this.core.set({ access: next, midiStatus });
-        if (remembered && this.armRemembered()) this.core.set({ midiStatus: REARMED_STATUS });
+        const device = next.outputs.get(portId)?.name || portId;
+        if (remembered && this.rearmAfterReconnect(device, { sameDevice: true, midSong: this.songUnderWay() }))
+          this.core.set({ midiStatus: REARMED_STATUS });
       });
     } catch (e) {
       this.core.set({ midiStatus: "USB / system MIDI could not be opened." });
       this.core.fail(e);
     }
   }
+}
+
+/**
+ * What identifies the device an output reaches, for the load-trigger record: the port ID for USB, the Bluetooth device's own ID for a
+ * Bluetooth link (one port ID serves every Bluetooth device).
+ */
+export function outputIdentity(portId: string, output: MidiOutput | null | undefined): string {
+  const device = (output as { device?: { id?: string } } | null | undefined)?.device;
+  return device?.id ? `bluetooth:${device.id}` : portId;
 }

@@ -181,6 +181,14 @@ it("chases the patch in force when starting at 1:30, before the start tempo, 30 
   f.schedule.tick(1020);
   expect(f.messages()).toHaveLength(3);
 });
+it("sends no opening chase when the performer chose to send from the next cue, then sends that cue on time (spec 215)", () => {
+  const f = fixture({ cues: parseChart(chaseCues), position: 90, origin: 1000 - 90_000, duration: 200, openingChase: false });
+  f.schedule.tick(1000);
+  expect(f.messages()).toEqual([]);
+  f.schedule.sync(99.9, 10_900, 10_900);
+  f.schedule.tick(10_900);
+  expect(f.messages().map((m) => m.bytes)).toEqual([[192, 9]]);
+});
 it("does not chase when starting from the beginning", () => {
   const f = fixture();
   f.schedule.tick(1000);

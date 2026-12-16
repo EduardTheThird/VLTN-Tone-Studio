@@ -383,9 +383,14 @@ it("never sends to a replacement USB output with the same ID without explicit re
   mocks.position = 0.08;
   act(() => access.dispatchEvent(new Event("statechange")));
   act(() => vi.advanceTimersByTime(20));
-  // Send cues is remembered for this output id, so the replacement object arms by itself and receives the cues.
+  // Mid-song, the replacement is not armed by itself: a reconnect is not a new load (spec 215). Nothing reaches it until the performer chooses.
+  expect((screen.getByLabelText("Send cues") as HTMLInputElement).checked).toBe(false);
+  expect(screen.getByRole("alert", { name: "MIDI output reconnected" }).textContent).toContain("Check pedal before sending.");
+  expect(replacementSend).not.toHaveBeenCalled();
+  act(() => fireEvent.click(screen.getByRole("button", { name: "Send from the next cue" })));
+  act(() => vi.advanceTimersByTime(20));
   expect((screen.getByLabelText("Send cues") as HTMLInputElement).checked).toBe(true);
-  expect(mocks.send).toHaveBeenCalled();
+  expect(screen.queryByRole("alert", { name: "MIDI output reconnected" })).toBeNull();
 });
 it("never sends to a replacement USB output when Send cues is not remembered for it", async () => {
   vi.useFakeTimers();

@@ -24,6 +24,7 @@ import {
   type SessionCore,
   type SessionState,
 } from "./session-core";
+import { outputIdentity } from "./session-output";
 
 /** How often the session checks whether the next playlist song can be chained onto this one */
 const CHAIN_CHECK_MS = 250;
@@ -36,7 +37,8 @@ export class SessionEffects {
   constructor(private readonly core: SessionCore) {}
 
   /** The player whose `{midi@load}` messages were sent while armed. Disarming clears it, so arming again sends them again. */
-  private loadedPlayer: StemPlayer | null = null;
+  /** The Bluetooth device Send cues last reached, so a different device that connects is never armed unasked (spec 215). */
+  private lastBluetoothDevice: string | null = null;
   private loadedRhythmKey = "";
   private loadedRigTempo = "";
 
@@ -242,27 +244,27 @@ export class SessionEffects {
     };
   }
 
-  /** A song's load triggers go out when it is loaded while armed, and again each time the session arms for it. */
+  /**
+   * A song's load triggers go out when it is loaded while armed, and when the performer turns Send cues on for it. An output that comes
+   * back after a loss is not a new load (spec 215): the same song on the same device does not get them again. Another device does.
+   */
   private loadTriggersEffect(): Effect {
     return {
       deps: (s) => [selectArmed(s), s.player, rhythmMemoryKey(s.cues), rigTempoLoadKey(s.cues)],
       run: (s) => {
-        if (!selectArmed(s) || !s.player) {
-          this.loadedPlayer = null;
-          this.loadedRhythmKey = "";
-          this.loadedRigTempo = "";
-          return;
-        }
+        if (!selectArmed(s) || !s.player) return;
         const key = rhythmMemoryKey(s.cues);
         const rigTempo = rigTempoLoadKey(s.cues);
-        if (this.loadedPlayer === s.player) {
+        const output = outputIdentity(s.portId, s.armedOutput);
+        const sent = this.core.loadSent;
+        if (sent && sent.player === s.player && sent.output === output) {
           if (this.loadedRhythmKey !== key && !s.playing)
             for (const bytes of rhythmMemory(s.cues)) this.core.sendPerformance(bytes, undefined, "RC-10R memory preparation");
           if (this.loadedRigTempo !== rigTempo && !s.playing)
             for (const cue of s.cues.filter((cue) => cue.rigTempo))
               for (const bytes of cue.messages) this.core.sendPerformance(bytes, undefined, "Rig tempo: TimeLine");
         } else {
-          this.loadedPlayer = s.player;
+          this.core.loadSent = { player: s.player, output };
           this.core.sendTriggers("load", s.cues);
         }
         this.loadedRhythmKey = key;
@@ -303,8 +305,11 @@ export class SessionEffects {
           }
           if (current === armedOutput && current.state === "connected") return;
           if (current?.state === "connected") {
+            // Read before disarming: a song with pedal drums pauses when it disarms, and is still part-way through.
+            const midSong = this.core.songUnderWay();
             this.core.setArmed(false);
-            this.core.set({ midiStatus: this.core.armRemembered() ? REARMED_STATUS : RECONNECTED_STATUS });
+            const rearmed = this.core.rearmAfterReconnect(current.name || portId, { sameDevice: true, midSong });
+            if (!this.core.state.reconnected) this.core.set({ midiStatus: rearmed ? REARMED_STATUS : RECONNECTED_STATUS });
             return;
           }
           useMidiDiagnostics.getState().fault("System MIDI output disconnected. Cues disarmed.");
@@ -347,9 +352,15 @@ export class SessionEffects {
         if (this.core.previousBluetooth !== s.bluetooth && s.portId === BLUETOOTH_PORT_ID) {
           if (s.armedOutput && s.armedOutput === this.core.previousBluetooth)
             useMidiDiagnostics.getState().fault("Bluetooth output disconnected or replaced. Cues disarmed.");
+          const midSong = this.core.songUnderWay();
           this.core.setArmed(false);
-          if (this.core.armRemembered()) this.core.set({ midiStatus: REARMED_STATUS });
+          const device = s.bluetooth ? (s.bluetooth.device?.id ?? s.bluetooth.name) : null;
+          if (s.bluetooth && device) {
+            const sameDevice = this.lastBluetoothDevice === null || this.lastBluetoothDevice === device;
+            if (this.core.rearmAfterReconnect(s.bluetooth.name, { sameDevice, midSong })) this.core.set({ midiStatus: REARMED_STATUS });
+          }
         }
+        if (s.bluetooth && s.armedOutput === s.bluetooth) this.lastBluetoothDevice = s.bluetooth.device?.id ?? s.bluetooth.name;
         this.core.previousBluetooth = s.bluetooth;
       },
     };
@@ -415,6 +426,10 @@ export class SessionEffects {
       // Keep the live audio clock as the origin so overdue starts still fault.
       const cuePosition = this.core.startPosition ?? position;
       this.core.startPosition = null;
+      // After a mid-song reconnect the performer chose to send from the next cue: this start recalls nothing (spec 215). A seek since then
+      // moved the song, so a start somewhere else chases as usual.
+      const skipChase = this.core.chaseSkipAt !== null && Math.abs(this.core.chaseSkipAt - cuePosition) < 2;
+      this.core.chaseSkipAt = null;
       const rate = player.playbackRate;
       const origin = start.at - (position * 1000) / rate;
       // The audio leaves the interface later than the audio clock reads, so scheduled cues wait by the measured output delay (see
@@ -445,7 +460,8 @@ export class SessionEffects {
           timecode: offset === null ? undefined : { fps: s.timecode.fps, offset },
           timecodeTail: timecodeTail ?? undefined,
           tempo: this.core.startTempo,
-          prepared: this.core.openingPrepared,
+          prepared: skipChase ? undefined : this.core.openingPrepared,
+          openingChase: !skipChase,
           playTriggers,
           lookahead: s.portId === BLUETOOTH_PORT_ID ? BLUETOOTH_LOOKAHEAD : SYSTEM_LOOKAHEAD,
           pedalChannel: s.tempoChannel,

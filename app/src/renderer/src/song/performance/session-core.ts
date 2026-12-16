@@ -87,6 +87,11 @@ export interface SessionState {
    * sleep notice came. Nothing sounds, recalls or re-arms until the performer chooses how to go on.
    */
   slept: SleepRecovery | null;
+  /**
+   * The output Send cues was on for came back while a song was under way (spec 215). Cues stay off, so the reconnect never recalls a
+   * patch or fires a trigger, until the performer chooses to send from the next cue.
+   */
+  reconnected: ReconnectNotice | null;
   portsVersion: number;
   /** Inputs owned by other parts of the app, pushed in with `update()`. */
   bluetooth: BleMidiConnection | null;
@@ -138,6 +143,12 @@ export interface SleepRecovery {
   pedalDrums: boolean;
 }
 
+/** The output that came back mid-song, and whether the song asks the RC-10R for its drums (arming then pauses for a restart). */
+export interface ReconnectNotice {
+  device: string;
+  pedalDrums: boolean;
+}
+
 export type SessionInputs = Pick<
   SessionState,
   "bluetooth" | "tempoOnStart" | "tempoChannel" | "savedOutput" | "savedInput" | "queued" | "playlistPlaying" | "busy" | "cues" | "parseError" | "bpm"
@@ -155,6 +166,12 @@ export const RECONNECTED_STATUS = "MIDI output reconnected after sleep. Send cue
 
 /** Shown after a sleep paused a song with cues on: the output is back, but nothing is sent until the performer arms it (spec 217). */
 export const SLEPT_STATUS = "MIDI output back after sleep. Send cues stays off until you turn it on.";
+
+/** Shown when the output Send cues was on for came back mid-song: nothing is sent until the performer chooses to (spec 215). */
+export const RECONNECT_CHECK_STATUS = "Connected. Check pedal before sending.";
+
+/** Shown when a different Bluetooth device connected than the one Send cues was on for: it is never armed unasked (spec 215). */
+export const OTHER_DEVICE_STATUS = (device: string) => `${device} connected. Turn Send cues on to send to it.`;
 
 /**
  * A port that can no longer take messages. Only a port whose state is not "connected" is dead. A Web MIDI output starts with
@@ -230,6 +247,10 @@ export function chaseTriggers(): TriggerCc[] {
 export type SessionCore = Pick<
   PerformanceSession,
   | "armRemembered"
+  | "rearmAfterReconnect"
+  | "songUnderWay"
+  | "loadSent"
+  | "chaseSkipAt"
   | "armed"
   | "autoplayPending"
   | "bandExtras"
