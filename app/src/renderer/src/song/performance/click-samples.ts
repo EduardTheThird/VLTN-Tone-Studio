@@ -1,5 +1,5 @@
 import { create, type StoreApi, type UseBoundStore } from "zustand";
-import { CLICK_SAMPLE_MAX_BYTES, CLICK_SAMPLE_SLOTS, type ClickSampleSlot, type ClickSamplesApi } from "@shared/host/click-samples";
+import { ALL_SAMPLE_SLOTS, CLICK_SAMPLE_MAX_BYTES, isGuideSlot, type ClickSampleSlot, type ClickSamplesApi, type GuideSlot } from "@shared/host/click-samples";
 import { host } from "@/host";
 import { decodeAudioFile } from "../decode";
 import type { PcmAudio } from "../types";
@@ -10,13 +10,18 @@ import type { PcmAudio } from "../types";
 
 /** A sample is at most this long; more is cut off, with a notice. */
 export const MAX_CLICK_SAMPLE_SECONDS = 2;
+/** A section call is at most this long: a word or a short phrase. */
+export const MAX_GUIDE_SECONDS = 4;
+
+/** The longest a slot's sample may be. */
+const maxSeconds = (slot: ClickSampleSlot): number => (isGuideSlot(slot) ? MAX_GUIDE_SECONDS : MAX_CLICK_SAMPLE_SECONDS);
 
 /** The longest file that is decoded before it is cut. A longer one is probably not a drum hit, and is refused. */
 const MAX_DECODE_SECONDS = 60;
 
 /** The sample cut to MAX_CLICK_SAMPLE_SECONDS, and whether anything was cut off. */
-export function trimClickSample(audio: PcmAudio): { audio: PcmAudio; trimmed: boolean } {
-  const limit = Math.round(audio.sampleRate * MAX_CLICK_SAMPLE_SECONDS);
+export function trimClickSample(audio: PcmAudio, seconds = MAX_CLICK_SAMPLE_SECONDS): { audio: PcmAudio; trimmed: boolean } {
+  const limit = Math.round(audio.sampleRate * seconds);
   if (!audio.channels.length || audio.channels[0].length <= limit) return { audio, trimmed: false };
   // The cut ends in a short fade, so it does not click.
   const fade = Math.min(limit, Math.round(audio.sampleRate * 0.01));
@@ -33,9 +38,7 @@ export interface ClickSampleSlotState {
   audio: PcmAudio;
 }
 
-export interface ClickSampleState {
-  down: ClickSampleSlotState | null;
-  other: ClickSampleSlotState | null;
+export type ClickSampleState = Record<ClickSampleSlot, ClickSampleSlotState | null> & {
   /** A message about the last load: a trimmed file, or one that could not be read. Empty when all is well. */
   notice: string;
   loaded: boolean;
@@ -44,7 +47,7 @@ export interface ClickSampleState {
   /** Copies a file the user picked into a slot. */
   set(slot: ClickSampleSlot, file: File): Promise<void>;
   clear(slot: ClickSampleSlot): Promise<void>;
-}
+};
 
 export interface ClickSampleDeps {
   api: ClickSamplesApi;
@@ -52,31 +55,40 @@ export interface ClickSampleDeps {
   decode(file: File, maxSeconds: number): Promise<PcmAudio>;
 }
 
-const SLOT_LABEL: Record<ClickSampleSlot, string> = { down: "Downbeat", other: "Other beats" };
+/** The kinds of section a call can name, and the words the panel shows for each. */
+export const GUIDE_LABELS: Record<GuideSlot, string> = {
+  "guide-intro": "Intro",
+  "guide-verse": "Verse",
+  "guide-pre": "Pre-chorus",
+  "guide-chorus": "Chorus",
+  "guide-bridge": "Bridge",
+  "guide-solo": "Solo",
+  "guide-outro": "Outro",
+};
+
+const SLOT_LABEL: Record<ClickSampleSlot, string> = { down: "Downbeat", other: "Other beats", ...GUIDE_LABELS };
 
 export function createClickSampleStore(deps: ClickSampleDeps): UseBoundStore<StoreApi<ClickSampleState>> {
   /** Decodes and trims one slot's file; the notice is set when it was cut. */
   const read = async (slot: ClickSampleSlot, name: string, bytes: ArrayBuffer): Promise<{ state: ClickSampleSlotState; notice: string }> => {
     const audio = await deps.decode(new File([bytes], name), MAX_DECODE_SECONDS);
-    const result = trimClickSample(audio);
+    const seconds = maxSeconds(slot);
+    const result = trimClickSample(audio, seconds);
     return {
       state: { name, audio: result.audio },
-      notice: result.trimmed
-        ? `${SLOT_LABEL[slot]}: ${name} is longer than ${MAX_CLICK_SAMPLE_SECONDS} seconds, so only the first ${MAX_CLICK_SAMPLE_SECONDS} seconds are used.`
-        : "",
+      notice: result.trimmed ? `${SLOT_LABEL[slot]}: ${name} is longer than ${seconds} seconds, so only the first ${seconds} seconds are used.` : "",
     };
   };
 
   return create<ClickSampleState>()((set, get) => ({
-    down: null,
-    other: null,
+    ...(Object.fromEntries(ALL_SAMPLE_SLOTS.map((slot) => [slot, null])) as Record<ClickSampleSlot, null>),
     notice: "",
     loaded: false,
     async load() {
       if (get().loaded) return;
       set({ loaded: true });
       const notices: string[] = [];
-      for (const slot of CLICK_SAMPLE_SLOTS) {
+      for (const slot of ALL_SAMPLE_SLOTS) {
         try {
           const stored = await deps.api.get(slot);
           if (!stored) continue;
@@ -84,7 +96,11 @@ export function createClickSampleStore(deps: ClickSampleDeps): UseBoundStore<Sto
           set({ [slot]: state });
           if (notice) notices.push(notice);
         } catch {
-          notices.push(`${SLOT_LABEL[slot]}: the saved sample could not be read, so those beats use the click.`);
+          notices.push(
+            isGuideSlot(slot)
+              ? `${SLOT_LABEL[slot]}: the saved call could not be read, so that section has no call.`
+              : `${SLOT_LABEL[slot]}: the saved sample could not be read, so those beats use the click.`,
+          );
         }
       }
       if (notices.length) set({ notice: notices.join(" ") });

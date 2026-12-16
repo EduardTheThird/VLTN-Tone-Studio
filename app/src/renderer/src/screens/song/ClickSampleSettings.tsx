@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { useClickSamples, MAX_CLICK_SAMPLE_SECONDS } from "@/song/performance/click-samples";
+import { useClickSamples, GUIDE_LABELS, MAX_CLICK_SAMPLE_SECONDS, MAX_GUIDE_SECONDS } from "@/song/performance/click-samples";
 import { AUDIO_ACCEPT } from "@/song/decode";
-import type { ClickSampleSlot } from "@shared/host/click-samples";
+import { GUIDE_SLOTS, type ClickSampleSlot } from "@shared/host/click-samples";
 import type { StemPlayer } from "@/song/stems/player";
 
 const SLOTS: { slot: ClickSampleSlot; label: string }[] = [
@@ -56,6 +56,49 @@ export function ClickSampleSettings() {
           {samples.notice}
         </p>
       )}
+    </fieldset>
+  );
+}
+
+/**
+ * Spoken section calls (spec 230): the performer's own recording of each section word, played on the click output one bar before a
+ * section of that kind. The recordings are kept for every song; the switch is saved for each song.
+ */
+export function SectionCallSettings({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const samples = useClickSamples();
+  return (
+    <fieldset className="space-y-2">
+      <legend>Section calls</legend>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
+        Spoken section calls for this song
+      </label>
+      <p>
+        Record a word for each kind of section (at most {MAX_GUIDE_SECONDS} seconds). It plays on the click output, one bar before each
+        section with that name. A section with no recording gets no call.
+      </p>
+      {GUIDE_SLOTS.map((slot) => (
+        <div key={slot} className="flex items-center gap-2">
+          <label className="flex items-center gap-2">
+            <span className="w-24">{GUIDE_LABELS[slot]}</span>
+            <input
+              type="file"
+              aria-label={`${GUIDE_LABELS[slot]} call`}
+              accept={AUDIO_ACCEPT}
+              className="w-40 text-xs"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void samples.set(slot, file);
+              }}
+            />
+          </label>
+          <span className="truncate text-xs">{samples[slot]?.name ?? "No call"}</span>
+          <Button type="button" size="sm" variant="outline" aria-label={`Clear ${GUIDE_LABELS[slot]} call`} disabled={!samples[slot]} onClick={() => void samples.clear(slot)}>
+            Clear
+          </Button>
+        </div>
+      ))}
     </fieldset>
   );
 }
