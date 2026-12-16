@@ -225,7 +225,7 @@ export function useRecordedParts(
           (override?.fill !== undefined && plans[planOfBar(plans, grid.beats, bars[index + 1] ?? bar)] !== plan) ||
           marked.get(index)?.some(({ kind }) => kind !== "bass-out")) continue;
     } else {
-      if (plan.styleBass || plan.bassPart === "rest" || override?.octave || override?.bassArticulation ||
+      if (plan.styleBass || plan.bassPart === "rest" || override?.octave || override?.bassArticulation || override?.bassKick ||
           marked.get(index)?.some(({ kind }) => kind === "bass-out" || kind === "stop" || kind === "hit") ||
           settings.bassOverrides.some((note) => note.start < end && note.end > start)) continue;
     }

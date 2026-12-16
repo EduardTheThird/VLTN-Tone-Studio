@@ -940,3 +940,54 @@ it("preserves the written octave jumps at one and removes octave figures at zero
   expect(new Set(notes(1).map((note) => note.pitch)).size).toBeGreaterThan(1);
   expect(new Set(notes(0).map((note) => note.pitch)).size).toBe(1);
 });
+
+describe("how a section's bass meets the kick (spec 253)", () => {
+  const rock = findStyle("rock")!;
+  const chords = barsOf("C", "C", "C", "C");
+  const harmony = harmonyFor(chords);
+  const grid = gridOf(chords.length);
+  const engine6 = (overrides: Partial<BandSettings> = {}): BandSettings => settingsFor({ engine: 6, lockToKick: true, ending: { kind: "none" }, ...overrides });
+  /** Kicks on these sixteenth steps of every bar (a step is 0.125 s). */
+  const kicksOn = (steps: readonly number[]): NoteEvent[] =>
+    [0, 1, 2, 3].flatMap((bar) => steps.map((step) => ({ time: bar * 2 + step * 0.125, pitch: 36, velocity: 100, duration: 0.1 })));
+  const run = (bassKick: SectionPlan["bassKick"], kick: readonly NoteEvent[], settings = engine6(), seed = 4) =>
+    generateBass(grid, harmony, [planFor(chords.length, { name: "Verse", energy: 4, bassKick })], settings, kick, seed);
+  const times = (notes: readonly NoteEvent[]) => notes.map((note) => Math.round(note.time / 0.125));
+
+  it("Keep my timing plays as if the song did not lock the bass to the kick", () => {
+    const kick = kicksOn([0, 5, 10, 14]);
+    expect(run("own", kick)).toEqual(run(undefined, kick, engine6({ lockToKick: false })));
+  });
+
+  it("Hold through lands only with a kick on the bar's first step, so light kicks change nothing", () => {
+    const kick = kicksOn([5, 10, 14]);
+    const own = run("own", kick);
+    expect(run("hold", kick)).toEqual(own);
+    expect(run("together", kick)).not.toEqual(own);
+  });
+
+  it("Answer moves a figure note off a light kick to the step after it", () => {
+    const figure = chooseFigure(rock.bass.figures[4], "groove", 4, "Verse");
+    const steps = figure.notes[0].map((note) => note.step).filter((step) => step > 0 && step < 15);
+    expect(steps.length).toBeGreaterThan(0);
+    const light = steps.filter((step) => !steps.includes(step + 1));
+    expect(light.length).toBeGreaterThan(0);
+    const played = times(run("answer", kicksOn(steps)).filter((note) => note.time < 2));
+    for (const step of light) {
+      expect(played).not.toContain(step);
+      expect(played).toContain(step + 1);
+    }
+  });
+
+  it("a section's choice waits for engine 6: an earlier song follows the song's switch", () => {
+    const kick = kicksOn([0, 5, 10, 14]);
+    expect(run("own", kick, engine6({ engine: 5 }))).toEqual(run(undefined, kick, engine6({ engine: 5 })));
+  });
+
+  it("never adds a root over a rest for the first beats of a bar, even on a kick", () => {
+    const kick = kicksOn([0, 2, 4, 6, 8]);
+    const notes = generateBass(grid, harmony, [planFor(chords.length, { name: "Verse", energy: 4, bassKick: "together" })],
+      engine6({ marks: [{ time: 2, kind: "bass-out", beats: 2, side: "start" }] }), kick, 4);
+    expect(inBar(notes, 1).every((note) => note.time >= 3)).toBe(true);
+  });
+});

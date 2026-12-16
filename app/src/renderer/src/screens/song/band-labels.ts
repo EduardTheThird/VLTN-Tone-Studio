@@ -1,4 +1,4 @@
-import { BASS_ARTICULATIONS, CYMBAL_CHOICES, KICK_CHOICES, SECTION_SHAPES, SNARE_CHOICES, type BassFrom, type DrumPattern, type FillSize, type SectionShape, type SongLift, type OctaveJumps } from "@/song/band/arrangement";
+import { BASS_ARTICULATIONS, BASS_KICK_CHOICES, CYMBAL_CHOICES, KICK_CHOICES, SECTION_SHAPES, SNARE_CHOICES, type BassFrom, type DrumPattern, type FillSize, type SectionShape, type SongLift, type OctaveJumps } from "@/song/band/arrangement";
 import type { BassPartChoice } from "@/song/band/bass-parts";
 import { STYLE_IDS, STYLES, type StyleId } from "@/song/band/styles";
 
@@ -24,6 +24,11 @@ export const SECTION_PLAY_CHOICES = {
   kick: { label: "Kick", choices: KICK_CHOICES, labels: { auto: "Auto", four: "Four on the floor", half: "Half-time" } },
   snare: { label: "Snare", choices: SNARE_CHOICES, labels: { auto: "Auto", stick: "Side stick", rim: "Rimshot" } },
   bassArticulation: { label: "Bass notes", choices: BASS_ARTICULATIONS, labels: { auto: "Auto", legato: "Legato", staccato: "Staccato" } },
+  bassKick: {
+    label: "Bass and kick",
+    choices: BASS_KICK_CHOICES,
+    labels: { auto: "Auto", together: "Land together", hold: "Hold through", answer: "Answer", own: "Keep my timing" },
+  },
 } as const;
 
 export const JUMP_LABELS: Record<OctaveJumps, string> = { 0: "None", 1: "As written", 2: "More", 3: "Most offbeats" };

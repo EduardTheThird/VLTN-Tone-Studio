@@ -109,11 +109,24 @@ export interface BarNote extends FigureNote {
   locked?: boolean;
 }
 
+/** How a section's bass meets the kick (spec 253). */
+export const BASS_KICK_MODES = ["together", "hold", "answer", "own"] as const;
+export type BassKickMode = (typeof BASS_KICK_MODES)[number];
+
+/** True when a chord change falls between two steps, so a note moved from one to the other would cross it. */
+function crosses(from: number, to: number, changes: ReadonlySet<number>): boolean {
+  const low = Math.min(from, to);
+  const high = Math.max(from, to);
+  for (const change of changes) if (change > low && change <= high) return true;
+  return false;
+}
+
 /**
  * The notes of a bar fitted to the kick. Every figure note stays. A figure note within one step of a kick moves onto it, and a kick with
- * no figure note within two steps can add a root. Style-based bass keeps its written number of notes.
+ * no figure note within two steps can add a root. Style-based bass keeps its written number of notes. With `changes`, the steps where the
+ * chord changes, a note is never moved across a change, so a pickup into a new chord stays a pickup.
  */
-export function lockToKick(notes: readonly FigureNote[], kicks: ReadonlySet<number>, addMissingRoots = true): BarNote[] {
+export function lockToKick(notes: readonly FigureNote[], kicks: ReadonlySet<number>, addMissingRoots = true, changes: ReadonlySet<number> = new Set()): BarNote[] {
   const placed: BarNote[] = notes.map((note) => ({ ...note }));
   for (const kick of [...kicks].sort((a, b) => a - b)) {
     const on = placed.find((note) => note.step === kick);
@@ -121,13 +134,39 @@ export function lockToKick(notes: readonly FigureNote[], kicks: ReadonlySet<numb
       on.locked = true;
       continue;
     }
-    const near = placed.filter((note) => !note.locked && Math.abs(note.step - kick) === 1).sort((a, b) => a.step - b.step)[0];
+    const near = placed.filter((note) => !note.locked && Math.abs(note.step - kick) === 1 && !crosses(note.step, kick, changes)).sort((a, b) => a.step - b.step)[0];
     if (near) {
       near.step = kick;
       near.locked = true;
     } else if (addMissingRoots && !placed.some((note) => Math.abs(note.step - kick) <= 2)) {
       placed.push({ step: kick, degree: "1", locked: true });
     }
+  }
+  return placed.sort((a, b) => a.step - b.step);
+}
+
+/**
+ * The kicks a bar's bass lands with, for a section's choice of how the bass meets the kick (spec 253). Land together takes every kick.
+ * Hold through and Answer take only the arrivals: a kick on the bar's first step or where the chord changes. The rest are light kicks,
+ * which a held note sounds over (Hold through) or the bass answers a step later (Answer).
+ */
+export function kickArrivals(kicks: ReadonlySet<number>, mode: BassKickMode, changes: ReadonlySet<number>): Set<number> {
+  if (mode === "own") return new Set();
+  if (mode === "together") return new Set(kicks);
+  return new Set([...kicks].filter((kick) => kick === 0 || changes.has(kick)));
+}
+
+/**
+ * Answer: a figure note on a light kick, one the bass is not landing with, moves a step later, onto the offbeat after the kick, when that
+ * step is free, is inside the bar and does not cross a chord change. An arrival note stays where it is.
+ */
+export function answerKick(notes: readonly BarNote[], light: ReadonlySet<number>, steps: number, changes: ReadonlySet<number>): BarNote[] {
+  const placed: BarNote[] = notes.map((note) => ({ ...note }));
+  for (const note of placed) {
+    if (note.locked || !light.has(note.step)) continue;
+    const to = note.step + 1;
+    if (to >= steps || light.has(to) || placed.some((other) => other.step === to) || crosses(note.step, to, changes)) continue;
+    note.step = to;
   }
   return placed.sort((a, b) => a.step - b.step);
 }

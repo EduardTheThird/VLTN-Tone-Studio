@@ -170,6 +170,8 @@ export const CYMBAL_CHOICES = ["auto", "hats", "ride", "open"] as const;
 export const KICK_CHOICES = ["auto", "four", "half"] as const;
 export const SNARE_CHOICES = ["auto", "stick", "rim"] as const;
 export const BASS_ARTICULATIONS = ["auto", "legato", "staccato"] as const;
+/** How a section's bass meets the kick (spec 253). Auto follows the song's Lock bass to kick switch. */
+export const BASS_KICK_CHOICES = ["auto", "together", "hold", "answer", "own"] as const;
 export const OCTAVE_JUMPS = [0, 1, 2, 3] as const;
 export const HAT_OPEN_LEVELS = [0, 1, 2] as const;
 export type OctaveJumps = (typeof OCTAVE_JUMPS)[number];
@@ -243,6 +245,8 @@ export interface SectionPlan {
   kick?: (typeof KICK_CHOICES)[number];
   snare?: (typeof SNARE_CHOICES)[number];
   bassArticulation?: (typeof BASS_ARTICULATIONS)[number];
+  /** How the section's bass meets the kick: land together, hold through, answer or keep its own timing (spec 253). */
+  bassKick?: (typeof BASS_KICK_CHOICES)[number];
   /** Automatic lift changed at least one of this section's levels. */
   lifted?: true;
   /** The drummer keeps the recorded shape unless the performer picked one. */
@@ -384,7 +388,7 @@ export function kitFor(settings: Pick<BandSettings, "kit" | "style">): DrumKit {
 }
 
 /** The newest generation rules. A new song starts on them; a saved song without an engine plays by the earlier ones (engine 1). */
-export const CURRENT_ENGINE = 5;
+export const CURRENT_ENGINE = 6;
 
 export const DEFAULT_BAND_SETTINGS: BandSettings = {
   parts: { drums: true, bass: true },
@@ -502,6 +506,7 @@ function playFields(name: string, override: SectionOverride, settings: BandSetti
     ...(override.kick ? { kick: override.kick } : {}),
     ...(override.snare ? { snare: override.snare } : {}),
     ...(override.bassArticulation ? { bassArticulation: override.bassArticulation } : {}),
+    ...(override.bassKick ? { bassKick: override.bassKick } : {}),
     ...(override.drumPattern ? { drumPattern: override.drumPattern } : settings.drumPattern === "original" ? { drumPattern: settings.drumPattern } : {}),
     ...(override.shape && (override.drumPattern ?? settings.drumPattern) === "original" ? { drumShapeExplicit: true as const } : {}),
     octave: override.octave ?? bass.octave,
@@ -931,6 +936,8 @@ function parseSectionOverride(value: Record<string, unknown>, allowLock = true):
   if (kick) override.kick = kick;
   if (snare) override.snare = snare;
   if (bassArticulation) override.bassArticulation = bassArticulation;
+  const bassKick = BASS_KICK_CHOICES.find((choice) => choice === value.bassKick);
+  if (bassKick) override.bassKick = bassKick;
   if (isDrumPattern(value.drumPattern)) override.drumPattern = value.drumPattern;
   if (isPartToggles(value.play)) override.play = parsedParts(value.play);
   if (isSeed(value.seed)) override.seed = value.seed;

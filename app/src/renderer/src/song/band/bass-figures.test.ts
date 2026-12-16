@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseFigure, degreePitchClass, figure, figureScore, isPlain, lockToKick } from "./bass-figures";
+import { answerKick, chooseFigure, degreePitchClass, figure, figureScore, isPlain, kickArrivals, lockToKick } from "./bass-figures";
 import { rhythmScore } from "./feel";
 import { parseChordName } from "./harmony";
 import { STYLES } from "./styles";
@@ -129,5 +129,37 @@ describe("degreePitchClass", () => {
     expect(degreePitchClass("3", chord("F#5"), null)).toBe(1);
     expect(degreePitchClass("7", chord("D"), aMajor)).toBe(1);
     expect(degreePitchClass("app", chord("D"), aMajor)).toBeNull();
+  });
+});
+
+describe("the kick modes (spec 253)", () => {
+  it("never moves a note across a chord change onto a kick", () => {
+    // A pickup on step 7 into a chord that changes on step 8, with the kick on 8: the pickup stays a pickup.
+    const notes = [{ step: 0, degree: "1" as const }, { step: 7, degree: "app" as const }];
+    expect(lockToKick(notes, new Set([8]), true, new Set([8])).map((note) => note.step)).toEqual([0, 7]);
+    expect(lockToKick(notes, new Set([8])).map((note) => note.step)).toEqual([0, 8]);
+  });
+
+  it("lands with every kick together, only arrivals for hold and answer, and none for keep my timing", () => {
+    const kicks = new Set([0, 5, 8, 12]);
+    const changes = new Set([8]);
+    expect([...kickArrivals(kicks, "together", changes)]).toEqual([0, 5, 8, 12]);
+    expect([...kickArrivals(kicks, "hold", changes)]).toEqual([0, 8]);
+    expect([...kickArrivals(kicks, "answer", changes)]).toEqual([0, 8]);
+    expect(kickArrivals(kicks, "own", changes).size).toBe(0);
+  });
+
+  it("answers a light kick a step later, unless the step is taken, past the bar or across a change", () => {
+    const notes = [
+      { step: 0, degree: "1" as const, locked: true },
+      { step: 4, degree: "1" as const },
+      { step: 6, degree: "5" as const },
+      { step: 7, degree: "5" as const },
+      { step: 11, degree: "1" as const },
+      { step: 15, degree: "1" as const },
+    ];
+    const answered = answerKick(notes, new Set([0, 4, 6, 11, 15]), 16, new Set([12]));
+    // 4 moves to 5; 6 stays (7 is taken); 11 stays (the chord changes on 12); 15 stays (16 is past the bar); the locked downbeat stays.
+    expect(answered.map((note) => note.step)).toEqual([0, 5, 6, 7, 11, 15]);
   });
 });

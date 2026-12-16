@@ -6,6 +6,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **Bass and kick.** Each section can choose how its generated bass meets the kick: **Land together**, **Hold through** (only on the bar's first beat and chord changes), **Answer** (a step after the other kicks) or **Keep my timing**. A note pulled onto the kick no longer moves across a chord change. Saved songs keep their parts until **Update…**.
 - **Rest for part of a bar.** **Drums out** and **Bass out** can rest the first or last 1 to 4 beats of a bar, so a part can drop out under a lyric and come back mid-bar. The rest silences a generated fill or lead-in on those beats, and song maps carry it as `2` or `first 2` in the Beats column.
 - **One fill at a time.** Generated drums and bass no longer fill together at every phrase end inside a section: they take turns, and neither fills under a sung pickup read from the chart's lyric lines. A marked **Fill** still plays on both. Saved songs keep their parts until **Update…**.
 - **Songs that use a slot.** On the GP-150 and GP-180, a SnapTone or User IR slot's tip in Tones now names the saved songs whose cues recall the presets that play it, and the songs it could not check.
