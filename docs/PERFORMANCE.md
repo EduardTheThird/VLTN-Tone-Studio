@@ -357,15 +357,20 @@ The chooser lists GP-150, GP-180 and Valeton devices, and any device with the st
 
 Rig: Valeton GP-180, firmware 1.1.1, with a Strymon TimeLine on its MIDI OUT. GP-150 has not been tested on hardware.
 
-| Date | Rig and link | Result |
-| --- | --- | --- |
-| 21 Oct 2026 | GP-180, USB | Inspection and full 200-preset backup: passed. |
-| 26 Oct 2026 | GP-180, USB | Editor writes: passed. |
-| 21 Oct 2026 | GP-180, Bluetooth | Editor hello connected but got no reply. Editor use over Bluetooth stays off. |
-| 22 Oct 2026 | GP-180 + TimeLine, Bluetooth | Timed patch changes passed. One-time tempo (120 and 141 BPM) held steady. |
-| 22 Oct 2026 | GP-180 + TimeLine, USB | One-time tempo (90 and 120 BPM) held steady. |
-| 22 Oct 2026 | GP-180 + TimeLine | Continuous clock failed: large jumps over Bluetooth, about 3 BPM drift over USB. |
-| 28 Oct 2026 | GP-180, Bluetooth | Packed writes out of order (2 of 17 pairs). Passed after the ordering fix (17 of 17). |
+| Date | Rig and link | Check | Result |
+| --- | --- | --- | --- |
+| 21 Oct 2026 | GP-180, USB | Read and back up presets | Passed. Inspection and a full 200-preset backup. |
+| 26 Oct 2026 | GP-180, USB | Editor writes | Passed. Preset writes from the editor. |
+| 21 Oct 2026 | GP-180, Bluetooth | Editor connection | Failed. The editor hello connected but got no reply. |
+| 22 Oct 2026 | GP-180 + TimeLine, Bluetooth | Timed patch changes | Passed. Patches 15, 16 and 13 changed on time, and a seek did not replay cues. |
+| 22 Oct 2026 | GP-180 + TimeLine, Bluetooth | One-time tempo | Passed. 120 and 141 BPM held steady. |
+| 22 Oct 2026 | GP-180 + TimeLine, USB | One-time tempo | Passed. 90 and 120 BPM held steady. |
+| 22 Oct 2026 | GP-180 + TimeLine, Bluetooth | Continuous MIDI clock | Failed. Large tempo jumps. |
+| 22 Oct 2026 | GP-180 + TimeLine, USB | Continuous MIDI clock | Failed. Drift of about 3 BPM (119 to 122 at 120). |
+| 28 Oct 2026 | GP-180, Bluetooth | Several commands in one Bluetooth packet | Failed before the ordering fix. 2 of 17 pairs arrived out of order. |
+| 28 Oct 2026 | GP-180, Bluetooth | Several commands in one Bluetooth packet | Passed after the ordering fix. 17 of 17 pairs arrived in order. |
+
+The Device screen shows the same results for the connected pedal under **What has been checked on a real pedal**, and a song's **MIDI device check** shows the cue checks for its output. Each line says how sure the result is: **Observed on one setup**, **Failed**, **Documented** (in the maker's MIDI list only), **Simulated only**, **Unknown** (the pedal is not identified, or its firmware differs from the one checked) or **Off on purpose**. A failure stays listed beside a later pass.
 
 ## Troubleshooting
 

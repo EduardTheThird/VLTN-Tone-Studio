@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { configuredPedals, usePedalLibrary } from "@/song/performance/pedal-library";
-import { selectArmed, selectOutput, useSession, type PerformanceSession } from "@/song/performance/session";
+import { BLUETOOTH_PORT_ID, selectArmed, selectOutput, useSession, type PerformanceSession } from "@/song/performance/session";
+import { deviceForPortName } from "@shared/devices";
+import { CUE_OPERATIONS } from "@shared/hardware-evidence";
+import { useDevice } from "@/state/device";
+import { HardwareEvidence } from "@/screens/device/HardwareEvidence";
 
 const hex = (bytes: number[]) => bytes.map((byte) => byte.toString(16).padStart(2, "0").toUpperCase()).join(" ");
 const field = "w-20 rounded border border-seam bg-transparent p-2";
@@ -15,6 +19,8 @@ export function MidiDeviceCheck({ session }: { session: PerformanceSession }) {
   const inputId = useSession(session, (s) => s.inputId);
   useSession(session, (s) => s.portsVersion);
   const library = usePedalLibrary();
+  const outputPedal = output?.name ? deviceForPortName(output.name) : null;
+  const pedalFirmware = useDevice((s) => (outputPedal !== null && s.device === outputPedal ? s.firmware : null));
   const [channel, setChannel] = useState(16);
   const [note, setNote] = useState(60);
   const [result, setResult] = useState("");
@@ -44,6 +50,12 @@ export function MidiDeviceCheck({ session }: { session: PerformanceSession }) {
           ))}
         </ul>
       </details>
+      {output && (
+        <details>
+          <summary className="cursor-pointer">Cue checks on a real pedal</summary>
+          <HardwareEvidence device={outputPedal} firmware={pedalFirmware} transport={output.id === BLUETOOTH_PORT_ID ? "bluetooth" : "usb"} only={CUE_OPERATIONS} title="Cue checks on a real pedal" />
+        </details>
+      )}
       <div className="flex flex-wrap items-end gap-2">
         <label className="grid gap-1">Test channel <input className={field} type="number" min="1" max="16" value={Number.isNaN(channel) ? "" : channel} onChange={(e) => setChannel(e.target.valueAsNumber)} /></label>
         <label className="grid gap-1">Test note <input className={field} type="number" min="0" max="127" value={Number.isNaN(note) ? "" : note} onChange={(e) => setNote(e.target.valueAsNumber)} /></label>

@@ -17,6 +17,7 @@ import { PedalSettings, RawRecords } from "./PedalSettings";
 import { SettingsView } from "./SettingsView";
 import { useAppSettings } from "./settings-store";
 import { Gp180Inspection } from './Gp180Inspection';
+import { HardwareEvidence } from "./HardwareEvidence";
 
 const HINTS = [
   { keys: ["Mod", "Shift", "B"], label: "back up now" },
@@ -46,6 +47,8 @@ function DevicePage() {
   const view = connectionView({ ...input, platform: host.platform });
   // GP-200 family effect names come from the effect list: its panel (built in, or import your own) shows for those pedals
   const gp200 = useDevice((s) => [attachedDevice(s), s.device].some((k) => k !== null && profileFor(k).family === "gp200"));
+  const attached = useDevice((s) => attachedDevice(s));
+  const firmware = useDevice((s) => s.firmware);
   const checks = useChecks();
   const [guideOpen, setGuideOpen] = useState(view.openGuide);
   const guideRef = useRef<HTMLDivElement>(null);
@@ -83,6 +86,9 @@ function DevicePage() {
           <div className="flex min-w-0 flex-col gap-4">
             {gp200 && <Gp200CatalogPanel />}
             <BackupsPanel offline={view.offline} />
+            <div className="rounded-xl bg-faceplate p-6">
+              <HardwareEvidence device={attached} firmware={firmware} transport={input.mode === "mock" ? "simulated" : input.mode === "bluetooth" ? "bluetooth" : "usb"} />
+            </div>
           </div>
           <DiagnosticsPanel guideOpen={guideOpen} onGuideOpenChange={setGuideOpen} guideRef={guideRef} />
         </div>

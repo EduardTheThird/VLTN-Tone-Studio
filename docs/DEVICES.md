@@ -1,6 +1,6 @@
 # Supported devices
 
-What Tone Studio does on each pedal. The short list is in the [README](../README.md#devices); this page is the detail behind it. A mark means the feature exists in the app, not that it has been proven on every unit: see the hardware notes in the [Performance guide](PERFORMANCE.md#hardware-results) and the [product plan](PRODUCT-PLAN.md).
+What Tone Studio does on each pedal. The short list is in the [README](../README.md#devices); this page is the detail behind it. A mark means the feature exists in the app, not that it has been proven on every unit: see the hardware notes in the [Performance guide](PERFORMANCE.md#hardware-results) and the [product plan](PRODUCT-PLAN.md). The Device screen's **What has been checked on a real pedal** says, for the connected pedal, firmware and link, which checks passed on a real unit.
 
 | | GP-5 | GP-50 | GP-150 | GP-180 | GP-200 · 200R · 200X | GP-200LT | GP-200JR |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
