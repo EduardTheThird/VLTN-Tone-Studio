@@ -91,6 +91,7 @@ const mocks = vi.hoisted(() => ({
     load: vi.fn(async () => {}),
     armNext: vi.fn((): string | null => null),
     autoplayId: null as string | null,
+    needsStart: null as null | { id: string; position: number },
     requestAutoplay(id: string) {
       this.autoplayId = id;
     },
@@ -2516,6 +2517,27 @@ describe("per-entry overrides on the playing song", () => {
     expect(session.state.playing).toBe(false);
     unload();
     session.dispose();
+    vi.useRealTimers();
+  });
+
+  it("a song that could not be prepared ahead waits for Play, and only at its own place in the set (spec 220)", async () => {
+    vi.useFakeTimers();
+    reset();
+    mocks.library.position = 1;
+    mocks.library.needsStart = { id: "b", position: 1 };
+    const { session, unload } = armedSession(output(), { queued: true, playlistPlaying: true });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(session.state.playing).toBe(false);
+    unload();
+    session.dispose();
+    // A hold for another entry does not stop this one.
+    mocks.library.needsStart = { id: "b", position: 0 };
+    const other = armedSession(output(), { queued: true, playlistPlaying: true });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(other.session.state.playing).toBe(true);
+    other.unload();
+    other.session.dispose();
+    mocks.library.needsStart = null;
     vi.useRealTimers();
   });
 

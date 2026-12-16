@@ -222,6 +222,11 @@ export interface LibraryState {
   requestAutoplay(id: string): void;
   /** Takes the autoplay request when it is for song `id`. Returns true once, then false. */
   takeAutoplay(id: string | undefined): boolean;
+  /**
+   * The set entry that could not be prepared while the song before it played (spec 220). It was loaded after that song ended and waits for
+   * Play instead of starting itself after a gap. Null otherwise; any later load clears it.
+   */
+  needsStart: { id: string; position: number } | null;
 }
 /** Songs whose speed or pitch render was built in advance, by id. A song that is not here plays at its own speed until its render is ready. */
 const renderedAhead = new Set<string>();
@@ -710,7 +715,7 @@ export const useSongLibrary = create<LibraryState>((set, get) => {
         if (generation !== prefetchGeneration) return;
         // Shown while the current song plays, so the performer knows before the join. The join itself still stops the set.
         const title = index.songs.find((s) => s.id === id)?.title ?? id;
-        const message = `"${title}" cannot be loaded: ${reason.replace(/\.$/, "")}. The set will stop after this song.`;
+        const message = `"${title}" cannot be loaded: ${reason.replace(/\.$/, "")}. When this song ends, the set tries it once more and waits for Play.`;
         preloadWarned = { id, message };
         set({ error: message });
       })
@@ -773,6 +778,7 @@ export const useSongLibrary = create<LibraryState>((set, get) => {
       // Walking a set by hand (Next or Previous while paused) keeps its id; any other load takes the set it was given.
       playingSet: keepSet ? get().playingSet : setId,
       notice: readyNotice(song.title, next.skipped),
+      needsStart: null,
     });
     useSong.setState({
       source: next.source,
@@ -946,6 +952,7 @@ export const useSongLibrary = create<LibraryState>((set, get) => {
     prepared: null,
     handover: null,
     autoplayId: null,
+    needsStart: null,
     requestAutoplay: (id) => set({ autoplayId: id }),
     takeAutoplay: (id) => {
       if (!id || get().autoplayId !== id) return false;
@@ -1166,8 +1173,18 @@ export const useSongLibrary = create<LibraryState>((set, get) => {
         const nextId = queue[position + 1];
         if (get().advanceToPrepared(nextId)) return;
         const loading = prefetching === nextId;
+        // A song that could not be prepared during the last one is tried once more now that its buffers are gone. If it loads, it waits for
+        // Play: it would otherwise start after an unplanned gap. If it fails again, the set stops with the reason, as before.
+        const failed = preloadWarned?.id === nextId;
         await load(nextId, queue, position + 1, true, get().queueOverrides, true);
-        if (loading) set({ notice: "The next song was still loading, so it started after a gap." });
+        if (get().position !== position + 1 || get().queue[position + 1] !== nextId) return;
+        if (failed) {
+          const title = get().index.songs.find((s) => s.id === nextId)?.title ?? "The next song";
+          set({
+            needsStart: { id: nextId, position: position + 1 },
+            notice: `Next song needs a start: "${title}" could not be prepared during the last song, so it loaded after it ended. Press Play when you're ready.`,
+          });
+        } else if (loading) set({ notice: "The next song was still loading, so it started after a gap." });
       }),
     skipPlaylist: async (offset) => {
       // Walking a set by hand asks first. Next and Previous in a set that is playing never do.

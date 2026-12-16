@@ -151,7 +151,9 @@ export function PerformanceTransport({
   const clock = useSession(session, (s) => s.clock);
   const { firstBeat, onFirstBeat } = metronome;
   // The set is playing, but this song's entry asks to wait for Play, so nothing has started it yet.
-  const waitingForPlay = library.playlistPlaying && !playing && library.queueOverrides[library.position]?.autoplay === false;
+  // A song that could not be prepared during the last one was loaded after it ended and also waits for Play (spec 220).
+  const needsStart = library.playlistPlaying && !playing && library.needsStart?.position === library.position && library.needsStart.id === library.queue[library.position];
+  const waitingForPlay = needsStart || (library.playlistPlaying && !playing && library.queueOverrides[library.position]?.autoplay === false);
   // My rig mode (spec 188): the click and clock are set once per song, so they fold into one line that says how they are set.
   const myRig = useMyRigMode((s) => s.enabled);
   const countInBars = metronome.lead.countInBars === "" ? metronome.leadDefaults.countInBars : metronome.lead.countInBars;
@@ -514,6 +516,9 @@ export function PerformanceTransport({
         </p>
       )}
       {queued && library.notice === "Playlist finished." && <p role="status">Playlist finished.</p>}
+      {queued && needsStart && (
+        <p role="status" className="text-led-warn">Next song needs a start. It could not be prepared during the last song. Press Play when you're ready.</p>
+      )}
       <SongPreparationStatus session={session} />
       <PedalSilentCheck playing={playing} />
       {rhythmRestart && <p role="status">RC-10R needs a restart to align its drums. Play from beginning.</p>}
