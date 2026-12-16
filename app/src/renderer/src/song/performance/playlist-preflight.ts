@@ -37,6 +37,7 @@ import { pedalDrumsOffWarning } from "../band/drum-source";
 import { currentRhythmAutomation } from "./rhythm-automation";
 import type { RhythmControls } from "./rhythm-automation";
 import { rc10rSettingChecks, songRc10rExpectations, type SavedRc10rReading } from "../band/rc10r-pedal-state";
+import { pairMemory, pairNote, type EntryMemory, type PairMemory } from "./join-memory";
 
 /** A pedal reading older than this may not match the pedal any more, so Check playlist gives its date. */
 const RC10R_READING_STALE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -109,6 +110,8 @@ export interface PlaylistCheck {
   preparation?: PreparationSequence;
   /** What the join into and out of this entry needs to know (spec 228). Missing when the song cannot be played. */
   joinSide?: JoinSide;
+  /** The decoded audio this entry and the next one need together (spec 220). Unset when the song could not be checked. */
+  memory?: PairMemory;
 }
 export function playlistPreflight(
   ids: string[],
@@ -150,9 +153,8 @@ export function playlistPreflight(
 ): PlaylistCheck[] {
   const byId = new Map(songs.map((s) => [s.id, s]));
   let anyClock = false;
-  const PCM_BUDGET = 1.5 * 1024 ** 3;
-  const memory: { total: number }[] = [];
-  const checks = ids.map((id, entry) => {
+  const memory: EntryMemory[] = [];
+  const checks: PlaylistCheck[] = ids.map((id, entry) => {
     const saved = byId.get(id),
       song = saved?.song;
     const errors = [...(saved?.errors ?? ["Song was not checked."])],
@@ -231,7 +233,9 @@ export function playlistPreflight(
       const variants = band.liveVariants ? variantExtraBytes(duration, parts) : 0;
       const originalBytes = song.audio.filter((audio) => !extras.has(trackKey(audio)))
         .reduce((total, audio) => total + audio.frames * audio.channels * Float32Array.BYTES_PER_ELEMENT, 0);
-      memory[entry] = { total: originalBytes + variants };
+      // A song saved at another speed or pitch is rendered as it is prepared, and the render plays beside the decoded tracks it came from.
+      const render = changed ? tracks.reduce((total, audio) => total + audio.frames * audio.channels * Float32Array.BYTES_PER_ELEMENT, 0) / speed.rate : 0;
+      memory[entry] = { audio: originalBytes, render: Math.round(render), variants };
       if (variants) notes.push(`Live band changes add about ${Math.round(variants / 1_000_000)} MB of decoded audio.`);
       if (Math.max(...tracks.map((a) => a.frames / a.sampleRate)) - Math.min(...tracks.map((a) => a.frames / a.sampleRate)) > 0.05)
         warnings.push("Playback tracks have different lengths; check the end of this song.");
@@ -330,15 +334,11 @@ export function playlistPreflight(
       ...(joinSide && !errors.length ? { joinSide } : {}),
     };
   });
-  for (let i = 0; i < memory.length; i++) {
-    const current = memory[i];
-    const next = memory[i + 1];
-    if (!current) continue;
-    const peak = current.total + (next?.total ?? 0);
-    const estimate = `${next ? "This song and the next preload" : "This song"}: about ${(peak / 1024 ** 3).toFixed(2)} GiB estimated decoded audio`;
-    if (peak > PCM_BUDGET) checks[i].warnings.push(`${estimate}, over the 1.5 GiB audio memory budget.`);
-    else checks[i].notes.push(`${estimate}.`);
-  }
+  pairMemory(Array.from({ length: checks.length }, (_, i) => memory[i])).forEach((pair, i) => {
+    if (!pair) return;
+    (pair.over ? checks[i].warnings : checks[i].notes).push(pairNote(pair));
+    checks[i].memory = pair;
+  });
   // Songs that chose RC-10R drums play their fallback when the cues are off. One warning counts them, on the first entry.
   if (config.cuesArmed === false && checks.length > 0) {
     const chosen = checks.filter((check) => choosesPedalDrums(byId.get(check.id)?.song?.settings[":options"])).length;

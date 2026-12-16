@@ -8,6 +8,7 @@ import { knownPresetNames } from "./use-preset-names";
 import { ArrangementAdvice } from "./ArrangementAdvice";
 import { PlaylistPreflightIssues } from "./PlaylistPreflightIssues";
 import { JoinPreviews } from "./JoinPreviews";
+import { JoinMemory } from "./JoinMemory";
 import { planJoins } from "@/song/performance/join-preview";
 import { readCrossfade } from "@/song/performance/crossfade";
 import type { EntryOverride } from "@shared/entry-overrides";
@@ -271,6 +272,7 @@ export function PlaylistPreflight({
             {plural(report.reduce((n, r) => n + r.warnings.length, rigWarnings.length + (verified?.warnings.length ?? 0)), "performance warning")} ·{" "}
             {plural(report.reduce((n, r) => n + r.advice.length, 0), "arrangement note")}
           </p>
+          <JoinMemory pairs={report.map((result) => result.memory)} />
           {!fullReport && (
             <Button variant="outline" onClick={() => setFullReport(true)}>
               Open full report
