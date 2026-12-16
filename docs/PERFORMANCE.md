@@ -216,6 +216,8 @@ Every live action can run from a MIDI message, a key or a Bluetooth page-turner.
 
 **Show report**, under the MIDI check, is a log of each show kept on this computer: songs loading, play and stop, the actions you ran and whether they applied, your marks, MIDI commands that were late, dropped or failed, outputs lost and back, and sleep. Songs are shown by aliases that only this computer can match to titles, and the log holds no titles, lyrics, file paths, port names or SysEx. Open it to see the report with times from the start of the log, untick what to leave out, then **Save report**. Nothing is sent anywhere. The log keeps the last 2,000 events, writes a gap line when too many come at once, and carries on after a crash. **Clear log** asks once more before it starts a new one.
 
+**Release run sheet**, at the end of the show report, is the one answer for whether a set ran on this build. It covers the songs loaded since the app last started, so open the app, play the set from the start, then choose what the run used (the simulator, real audio, or real audio and the pedal), set how many songs the set has and mark each song **Heard clean** or **Problem heard** after listening. The result is **Pass** only when every song played and stopped with no fault in the log and you heard each one clean. A song that never played, a song you did not mark, a missing choice or events the log could not keep make it **Incomplete**, and a fault or a problem you heard makes it **Fail**, with the song named. A pass without the real pedal says it does not stand for the pedal. **Save run sheet** saves it as a text file with the build and platform.
+
 ### Load songs from MIDI
 
 A program change or Song Select on the selected input can load a saved song.
