@@ -238,6 +238,8 @@ Make playlists under **Songs & sets**. Sets, smart playlists, the queue and hist
 
 Open **Download set sheet** in a set or smart playlist to save the running order as text or CSV for the crew. It lists each song's duration, running music time, entry instructions such as **Wait for Play**, and stage notes. In a set, **Show handoff times** takes a crew call and a show start, each set can have a **Break before set** in minutes, and each entry can have a **Stage note** of up to 500 characters. With a show start, the sheet gives each song a planned start time that includes the breaks. Music times count one pass through each trimmed song at its saved speed, so holds, repeats and crossfades are left out.
 
+Each set entry can also have a **Plan if the playback stops**: the last chord that is safe to hold, a phrase to repeat, the patch to select by hand, the count and the ending. **Download emergency strip** saves one line per entry with that plan, the song's key, its capo and any pitch shift the track plays at, and says "No plan saved." for an entry without one. Print it or copy it to a spare device, so it can be read with the computer off. At line check, make sure your guitar still reaches the PA without the computer's audio interface.
+
 ### Gapless and crossfade
 
 - **Crossfade (s)** runs from 0 to 10 seconds. A prepared next song joins gaplessly at 0. **Crossfade to next** starts the prepared song early.

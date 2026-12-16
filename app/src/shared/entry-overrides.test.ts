@@ -27,3 +27,14 @@ it("sets one entry's override and leaves the others alone", () => {
   expect(withOverride([null, null, null], 1, { endBehaviour: "stop" })).toEqual([null, { endBehaviour: "stop" }, null]);
   expect(withOverride([{ autoplay: false }, null], 0, null)).toEqual([null, null]);
 });
+
+it("keeps a plan for finishing on the instrument, drops its blank parts and refuses a malformed one (spec 232)", () => {
+  expect(isEntryOverride({ unplugged: { chord: "Am", ending: "ring out" } })).toBe(true);
+  expect(isEntryOverride({ unplugged: { chord: "x".repeat(81) } })).toBe(false);
+  expect(isEntryOverride({ unplugged: { tempo: "120" } })).toBe(false);
+  expect(isEntryOverride({ unplugged: { chord: 7 } })).toBe(false);
+  expect(isEntryOverride({ unplugged: { chord: "Am\n" } })).toBe(false);
+  expect(isEntryOverride({ unplugged: "Am" })).toBe(false);
+  expect(normaliseOverride({ unplugged: { chord: "  ", phrase: undefined } })).toBeNull();
+  expect(normaliseOverride({ unplugged: { chord: "Am ", count: "" } })).toEqual({ unplugged: { chord: "Am " } });
+});

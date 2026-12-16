@@ -9,6 +9,7 @@ import type { LibrarySong, Playlist } from "@shared/song-library";
 import { AddSongsDialog } from "./AddSongsDialog";
 import { PlaylistPreflight } from "./PlaylistPreflight";
 import { EntryOverrideControls } from "./EntryOverrideControls";
+import { UnpluggedPlanFields } from "./UnpluggedPlanFields";
 import { SetSheet } from "./SetSheet";
 import { overridesFor, withOverride, type EntryOverride } from "@shared/entry-overrides";
 
@@ -180,6 +181,12 @@ export function SetEditor({
                         ...draft.overrides[i], stageNote: event.target.value || undefined,
                       }) })} />
                   </details>
+                  <UnpluggedPlanFields
+                    label={`Entry ${i + 1}`}
+                    value={draft.overrides[i]?.unplugged}
+                    disabled={busy}
+                    onChange={(unplugged) => edit({ overrides: withOverride(draft.overrides, i, { ...draft.overrides[i], unplugged }) })}
+                  />
                   <Button aria-label={`Move entry ${i + 1} up`} variant="outline" disabled={i === 0 || busy} onClick={() => moveTo(i, i - 1)}>
                     ↑
                   </Button>
