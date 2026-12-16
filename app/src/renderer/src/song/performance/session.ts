@@ -11,6 +11,7 @@ import { playableStems } from "@/song/stems/playable";
 import { bandPlayback, extraKeysIn, variantTrack, type ExtrasPart, type LoadedExtras, loadExtras } from "@/song/band/extras";
 import { parseBandSettings } from "@/song/band/arrangement";
 import { fixedBeatGrid, parseBeatGrid, type BeatGrid } from "@/song/band/beat-grid";
+import { barWindow } from "./marked-moments";
 import { BAND_VARIANT_LABELS, RENDERED_VARIANTS, nextBandBar, type BandVariant } from "@/song/band/live-variants";
 import { useNav } from "@/state/nav";
 import { setStageBusy } from "@/state/stage-activity";
@@ -225,6 +226,8 @@ export class PerformanceSession {
   startPlay: number[][] | null = null;
   /** The library id of the song loaded, when it is saved. A song trigger for this song does nothing. */
   loadedSongId: string | undefined;
+  /** The settings key of the song loaded, saved or not. A marked moment is kept under it (spec 236). */
+  loadedSongKey: string | undefined;
   /** Set when a MIDI trigger asked for the loaded song to start: it starts once its player is ready and the library is idle */
   autoplayPending = false;
   /** Decides what each incoming MIDI message and key press runs, and recognises our own output coming back */
@@ -293,6 +296,17 @@ export class PerformanceSession {
     return this.store.getState();
   }
 
+  /**
+   * The range from two bars before a song time to two bars after it, in source-song seconds, on the loaded song's beat grid (or its
+   * tempo when it has none). Null with no song loaded or no bars to count (spec 236).
+   */
+  barWindowAt(at: number): { start: number; end: number } | null {
+    const { player, bpm, timing } = this.state;
+    if (!player) return null;
+    const grid = this.bandGrid ?? fixedBeatGrid(bpm || 120, this.bandFirstBeat, timing.beatsPerBar, player.length);
+    return barWindow(grid, at, player.length);
+  }
+
   /** The audio engine's position, for callers that need it outside of rendering. */
   get position(): number {
     return this.state.player?.position ?? 0;
@@ -318,6 +332,7 @@ export class PerformanceSession {
     this.preparationHistory = preparationHistoryFor(source.audio);
     this.set({ preparationOnceUsed: this.preparationHistory.size });
     this.loadedSongId = source.libraryId;
+    this.loadedSongKey = performanceKey(source);
     recordShowSong(source.libraryId);
     this.playedRecorded = false;
     this.autoplayPending = useSongLibrary.getState().takeAutoplay(source.libraryId);

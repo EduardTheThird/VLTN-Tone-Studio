@@ -210,7 +210,7 @@ Every live action can run from a MIDI message, a key or a Bluetooth page-turner.
 - Tick **Double press** for risky actions such as Stop or Panic.
 - Keys do nothing while you type in a field.
 - **Preset setlists** has **Next preset in setlist**, **Previous preset in setlist** and **Go to setlist preset**. They switch the pedal through the open preset setlist and work on every screen, not only in Songs & sets, so a page-turner can step through presets from the setlist's stage view. Away from Songs & sets they answer keys and the saved USB MIDI input; a Bluetooth MIDI input is read only in Songs & sets. Learn the bindings here.
-- **Show** has **Mark that moment**, which only notes the moment in the show report. It works on every screen.
+- **Show** has **Mark that moment**, which notes the moment in the show report. With a song loaded it also keeps where in the song the mark fell, for **Rehearsal ranges**. It works on every screen.
 
 ### Show report
 
@@ -269,6 +269,8 @@ Each set entry can also have a **Plan if the playback stops**: the last chord th
 ### Rehearsal ranges
 
 Open **Rehearsal ranges** in the This song view to save a named range in seconds of the source song, up to 24 for each song. Choose a range while stopped, press **Enter rehearsal range**, then Play: the range loops with your count-in and mix. During a rehearsal, Send cues is held off without changing your saved choice, sections and play counts pause, and stage mode can't open. **Exit rehearsal** restores the song's live range and where it was, and re-arms the output that was armed before. If you pressed Panic during the rehearsal, cues stay off.
+
+A moment you marked with **Mark that moment** while a song was loaded is listed there with its song time, newest first, up to 12 a song. **Save as range** saves a range from two bars before the mark to two bars after it, counted on the song's beat grid, or on its tempo when it has none. Check the range, then enter it as usual: it never starts looping by itself, and the rehearsal still holds Send cues off. **Forget** removes a mark. The marks are kept on this computer only and never change the song's saved settings until you save a range.
 
 ## Stage mode
 

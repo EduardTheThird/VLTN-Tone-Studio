@@ -286,6 +286,7 @@ export type SessionCore = Pick<
   | "joining"
   | "jumpSectionNow"
   | "loadedSongId"
+  | "loadedSongKey"
   | "locked"
   | "openMidi"
   | "openingPrepared"
