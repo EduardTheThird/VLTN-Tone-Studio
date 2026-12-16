@@ -142,4 +142,12 @@ export const webSong: SongHostApi = {
     files.forEach((f) => downloadFile(f.name, f.bytes));
     return files.length === 1 ? files[0].name : `${files.length} files`;
   },
+  async saveFolder(folder, names, _title, next) {
+    for (let i = 0; i < names.length; i++) {
+      const bytes = await next(i);
+      if (!bytes) return null;
+      downloadFile(`${folder} - ${names[i]}`, bytes);
+    }
+    return folder;
+  },
 };

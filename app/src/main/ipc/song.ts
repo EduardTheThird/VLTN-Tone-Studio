@@ -19,6 +19,7 @@ import { sanitizeFileName } from "@shared/files-naming";
 import { HostError } from "@shared/ipc";
 import { handle, sendTo, showOpenDialog, showSaveDialog } from "./handle";
 import { downloadPart as downloadPartFile } from "./model-download";
+import { dropExportFolder, finishExportFolder, startExportFolder } from "./export-folder";
 import { songSaveFilters } from './song-save-options';
 import { StagePower } from './stage-power';
 import { SongLibraryStore } from './song-library-store';
@@ -240,5 +241,34 @@ export function registerSongIpc(getWindow: () => BrowserWindow | null): void {
     if (!target) throw new HostError("invalid", "Choose where to save first.");
     const path = target.kind === "file" ? target.path : join(target.path, sanitizeFileName(name, "Audio"));
     await writeFile(path, bytes);
+  });
+  // A folder written one file at a time (saveFolder): pick its parent, make it as "(incomplete)", write, then name it or remove it.
+  let folder: { parent: string; name: string; working: string | null } | null = null;
+  handle("song:pickFolder", async (_e, title: string) => {
+    const opts = { title, defaultPath: app.getPath("music"), properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[] };
+    const res = await showOpenDialog(getWindow(), opts);
+    target = null;
+    folder = res.canceled || !res.filePaths[0] ? null : { parent: res.filePaths[0], name: "", working: null };
+    return folder?.parent ?? null;
+  });
+  handle("song:startFolder", async (_e, name: string) => {
+    if (!folder) throw new HostError("invalid", "Choose where to save first.");
+    const working = await startExportFolder(folder.parent, name);
+    folder = { ...folder, name, working };
+    target = { kind: "dir", path: working };
+    return working;
+  });
+  handle("song:finishFolder", async () => {
+    if (!folder?.working) throw new HostError("invalid", "Choose where to save first.");
+    const done = await finishExportFolder(folder.working, folder.parent, folder.name);
+    folder = null;
+    target = null;
+    return done;
+  });
+  handle("song:dropFolder", async () => {
+    const working = folder?.working;
+    folder = null;
+    target = null;
+    if (working) await dropExportFolder(working);
   });
 }

@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { downloadText } from "@/lib/download-text";
 import { emergencyStrip, setSheet } from "@/song/performance/set-sheet";
+import { EmergencyTracks } from "./EmergencyTracks";
 import type { LibrarySong, Playlist } from "@shared/song-library";
 
 export function SetSheet({ playlist, songs }: { playlist: Playlist; songs: readonly LibrarySong[] }) {
@@ -15,6 +16,7 @@ export function SetSheet({ playlist, songs }: { playlist: Playlist; songs: reado
           Download emergency strip
         </Button>
       </div>
+      <EmergencyTracks playlist={playlist} songs={songs} />
     </details>
   );
 }

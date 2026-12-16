@@ -231,6 +231,14 @@ export interface SongHostApi {
    * the dialog is cancelled.
    */
   saveFiles(files: SaveFile[], title: string): Promise<string | null>;
+  /**
+   * Writes files one at a time into a new folder named `folder`, inside a folder the user picks, so a long export never holds every
+   * file in memory. The folder is named "`folder` (incomplete)" while it is written and takes its own name only once every file is in,
+   * so a failed or cancelled export never replaces or passes for a finished one; it is removed again when the export stops early.
+   * `next(i)` gives the bytes of `names[i]`, or null to stop. Returns the finished folder, or null when the picker or `next` stopped it.
+   * The browser build downloads the files with the folder's name in front of each.
+   */
+  saveFolder(folder: string, names: string[], title: string, next: (index: number) => Promise<Uint8Array | null>): Promise<string | null>;
 }
 
 /** Hex SHA-256 of `bytes` (browser and Node 20+: WebCrypto). */

@@ -32,7 +32,7 @@ export function unpluggedLine(override: EntryOverride | null | undefined): strin
 }
 
 /** What the performer must know to play the song's chords by hand: the key, a capo, and a pitch shift the track plays at. */
-function playingNotes(song: LibrarySong | undefined): string {
+export function playingNotes(song: LibrarySong | undefined): string {
   if (!song) return "";
   const speed = speedFromOptions(song.settings[":options"] ?? "");
   const shift = speed.semitones;
