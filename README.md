@@ -542,7 +542,7 @@ The GP-200 (also R and X), GP-200LT and GP-200JR get the same screens, shaped to
 |---|---|
 | **Windows** | Run `…-x64.exe`. The app isn't signed yet, so SmartScreen warns about it: choose *More info* → *Run anyway*. |
 | **macOS** | `…-arm64.dmg` for Apple silicon, `…-x64.dmg` for Intel. The app isn't signed yet, so the first time, right-click it in Applications and choose *Open*, or open it and then go to *System Settings* › *Privacy & Security* and click *Open Anyway*. If macOS says it is damaged or can't be opened, run this once after copying it to Applications:<br>`xattr -dr com.apple.quarantine "/Applications/VLTN Tone Studio.app"` |
-| **Updates** | When a new version is out, the app asks at launch whether to install it. The Windows installer updates in place; on macOS, the app opens the release page. |
+| **Updates** | When a new version is out, the app asks at launch whether to download it. Installing is a second choice, **Install now**, refused while a song or preset setlist is on stage, and quitting never installs it. The Windows installer and the AppImage update in place; on macOS, the app opens the release page. |
 
 Your songs, playlists and settings live in the app's data folder: `~/Library/Application Support/VLTN Tone Studio` on macOS, `%APPDATA%\VLTN Tone Studio` on Windows. Installing a new version or reinstalling keeps them. Before you upgrade, use *Export library backup* in the song library panel to save a copy.
 

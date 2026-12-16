@@ -8,7 +8,8 @@ import { notifyError, notifySuccess, showToast } from "./notify";
 /*
  * App updates in the renderer (src/shared/host/update.ts). Main owns the state; this mirrors it and drives the
  * update dialog (overlays/UpdateDialog.tsx): when a check finds a new version (the one at launch included) the
- * app asks whether to download and install it. "Later" keeps quiet about that version for the rest of the session.
+ * app asks whether to download it. Installing is a second choice, never made by quitting (spec 224). "Later" keeps
+ * quiet about that version for the rest of the session.
  * Background check failures stay silent (Settings › About shows them); checks the user asked for always answer.
  */
 
@@ -16,7 +17,7 @@ interface UpdateStore {
   snapshot: UpdateSnapshot | null;
   /** The update dialog is showing */
   prompt: boolean;
-  /** The user chose "Download and install": restart as soon as the download is verified, if nothing is at risk */
+  /** The user chose "Download": a failed download offers to try again. Installing waits for "Install now". */
   accepted: boolean;
   /** Main was asked to quit and install */
   installing: boolean;
@@ -73,7 +74,7 @@ function offer(snap: UpdateSnapshot): void {
   useUpdate.setState({ prompt: true, accepted: false });
 }
 
-/** "Download and install" (or "Open release page" when this build can't install updates). */
+/** "Download" (or "Open release page" when this build can't install updates). Installing is a separate choice. */
 export async function acceptUpdate(): Promise<void> {
   const snap = useUpdate.getState().snapshot;
   if (snap?.state.status !== "available") return;
@@ -86,7 +87,7 @@ export async function acceptUpdate(): Promise<void> {
   await downloadUpdate();
 }
 
-/** "Later" / "Hide": a running download continues, a downloaded update installs when the app quits. */
+/** "Later" / "Hide": a running download continues. A downloaded update waits for "Install now"; quitting never installs it. */
 export function closeUpdatePrompt(): void {
   useUpdate.setState({ prompt: false });
 }
@@ -119,14 +120,13 @@ function onSnapshot(next: UpdateSnapshot): void {
   const { state } = next;
   if (state.status === "available" && !userCheck && !offered.has(state.version)) offer(next);
   if (state.status === "ready" && prev?.status === "downloading") {
-    if (before.accepted && before.prompt && !restartBlocker()) void installUpdate();
-    else if (!before.prompt) {
+    if (!before.prompt) {
       showToast({
         tone: "ok",
         sticky: true,
         title: `Tone Studio ${state.version} is ready`,
-        body: "It was downloaded and checked. Restart to install it, or it installs when you quit.",
-        action: { label: "Restart now", run: installUpdate },
+        body: "It was downloaded and checked. Install it after the show. Quitting does not install it.",
+        action: { label: "Install now", run: installUpdate },
       });
     }
   }
