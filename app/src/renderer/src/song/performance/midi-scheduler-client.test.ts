@@ -65,6 +65,23 @@ it("judges each message of a delayed batch on its own: late commands are dropped
   expect(f.fault).not.toHaveBeenCalled();
   expect(f.worker.terminate).not.toHaveBeenCalled();
 });
+it("sends the late release of a press it sent, and holds back the release of a press it dropped (spec 216)", () => {
+  const f = setup();
+  f.worker.reply({ type: "batch", messages: [{ bytes: [177, 80, 127], due: midiNow(), label: "Press" }] });
+  f.worker.reply({
+    type: "batch",
+    messages: [
+      { bytes: [177, 80, 0], due: midiNow() - 1000, label: "Late release" },
+      { bytes: [178, 80, 127], due: midiNow() - 1000, label: "Late press" },
+      { bytes: [178, 80, 0], due: midiNow(), label: "Its release" },
+    ],
+  });
+  expect(f.send.mock.calls.map((c) => c[0].bytes)).toEqual([
+    [177, 80, 127],
+    [177, 80, 0],
+  ]);
+  expect(f.degraded.mock.calls[0][0].dropped.map((m: { bytes: number[] }) => m.bytes)).toEqual([[178, 80, 127]]);
+});
 it("reports a worker resync without faulting", () => {
   const f = setup();
   f.worker.reply({ type: "resync", position: 12 });

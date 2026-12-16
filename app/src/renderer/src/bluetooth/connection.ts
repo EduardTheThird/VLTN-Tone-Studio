@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { ReleaseLedger } from "@/song/performance/release-ledger";
 import { BLE_MTU, BleMidiDecoder, BlePacketBuilder, checkMidiMessage, MIDI_CHARACTERISTIC, MIDI_SERVICE } from "./ble-midi";
 
 // Narrow Web Bluetooth types: not yet part of TypeScript's DOM library.
@@ -84,6 +85,11 @@ export class BleMidiConnection {
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private drainQueued = false;
   private generation = 0;
+  /**
+   * What this link put on the air, so a late release still follows its press and the release of a dropped press stays off the air
+   * (spec 216). It belongs to this connection only: a link made later never gets the cleanup of an earlier one.
+   */
+  private releases = new ReleaseLedger(LATE_DROP_MS);
   private decoder = new BleMidiDecoder();
   private diagnostics: BluetoothDiagnostics;
   /** The object last put in the store; a newer session replaces it, and then this one stops publishing. */
@@ -290,9 +296,18 @@ export class BleMidiConnection {
       if (this.closed) return;
       // Re-check each run: an earlier write may have been slow, or clear() may have been called meanwhile.
       const now = performance.now();
-      const current = run.filter((e) => e.editor || e.generation === this.generation);
-      const live = current.filter((e) => e.editor || now - e.timestamp <= LATE_DROP_MS);
-      if (live.length < current.length) this.record({ dropped: this.diagnostics.dropped + current.length - live.length });
+      // A late note-off or the release of a press already on the air still goes: a stall must not leave a note or a switch held.
+      const live: Outgoing[] = [];
+      let dropped = 0;
+      for (const entry of run) {
+        if (entry.editor) live.push(entry);
+        else if (entry.generation === this.generation) {
+          const action = this.releases.judge(entry.bytes, now - entry.timestamp);
+          if (action === "send") live.push(entry);
+          else if (action === "drop" || entry.bytes[0] === 0xf8) dropped++;
+        }
+      }
+      if (dropped) this.record({ dropped: this.diagnostics.dropped + dropped });
       if (live.length) await this.write(live);
     }
   }

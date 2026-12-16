@@ -9,7 +9,7 @@ const toJs = (source: string) => transformSync(source, { loader: "ts", format: "
 
 async function createSchedulerWorker() {
   const engine = toJs(await readFile(new URL("./midi-scheduler.ts", import.meta.url), "utf8")).replace(
-    /import[^;]+from ['"]\.\/(beat-clock|midi-chase|midi-pedal-order|speed|timecode)['"];?/g,
+    /import[^;]+from ['"]\.\/(beat-clock|midi-chase|midi-pedal-order|release-ledger|speed|timecode)['"];?/g,
     "",
   );
   const chase = toJs(await readFile(new URL("./midi-chase.ts", import.meta.url), "utf8")).replace(/import[^;]+from ['"]\.\/chart['"];?/, "");
@@ -18,6 +18,7 @@ async function createSchedulerWorker() {
   const pedalOrder = toJs(await readFile(new URL("./midi-pedal-order.ts", import.meta.url), "utf8"));
   const speed = toJs(await readFile(new URL("./speed.ts", import.meta.url), "utf8"));
   const timecode = toJs(await readFile(new URL("./timecode.ts", import.meta.url), "utf8"));
+  const releaseLedger = toJs(await readFile(new URL("./release-ledger.ts", import.meta.url), "utf8"));
   const entry = toJs(await readFile(new URL("./midi-scheduler-worker.ts", import.meta.url), "utf8")).replace(
     /import[^;]+from ['"]\.\/midi-scheduler['"];?/,
     "",
@@ -31,6 +32,7 @@ async function createSchedulerWorker() {
     pedalOrder,
     speed,
     timecode,
+    releaseLedger,
     engine,
     entry,
     "parentPort.postMessage({ready:true});",

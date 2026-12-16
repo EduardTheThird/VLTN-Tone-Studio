@@ -315,7 +315,7 @@ The chooser lists GP-150, GP-180 and Valeton devices, and any device with the st
 
 - If the link drops, the app shows **Reconnecting… (attempt n)** and retries by itself, up to every 30 seconds. **Stop reconnecting** gives up.
 - A reconnect never starts playback. The song stays disarmed. Check the pedal, then rearm.
-- A timed command more than 250 ms late is dropped and counted. The link stays open.
+- A timed command more than 250 ms late is dropped and counted. The link stays open. Note-offs and the release of a switch press that went out are always sent.
 - A write that fails or takes over a second closes the link. It is not retried.
 - **Copy diagnostic report** and **Save log** include Bluetooth state and counters.
 
@@ -336,7 +336,7 @@ Rig: Valeton GP-180, firmware 1.1.1, with a Strymon TimeLine on its MIDI OUT. GP
 ## Troubleshooting
 
 - **Nothing reaches the pedal.** Check that **Send cues** is on, the output is right and the channel matches the pedal. Use **Send MIDI now** to test one command.
-- **"N late MIDI commands dropped".** A stall never disarms the song. A message more than 250 ms late is dropped rather than played out of place. Note-offs are always sent. Check the pedal if a patch looks wrong.
+- **"N late MIDI commands dropped".** A stall never disarms the song. A message more than 250 ms late is dropped rather than played out of place. Note-offs and the release of any switch press that went out are always sent, and a release whose press was dropped is held back. Check the pedal if a patch looks wrong.
 - **Cues stopped and the output disarmed.** Timing could not recover. Check the pedal, rearm and choose where to resume.
 - **Tempo jumps.** Turn **Send MIDI Clock** off and use the one-time tempo command.
 - **A pedal answers the wrong command.** Two pedals share a channel, or the pedal is on OMNI. Give each its own channel.

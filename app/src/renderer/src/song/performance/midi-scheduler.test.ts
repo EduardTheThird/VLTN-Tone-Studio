@@ -123,6 +123,20 @@ it("sends a late note-off, drops a late note-on and silently drops late clock pu
   ).toBe(true);
   expect(dropped.some((m) => m.bytes[0] === 248)).toBe(false);
 });
+it("sends a late release whose press went out, and drops one whose press was dropped (spec 216)", () => {
+  const f = fixture({ cues: parseChart("[00:00.10] {midi:cc 2 80 127}\n[00:00.90] {midi:cc 2 80 0}\n[00:01.00] {midi:cc 3 80 127}\n[00:01.10] {midi:cc 3 80 0}"), duration: 5 });
+  f.schedule.tick(1100);
+  expect(f.messages().map((m) => m.bytes)).toContainEqual([177, 80, 127]);
+  // A stall: both the release on channel 2 and the press on channel 3 are over 250 ms late when the next tick runs.
+  f.schedule.sync(1.5, 2300, 2300);
+  f.schedule.tick(2300);
+  const sent = f.messages().map((m) => m.bytes);
+  const dropped = f.replies.flatMap((r) => (r.type === "batch" ? (r.dropped ?? []) : [])).map((m) => m.bytes);
+  expect(sent).toContainEqual([177, 80, 0]);
+  expect(dropped).toContainEqual([178, 80, 127]);
+  expect(sent).not.toContainEqual([178, 80, 0]);
+  expect(dropped).not.toContainEqual([178, 80, 0]);
+});
 it("emits system MIDI cues 0.2 s ahead with exact due times, and only 120 ms ahead for Bluetooth", () => {
   const cues = parseChart("[00:00.05] {midi:pc 1 1}\n[00:00.15] {midi:pc 1 2}\n[00:00.40] {midi:pc 1 3}");
   const usb = fixture({ cues, duration: 5, lookahead: SYSTEM_LOOKAHEAD });

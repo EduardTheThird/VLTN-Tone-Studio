@@ -2,6 +2,7 @@ import { BeatClock, CLOCK_PPQN, quarterNotesPerPulse, usableClockGrid, type Cloc
 import type { Cue } from "./chart";
 import { CHASE_LEAD_MS, chaseTriggerSet, computeChaseState, settledAt, type TriggerCc } from "./midi-chase";
 import { orderForPedal } from "./midi-pedal-order";
+import { ReleaseLedger } from "./release-ledger";
 import { clampRate } from "./speed";
 import { cycleFrames, framesAt, fullFrame, quarterFrame, type TimecodeRate } from "./timecode";
 
@@ -155,24 +156,6 @@ function orderSameTime(messages: ScheduledMessage[], pedalChannel: number | unde
   return ordered;
 }
 
-/** A full-frame timecode SysEx: the only timecode message worth sending late, since it is what sets the receiver's position. */
-export function isFullFrame(bytes: number[]): boolean {
-  return bytes[0] === 240 && bytes[1] === 127 && bytes[2] === 127 && bytes[3] === 1 && bytes[4] === 1;
-}
-
-/**
- * What to do with a message that is already past STALE_MS. Note-offs are always sent so notes cannot hang. A late full frame is sent,
- * because it is one message that sets the position. Late quarter frames are dropped, never sent in a burst: the next piece is due a
- * fraction of a frame later and carries the current value.
- */
-export function lateAction(bytes: number[]): "send" | "drop" | "ignore" {
-  const status = bytes[0] & 240;
-  if (bytes[0] === 248) return "ignore";
-  if (bytes[0] === 241) return "drop";
-  if (isFullFrame(bytes)) return "send";
-  if (status === 128 || (status === 144 && bytes[2] === 0)) return "send";
-  return "drop";
-}
 
 /** Independent of React and audio analysis. All times are epoch milliseconds. */
 export class MidiSchedule {
@@ -227,6 +210,8 @@ export class MidiSchedule {
   /** The click messages still to send, soonest first. */
   private timed: TimedMessage[] = [];
   private prepared: { position: number; keys: Set<string> } | null = null;
+  /** Presses this schedule sent or dropped, so a late release still goes out and an orphan one does not (spec 216). */
+  private releases = new ReleaseLedger(STALE_MS);
   constructor(
     config: SchedulerConfig,
     now: number,
@@ -573,12 +558,9 @@ export class MidiSchedule {
     const messages: ScheduledMessage[] = [],
       dropped: ScheduledMessage[] = skippedTimecode ? [skippedTimecode] : [];
     for (const message of candidates) {
-      if (now - message.due <= STALE_MS) messages.push(message);
-      else {
-        const action = lateAction(message.bytes);
-        if (action === "send") messages.push(message);
-        else if (action === "drop") dropped.push(message);
-      }
+      const action = this.releases.judge(message.bytes, now - message.due);
+      if (action === "send") messages.push(message);
+      else if (action === "drop") dropped.push(message);
     }
     // Dropped patch or controller changes leave the pedals in the wrong state, so they are replayed as a chase too.
     const lostState = dropped.some((m) => (m.bytes[0] >= 176 && m.bytes[0] < 208) || m.bytes[0] === 240 || m.bytes[0] === 243);
