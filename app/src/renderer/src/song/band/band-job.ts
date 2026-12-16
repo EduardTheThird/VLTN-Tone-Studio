@@ -202,7 +202,7 @@ function generate(request: BandRequest, original = originalDrummer(request), den
     originalPattern.add(i);
     const section = original.sections?.[i];
     if (section?.groove) learned.add(i);
-    report.push({ start: plan.start, confidence: section?.confidence ?? 0, learned: learned.has(i) });
+    report.push({ start: plan.start, confidence: section?.confidence ?? 0, learned: learned.has(i), ...(section?.groove && section.hats ? { hats: section.hats } : {}) });
   });
   const simple = foundationDrumNotes(request, original.basicDrums ? original.hits?.kick : undefined);
   const takesDrums = (pattern: DrumPattern) => pattern === "performance" || (pattern === "auto" && !original.basicDrums);

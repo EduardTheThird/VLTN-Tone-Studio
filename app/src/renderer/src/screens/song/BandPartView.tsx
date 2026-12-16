@@ -174,7 +174,13 @@ export function BandPartView({
     <section aria-label="Parts view" className="flex min-w-0 flex-col gap-2">
       {learning && (
         <p className="text-xs text-silkscreen-3">
-          {learning.learned ? "Learned original drums" : "Style groove: the drums here did not repeat clearly enough."}
+          {!learning.learned
+            ? "Style groove: the drums here did not repeat clearly enough."
+            : learning.hats === "steady"
+              ? "Learned the kick and snare from the take. The hi-hat did not repeat, so it keeps only the steps the take plays in most bars."
+              : learning.hats === "beats"
+                ? "Learned the kick and snare from the take. The hi-hat did not repeat, so it plays once on each beat."
+                : "Learned original drums"}
         </p>
       )}
       {madeFrom.length > 0 && (

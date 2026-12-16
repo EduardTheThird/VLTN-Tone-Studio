@@ -1,9 +1,10 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { DEFAULT_BAND_SETTINGS, planSections } from "./arrangement";
 import { fixedBeatGrid } from "./beat-grid";
 import { LEARN_MIN_CONFIDENCE, isBasicDrumPattern, transcribeDrums } from "./drum-transcribe";
 import { drumHits, type DrumBand, type DrumHits } from "./drummer-timing";
 import { CLOSED_HAT, KICK, SIDE_STICK, SNARE } from "./note";
+import type { DrumHit } from "./styles/types";
 import { createRandom } from "./random";
 
 const emptyHits = (): DrumHits => ({ kick: [], mid: [], high: [] });
@@ -114,4 +115,63 @@ it("ignores one missing coincident filter band but notices a new fill hit", () =
   expect(isBasicDrumPattern(hits, grid, plans)).toBe(true);
   place(hits, "mid", 7, 15, 0.8);
   expect(isBasicDrumPattern(hits, grid, plans)).toBe(false);
+});
+
+describe("learning by voice (spec 252)", () => {
+  function constantKick(hat: (bar: number) => number[]) {
+    const hits = emptyHits();
+    for (let bar = 0; bar < 8; bar++) {
+      for (const step of [0, 6, 10]) place(hits, "kick", bar, step);
+      for (const step of [4, 12]) place(hits, "mid", bar, step);
+      for (const step of hat(bar)) place(hits, "high", bar, step, 0.6);
+    }
+    return hits;
+  }
+  const pitchSteps = (groove: DrumHit[] | null | undefined, pitch: number) => groove?.filter((hit) => hit.pitch === pitch).map(({ step }) => step);
+
+  it("keeps a constant kick and backbeat under a hi-hat that changes every bar, with only the steady hi-hat steps", () => {
+    const random = createRandom(5);
+    const hits = constantKick(() => [0, 8, ...Array.from({ length: 5 }, () => random.int(16))]);
+    const result = learned(hits, 8);
+    expect(result.voices?.kick).toBe(1);
+    expect(result.voices?.backbeat).toBe(1);
+    expect(result.voices!.hats).toBeLessThan(LEARN_MIN_CONFIDENCE);
+    expect(result.hats).toBe("steady");
+    expect(pitchSteps(result.groove, KICK)).toEqual([0, 6, 10]);
+    expect(pitchSteps(result.groove, SNARE)).toEqual([4, 12]);
+    expect(pitchSteps(result.groove, CLOSED_HAT)).toEqual(expect.arrayContaining([0, 8]));
+    expect(result.fills).toEqual([]);
+    expect(result.turnarounds).toEqual([]);
+  });
+
+  it("puts one hi-hat on each beat when the take's hi-hat has no steady step", () => {
+    const hits = constantKick((bar) => [(bar * 3 + 1) % 16, (bar * 5 + 3) % 16]);
+    const result = learned(hits, 8);
+    expect(result.hats).toBe("beats");
+    expect(pitchSteps(result.groove, CLOSED_HAT)).toEqual([0, 4, 8, 12]);
+  });
+
+  it("learns the whole kit as before when the hi-hat repeats, and adds no hi-hat to a take that has none", () => {
+    const steady = learned(constantKick(() => [2, 6, 10, 14]), 8);
+    expect(steady.hats).toBeUndefined();
+    expect(pitchSteps(steady.groove, CLOSED_HAT)).toEqual([2, 6, 10, 14]);
+    const none = learned(constantKick(() => []), 8);
+    expect(none.hats).toBeUndefined();
+    expect(pitchSteps(none.groove, CLOSED_HAT)).toEqual([]);
+  });
+
+  it("does not rescue a section whose kick does not repeat", () => {
+    const random = createRandom(9);
+    const hits = emptyHits();
+    for (let bar = 0; bar < 8; bar++) {
+      place(hits, "kick", bar, random.int(16));
+      place(hits, "kick", bar, random.int(16));
+      for (const step of [4, 12]) place(hits, "mid", bar, step);
+      for (let n = 0; n < 4; n++) place(hits, "high", bar, random.int(16));
+    }
+    const result = learned(hits, 8);
+    expect(result.voices!.kick).toBeLessThan(LEARN_MIN_CONFIDENCE);
+    expect(result.groove).toBeNull();
+    expect(result.hats).toBeUndefined();
+  });
 });

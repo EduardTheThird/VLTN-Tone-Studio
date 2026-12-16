@@ -103,7 +103,8 @@ export function parseBandNotes(value: unknown): BandNotes | null {
   if (!drums || !bass) return null;
   const learnedDrums = Array.isArray(value.learnedDrums)
     ? value.learnedDrums.filter((item): item is LearnedDrumsReport => isRecord(item) && isNumber(item.start) && item.start >= 0 &&
-        isNumber(item.confidence) && item.confidence >= 0 && item.confidence <= 1 && typeof item.learned === "boolean")
+        isNumber(item.confidence) && item.confidence >= 0 && item.confidence <= 1 && typeof item.learned === "boolean" &&
+        (item.hats === undefined || item.hats === "steady" || item.hats === "beats"))
     : [];
   const detectedStops = Array.isArray(value.detectedStops) ? value.detectedStops.slice(0, MAX_STORED_NOTES).filter((time): time is number => isNumber(time) && time >= 0) : [];
   const sources = parsePartSources(value.sources);
