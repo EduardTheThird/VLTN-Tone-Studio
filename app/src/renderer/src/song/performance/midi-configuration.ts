@@ -4,6 +4,7 @@ import { macroProblems, type MidiMacro } from "./midi-macros";
 import { defaultBindings, sanitizeBindings, type Binding } from "./bindings";
 import { SONG_TRIGGER_DEFAULTS, sanitizeTriggerSettings, type SongTriggerSettings } from "./song-triggers";
 import { DEFAULT_TIMECODE_RATE, isTimecodeRate, type TimecodeRate } from "./timecode";
+import { sanitizeDestinations, type MidiDestination } from "./midi-destinations";
 
 export const MIDI_CONFIG_KEY = "vltn.performance.midi.v1";
 export interface PortChoice {
@@ -35,6 +36,8 @@ export interface MidiConfiguration {
   timecode: { enabled: boolean; fps: TimecodeRate };
   /** Send cues stays on for every song until the user turns it off or presses Disarm. Absent in a saved config means off. */
   sendCues: SendCuesPreference;
+  /** Named outputs besides the main one, for cues written `>role command` (see midi-destinations.ts). Absent means none. */
+  destinations: MidiDestination[];
 }
 const defaults: MidiConfiguration = {
   preset: "cues",
@@ -50,6 +53,7 @@ const defaults: MidiConfiguration = {
   songTriggers: SONG_TRIGGER_DEFAULTS,
   timecode: { enabled: false, fps: DEFAULT_TIMECODE_RATE },
   sendCues: { on: false, outputId: "" },
+  destinations: [],
 };
 /** The stored shape of a macro. Whether its commands are valid is checked by `macroProblems`, so a bad one can still be shown and removed. */
 function isMacroShape(value: unknown): value is MidiMacro {
@@ -94,6 +98,7 @@ export function readMidiConfiguration(): MidiConfiguration {
         data.sendCues?.on === true && typeof data.sendCues.outputId === "string" && data.sendCues.outputId !== ""
           ? { on: true, outputId: data.sendCues.outputId }
           : { ...defaults.sendCues },
+      destinations: sanitizeDestinations(data.destinations),
     };
   } catch {
     return { ...defaults };
