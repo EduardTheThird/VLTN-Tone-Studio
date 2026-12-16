@@ -8,6 +8,7 @@ import { addSet, blockSummaries, deleteSet, moveEntry, removeEntry, renameSet } 
 import type { LibrarySong, Playlist } from "@shared/song-library";
 import { AddSongsDialog } from "./AddSongsDialog";
 import { PlaylistPreflight } from "./PlaylistPreflight";
+import { ShowFreeze } from "./ShowFreeze";
 import { EntryOverrideControls } from "./EntryOverrideControls";
 import { UnpluggedPlanFields } from "./UnpluggedPlanFields";
 import { SetSheet } from "./SetSheet";
@@ -107,6 +108,7 @@ export function SetEditor({
         </div>
       </details>
       <PlaylistPreflight key={playlist.id} ids={playlist.songs} disabled={busy || dirty} revision={library.index} songs={songs} />
+      <ShowFreeze playlist={playlist} ids={playlist.songs} songs={songs} disabled={busy || dirty} />
       <ol className="space-y-2">
         {blocks.map((block, b) => (
           <li key={`${block.start}-${block.set?.id ?? "lead"}`} className="space-y-2">

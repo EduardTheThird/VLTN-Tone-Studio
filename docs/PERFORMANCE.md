@@ -229,7 +229,7 @@ A program change or Song Select on the selected input can load a saved song.
 
 Make playlists under **Songs & sets**. Sets, smart playlists, the queue and history are in the [song library guide](SONG-LIBRARY.md#playlist-sets-and-smart-playlists).
 
-- After saving, run **Check playlist** for file sizes and cue preparation, then **Verify for show** for checksums and current routes.
+- After saving, run **Check playlist** for file sizes and cue preparation, then **Verify for show** for checksums and current routes. **Freeze for tonight** then lists any later change to the show's songs, order or rules.
 - **Load set paused** prepares the set. **Play playlist** or **Play from here** starts it.
 - Each next song loads in the background. If it is still loading at the join, playback starts when it is ready. Pausing or seeking can trigger a fresh preload.
 - Switching between tabs within **Songs & sets** keeps the set playing. Leaving that screen pauses it.

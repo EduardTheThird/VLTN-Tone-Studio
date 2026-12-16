@@ -164,7 +164,7 @@ export interface LibraryState {
   /** Creates a playlist from the songs played since `since`, in play order. */
   playlistFromHistory(name: string, since: string): Promise<void>;
   /** Changes a playlist's name, entries, sets or smart rules. Resolves true once saved, and false when it failed; the error is then on `error`. */
-  updatePlaylist(id: string, change: Partial<Pick<Playlist, "name" | "songs" | "sets" | "smart" | "overrides">>): Promise<boolean>;
+  updatePlaylist(id: string, change: Partial<Pick<Playlist, "name" | "songs" | "sets" | "smart" | "overrides" | "frozen">>): Promise<boolean>;
   /** Adds a playlist to the end of the list, and asks the Playlists panel to open it. Writes queue, so this is never dropped. */
   addPlaylist(playlist: Playlist): Promise<boolean>;
   /** Sets which playlist the Playlists panel opens, or clears it with null. */

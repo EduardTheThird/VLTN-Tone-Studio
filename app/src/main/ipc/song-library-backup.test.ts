@@ -9,6 +9,7 @@ import { c as createTar, x as extractTar, Header } from "tar";
 import { decodeFlac, encodeFlac, matchesQuantized } from "@shared/flac";
 import { emptyPedalSettings, parsePedalSettings } from "@shared/pedal-settings";
 import { CONVERTING_PHASE, isLegacySong } from "@shared/song-library";
+import { freezeShow, hasChanges, showChanges } from "@shared/show-freeze";
 import { SongLibraryStore } from "./song-library-store";
 import { FRAMES, flacSong, legacySong, pcm, readSaved, saveFlacSong, writeLegacyLibrary, type FixtureSong } from "./song-library-fixtures";
 
@@ -466,4 +467,20 @@ it("previews a different arrangement of the same audio and keeps the destination
   expect((await target.index()).songs).toHaveLength(2);
   await target.restoreBackup(archive, undefined, "skip", true);
   expect(await target.readPedalSettings()).toMatchObject({ channels: { "boss-sy200": 4, "boss-rc10r": 3 } });
+});
+
+it("keeps a frozen show through a restore as a copy, pointed at the songs' new ids (spec 219)", async () => {
+  const first = await flacSong(1);
+  await save(store, first);
+  const saved = (await store.index()).songs;
+  const frozen = freezeShow([first.song.id], saved, undefined, "2026-12-16T16:02:00.000Z");
+  await store.playlists([{ id: randomUUID(), name: "Tonight", songs: [first.song.id], frozen }]);
+  await store.exportBackup(archive);
+  const restored = new SongLibraryStore(join(temp, "frozen-copy"));
+  await restored.restoreBackup(archive, undefined, "copy");
+  const index = await restored.index();
+  const [list] = index.playlists;
+  expect(list.frozen?.entries.map((e) => e.songId)).toEqual([index.songs[0].id]);
+  expect(index.songs[0].id).not.toBe(first.song.id);
+  expect(hasChanges(showChanges(list.frozen!, list.songs, index.songs, list.overrides))).toBe(false);
 });

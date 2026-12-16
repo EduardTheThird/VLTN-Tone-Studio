@@ -1,6 +1,7 @@
 import type { PedalSettingsApi } from "./pedal-settings";
 import { validateSmartRules, type SmartRules } from "./library-filter";
 import { isEntryOverride, type EntryOverride } from "./entry-overrides";
+import { isFrozenShow, type FrozenShow } from "./show-freeze";
 
 /** Where a saved track came from. Legacy entries carry none: the source track is `source` and every other one a `stem`. */
 export const TRACK_KINDS = ["source", "stem", "user"] as const;
@@ -154,6 +155,8 @@ export interface Playlist {
   smart?: SmartRules;
   /** v4: per-entry overrides, lined up with `songs`. Missing means no entry has one. See entry-overrides.ts. */
   overrides?: (EntryOverride | null)[];
+  /** v4: the show as it was when the performer froze it for tonight (spec 219). Missing means it is not frozen. See show-freeze.ts. */
+  frozen?: FrozenShow;
 }
 export interface SongLibrary {
   /** 4 once any song has been saved with the v4 metadata; v1 to v3 indexes are still read and upgraded in memory. */
@@ -536,6 +539,7 @@ export function validatePlaylists(playlists: Playlist[], songs: LibrarySong[]): 
     if (p.times !== undefined && (!p.times || typeof p.times !== "object" || Array.isArray(p.times) ||
       Object.entries(p.times).some(([key, value]) => !["crewCall", "firstSong"].includes(key) ||
         (value !== undefined && (typeof value !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)))))) throw new Error("Invalid show times.");
+    if (p.frozen !== undefined && !isFrozenShow(p.frozen, validId)) throw new Error("Invalid frozen show.");
     if (p.smart) {
       if (p.songs.length || p.sets?.length || p.overrides?.length) throw new Error("A smart playlist holds no entries of its own.");
       validateSmartRules(p.smart);
