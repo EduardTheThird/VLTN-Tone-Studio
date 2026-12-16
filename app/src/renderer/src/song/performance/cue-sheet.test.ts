@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { Cue } from "./chart";
-import { buildCueSheet, previewCueRows } from "./cue-sheet";
+import { buildCueSheet, coverageText, previewCueRows } from "./cue-sheet";
 
 const cue = (time: number, messages: number[][], extra: Partial<Cue> = {}): Cue => ({ time, text: "cue", messages, ...extra });
 
@@ -40,4 +40,34 @@ it("stops at the bench's message limit", () => {
   const { sheet, skipped } = buildCueSheet(input(many));
   expect(sheet.messages).toHaveLength(5000);
   expect(skipped).toBe(3);
+});
+
+it("lists what the sheet leaves out beside its messages (spec 221)", () => {
+  const { sheet } = buildCueSheet(input([
+    cue(0, [[0xc0, 4], [0xb0, 1, 2]], { trigger: "load" }),
+    cue(0, [[0xc0, 5]], { trigger: "play" }),
+    cue(0, [[0xb3, 20, 0]], { trigger: "section", section: { name: "Bridge" } as Cue["section"] }),
+    cue(2, [[0xc0, 2], [0xc5, 1], [0x90, 200, 1], [0xf0, 0x41, 0xf7]]),
+  ]));
+  expect(sheet.coverage).toEqual({
+    timed: 3, lifecycle: { load: 2, play: 1 }, unplaced: 1, malformed: 1, capped: 0, ambiguous: 2, tempo: "steady",
+  });
+  expect(coverageText(sheet.coverage)).toBe(
+    "Not in the sheet: 3 trigger messages (On load, On play/resume), 1 section cue message with no matching section, 1 malformed message. " +
+    "2 messages are on a shared or unknown channel, so no device is named.",
+  );
+});
+
+it("counts messages over the limit apart from malformed ones, and marks a beat-following song as a steady tempo test only", () => {
+  const many = Array.from({ length: 5002 }, (_, i) => cue(i / 10, [[0xc1, i % 128]]));
+  const { sheet } = buildCueSheet({ ...input([...many, cue(1, [[0x90, 200, 1]])]), clockFollowsBeats: true });
+  expect(sheet.coverage).toMatchObject({ timed: 5000, malformed: 1, capped: 2, ambiguous: 0, tempo: "beats" });
+  expect(coverageText(sheet.coverage)).toBe(
+    "Not in the sheet: 1 malformed message, 2 messages over the bench's limit. The song follows its recorded beats, so a bench replay at a steady tempo is a steady tempo test only.",
+  );
+});
+
+it("says nothing is left out when the sheet carries every message", () => {
+  const { sheet } = buildCueSheet(input([cue(1, [[0xc1, 1]])]));
+  expect(coverageText(sheet.coverage)).toBe("");
 });

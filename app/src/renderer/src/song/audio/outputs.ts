@@ -75,6 +75,10 @@ function hasPair([left, right]: [number, number], available: number): boolean {
   return Number.isInteger(left) && left >= 0 && right === left + 1 && right < available;
 }
 
+function samePair(a: [number, number], b: [number, number]): boolean {
+  return a[0] === b[0] && a[1] === b[1];
+}
+
 function pairLabel([left, right]: [number, number]): string {
   return `${left + 1}/${right + 1}`;
 }
@@ -206,6 +210,8 @@ export class OutputRouter {
   private active: ActiveOutputRoute | null = null;
   /** The saved Main device's name while it is the selected sink; null when Main is the system default or not in use. */
   private mainInUse: string | null = null;
+  /** The channel pair Main is wired to on that device, so a device that loses channels is caught (spec 213). */
+  private mainPair: [number, number] | null = null;
   private queue: Promise<void> = Promise.resolve();
   private readonly onDeviceChange = () => {
     if (this.config.clickDevice || separateClickPair(this.config)) {
@@ -361,14 +367,29 @@ export class OutputRouter {
     this.applied = "";
     // Disconnect the old click graph before changing the main sink. A multichannel graph can be folded down when the sink changes.
     this.buses.click.disconnect();
+    // Spec 213: while the main sink or its channels may change, the buses on it stay silent. They open again only once the route below is
+    // wired; if routing throws, they stay silent and the route reads Unverified.
+    if (this.selectedSink !== (mainId ?? "") || this.mainPair === null) this.hold();
     const warnings: string[] = [];
     const mainSelected = mainId !== null && (await this.selectSink(mainId));
+    // A saved Main that is still listed but cannot be selected is as lost as one that went away: the song pauses before the system
+    // default is selected, so the set never moves onto it unasked.
+    const failed = !lost && mainId !== null && !mainSelected && this.mainInUse !== null && config.deviceId !== "" ? this.mainInUse : null;
+    if (failed) this.onMainLost?.(failed);
     const defaultSelected = mainSelected || (await this.selectSink(""));
     if (!mainSelected) {
       warnings.push(`"${config.label || config.deviceId || "System default"}" is unavailable. ${defaultSelected ? "Backing uses the system default output." : "The default output could not be selected."}`);
     }
 
     const available = this.channels;
+    // A device that stays listed but loses the channels Main plays on (a house feed dropping to two channels) would move the backing onto
+    // 1/2, which may be the private pair. That is a lost Main too.
+    const shrunk =
+      !lost && !failed && mainSelected && this.mainInUse !== null && this.mainPair !== null &&
+      samePair(this.mainPair, config.buses.main.channels) && !hasPair(config.buses.main.channels, available)
+        ? `${this.mainInUse} outputs ${pairLabel(config.buses.main.channels)}`
+        : null;
+    if (shrunk) this.onMainLost?.(shrunk);
     const effective = mainSelected ? config : stereoOnly(config);
     const routed = {
       ...effective,
@@ -407,10 +428,12 @@ export class OutputRouter {
       ? `${(mainSelected && mainId && (deviceName(mainId) || config.label || mainId)) || "System default"} · ${pairLabel(plan.buses.main)}`
       : "Unverified";
     this.mainInUse = mainSelected && config.deviceId !== "" ? (deviceName(mainId ?? "") || config.label || config.deviceId) : null;
+    this.mainPair = defaultSelected ? plan.buses.main : null;
+    const gone = lost ?? failed ?? shrunk;
     this.publish({
       main,
-      mainFallback: !mainSelected && defaultSelected,
-      ...(lost ? { mainLost: lost } : {}),
+      mainFallback: (!mainSelected && defaultSelected) || !!shrunk,
+      ...(gone ? { mainLost: gone } : {}),
       click: mute ? "Muted" : separate ? `${config.clickDevice?.label || clickId} · 1/2` : `${privatePair ? "Separate pair" : "Main"} · ${pairLabel(plan.buses.click)}`,
       clickMuted: mute,
       warnings,
@@ -463,6 +486,11 @@ export class OutputRouter {
     } catch {
       return false;
     }
+  }
+
+  /** Silences every bus on the main device while its route is uncertain. `setGains` opens them again. */
+  private hold(): void {
+    for (const name of BUS_NAMES) this.buses[name].gain.setValueAtTime(0, this.ctx.currentTime);
   }
 
   private setGains(config: OutputConfig): void {
