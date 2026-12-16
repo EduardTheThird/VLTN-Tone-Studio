@@ -6,6 +6,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **Length of bar.** The Timing tab can give one bar its own length, for a recording with a short or long bar. Every later bar line moves with it, so the later bars keep their length and no beat time moves. A preview says what moves before you apply it, and **Undo bar length** puts the bars back.
 - **Skipped on this take.** A lyric line that the chart sings more than once, or that the recording seems to leave out, can be marked **Skipped on this take** at that one place. The line stays in your lyrics and the editor, and leaves the stage and audience views. **Sung here** brings it back. A new or restored chart starts without these marks.
 - **No third in the band.** In a song marked **No clear third**, the generated bass and keys play detected major and minor chords as power chords, and a bass figure plays the fifth instead of a third guessed from the key. Chords written in the chart keep their third. Saved parts change only when you **Generate** again.
 - **No clear third.** The song key panel can mark a song that has only a root and fifth. The key is named by its tonic alone, the panel says when the analysis could not tell major from minor, and the solo scale starts on the new **Suspended pentatonic** on the tonic.

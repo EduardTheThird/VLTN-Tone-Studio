@@ -171,6 +171,34 @@ export function moveBarLine(grid: BeatGrid, barIndex: number, offset: -1 | 1): B
   return { ...grid, barStarts: starts, manualBarLines: true };
 }
 
+/**
+ * Gives one bar a length of `length` beats and moves every later bar line by the difference, so the later bars keep their lengths and no
+ * beat time moves (spec 239). This is how a recording with one short bar, such as a bar of 2 in a song in 4, is fixed in one step: Bar line
+ * earlier and later move a single line and change the next bar too. Bar lines pushed past the grid's end are dropped, and bars are added
+ * at the end when the lines move earlier. Returns the grid unchanged when the length cannot be used: less than one beat, more than two
+ * bars or past the grid's end, the bar's present length, or the last bar, which has no next line to move.
+ */
+export function setBarLength(grid: BeatGrid, barIndex: number, length: number): BeatGrid {
+  const starts = barStarts(grid);
+  const perBar = barBeats(grid);
+  if (!Number.isInteger(barIndex) || barIndex < 0 || barIndex + 1 >= starts.length) return grid;
+  if (!Number.isInteger(length) || length < 1 || length > 2 * perBar || starts[barIndex] + length >= grid.beats.length) return grid;
+  const delta = length - (starts[barIndex + 1] - starts[barIndex]);
+  if (delta === 0) return grid;
+  const next = [...starts.slice(0, barIndex + 1), ...starts.slice(barIndex + 1).map((start) => start + delta).filter((start) => start < grid.beats.length)];
+  for (let start = next[next.length - 1] + perBar; start < grid.beats.length; start += perBar) next.push(start);
+  return { ...grid, barStarts: next, manualBarLines: true };
+}
+
+/** What `setBarLength` would change, for the preview before it is applied: how many later bar lines move, by how many beats, and the time of the first one before and after. Null when nothing would change. */
+export function barLengthChange(grid: BeatGrid, barIndex: number, length: number): { lines: number; beats: number; from: number; to: number } | null {
+  const next = setBarLength(grid, barIndex, length);
+  if (next === grid) return null;
+  const starts = barStarts(grid);
+  const beats = next.barStarts![barIndex + 1] - starts[barIndex + 1];
+  return { lines: starts.length - barIndex - 1, beats, from: grid.beats[starts[barIndex + 1]], to: grid.beats[next.barStarts![barIndex + 1]] };
+}
+
 /** Binary search of the saved beats, stable at exact boundaries. */
 export function gridBeatAtOrAfter(grid: BeatGrid, time: number): number {
   let low = 0;
