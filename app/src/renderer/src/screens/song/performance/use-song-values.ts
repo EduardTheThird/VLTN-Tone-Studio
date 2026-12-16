@@ -1,10 +1,11 @@
 // The values the Performance screen edits for the open song: tempo, meter, lead-in, click sounds, sections, chart, transpose and capo,
 // the MIDI file and timecode offset. Each starts from the song's saved options; the savers write them back.
-import { useMemo, useState, type RefObject } from "react";
+import { useCallback, useMemo, useState, type RefObject } from "react";
 import type { ClockSource } from "@/song/performance/beat-clock";
 import type { readRigTempo } from "@/song/performance/rig-tempo";
 import { midiFileFromOptions, type MidiFileOption } from "@/song/performance/smf";
 import { clampCapo } from "@/song/performance/speed";
+import { shownLyricsFor } from "@/song/performance/lyrics-chart";
 import type { ChartMetadata } from "@/song/performance/import/import-result";
 import { bassOf, harmonyNameOf, harmonyOf } from "@/song/analysis/analysis-audio";
 import type { PerformanceSession } from "@/song/performance/session";
@@ -59,6 +60,11 @@ export function useSongValues(song: PerformanceSong, sessionRef: RefObject<Perfo
   const [bassLine, setBassLine] = useState<BassLineBeat[] | null>(null);
   const [selectedChord, setSelectedChord] = useState<string | null>(null);
   const [lyrics, setLyrics] = useState("");
+  // The lyrics as the stage and audience show them: without the lines the performer heard this take skip (spec 240).
+  // Kept with the chart it was made from, so a chart that changed since shows whole until the lyrics track reports again.
+  const [shownTake, setShownTake] = useState<{ from: string; shown: string } | null>(null);
+  const shownLyrics = shownLyricsFor(lyrics, shownTake);
+  const setShownLyrics = useCallback((shown: string, from: string) => setShownTake({ from, shown }), []);
   const [chart, setChart] = useState(() => getSetting(key, ""));
   // A saved song with a PDF shows the PDF unless the performer chose the text chart for it.
   const [chartView, setChartView] = useState<ChartView>(() => (getSetting(key, ":chart") === "text" ? "text" : "pdf"));
@@ -209,6 +215,8 @@ export function useSongValues(song: PerformanceSong, sessionRef: RefObject<Perfo
     setSelectedChord,
     lyrics,
     setLyrics,
+    shownLyrics,
+    setShownLyrics,
     chart,
     chartView,
     bpm,

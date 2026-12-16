@@ -36,6 +36,7 @@ export function StageView({
   onExitStage,
   chart,
   lyrics,
+  shownLyrics,
   chords,
   shift,
   songKey,
@@ -54,6 +55,8 @@ export function StageView({
   onExitStage: () => void;
   chart: string;
   lyrics: string;
+  /** The lyrics to show, when they differ from the chart the editor works on. */
+  shownLyrics?: string;
   chords: Chord[];
   shift: number;
   songKey?: string;
@@ -111,6 +114,7 @@ export function StageView({
         soloScale={soloScale}
         chart={chart}
         lyrics={lyrics}
+        shownLyrics={shownLyrics}
         chords={chords}
         shift={shift}
         songKey={songKey}

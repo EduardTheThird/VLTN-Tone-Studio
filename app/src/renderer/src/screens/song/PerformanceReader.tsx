@@ -68,6 +68,7 @@ const STAGE_READING_LINE = 0.35;
 export function PerformanceReader({
   chart,
   lyrics,
+  shownLyrics,
   chords,
   shift,
   songKey,
@@ -101,6 +102,8 @@ export function PerformanceReader({
   soloScale?: { storageKey: string; capo: number; onChange?: () => void };
   chart: string;
   lyrics: string;
+  /** The lyrics to show, when they differ from the chart the editor works on: without the lines skipped on this take (spec 240). */
+  shownLyrics?: string;
   chords: Chord[];
   shift: number;
   /** The song's key, which the chord names are spelled by (see SongKey) */
@@ -131,7 +134,7 @@ export function PerformanceReader({
   const showCommands = stage ? stageCommands : savedCommands;
   const macros = useMidiConfiguration((s) => s.macros);
   const lines = useMemo(() => {
-    const result = performanceLines(chart, lyrics, chords, macros).map((line) => ({ ...line, midi: [] as Cue[] }));
+    const result = performanceLines(chart, shownLyrics ?? lyrics, chords, macros).map((line) => ({ ...line, midi: [] as Cue[] }));
     if (showCommands) {
       let cues: Cue[] = [];
       try {
@@ -148,7 +151,7 @@ export function PerformanceReader({
       result.sort((a, b) => (Number.isFinite(a.time) ? a.time : Infinity) - (Number.isFinite(b.time) ? b.time : Infinity));
     }
     return result;
-  }, [chart, lyrics, chords, showCommands, macros]);
+  }, [chart, lyrics, shownLyrics, chords, showCommands, macros]);
   const manualPresets = useManualPresetProfiles();
   const pdfShown = !!pdf?.chart && pdf.view === "pdf";
   const [expanded, setExpanded] = useState(false),

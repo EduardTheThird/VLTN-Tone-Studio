@@ -14,7 +14,7 @@ import type { PerformanceLive } from "./use-performance-session";
 
 export function usePerformanceAudience(song: PerformanceSong, values: SongValues, live: PerformanceLive) {
   const { key, source, queued, library, savedSong, midiConfig } = song;
-  const { chart, lyrics, spellingKey, chartView, saveChartView } = values;
+  const { chart, shownLyrics: lyrics, spellingKey, chartView, saveChartView } = values;
   const { session, chords, shapeShift } = live;
   const pdfState = source?.libraryId
     ? { songId: source.libraryId, chart: !!savedSong?.chart, revision: savedSong?.chart?.sha256 ?? "", view: chartView, onView: saveChartView }

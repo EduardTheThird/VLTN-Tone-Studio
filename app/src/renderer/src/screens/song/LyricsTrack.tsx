@@ -11,7 +11,13 @@ import {
   markLyricLineChecked,
   markLyricsEdited,
   previousChartOf,
+  repeatedLyricWords,
+  repeatKey,
   restoreLyricsChart,
+  setLyricTake,
+  takeLyrics,
+  lyricTakesOf,
+  type LyricTake,
 } from "@/song/performance/lyrics-chart";
 import { hasSignal } from "@/song/performance/sources";
 import { loadLyricsChoice, LYRIC_LANGUAGES, saveLyricsChoice, type LyricsChoice, type LyricsLanguage } from "@/song/performance/lyrics-options";
@@ -45,11 +51,15 @@ export function LyricsTrack({
   audio,
   storageKey,
   onTextChange,
+  onShownChange,
   follow = true,
 }: {
   audio?: PcmAudio;
   storageKey: string;
+  /** The chart as written: every line, skipped or not. The editors use it. */
   onTextChange?: (text: string) => void;
+  /** The chart as the stage and audience show it, without the lines marked skipped on this take (spec 240). */
+  onShownChange?: (shown: string, from: string) => void;
   follow?: boolean;
 }) {
   const [language, setLanguage] = useState(() => lyricsOptions(storageKey).language);
@@ -61,7 +71,7 @@ export function LyricsTrack({
   const [confirming, setConfirming] = useState(false);
   const [pasted, setPasted] = useState("");
   const [choice, setChoice] = useState<LyricsChoice>(loadLyricsChoice);
-  // Bumped when a line is marked checked, since the marks live in the song's options rather than in state.
+  // Bumped when a line is marked checked, skipped or sung, since the marks live in the song's options rather than in state.
   const [, setChecked] = useState(0);
   const activeLine = useRef<HTMLParagraphElement>(null);
   const available = useMemo(() => hasSignal(audio), [audio]);
@@ -70,6 +80,7 @@ export function LyricsTrack({
   const source = chartSourceOf(options);
   const previous = previousChartOf(options);
   const timings = lyricTimingsOf(options);
+  const takes = lyricTakesOf(options);
   // The button names the model, so the choice above it is never a surprise.
   const modelLabel = findLyricsModel(choice.model)?.label ?? "Better";
   const lines = useMemo(
@@ -83,6 +94,7 @@ export function LyricsTrack({
         .sort((a, b) => a.time - b.time),
     [text],
   );
+  const repeated = useMemo(() => repeatedLyricWords(lines), [lines]);
   const toCheck = lines.filter((line) => lineNeedsCheck(timings[line.key])).length;
   const active = useActiveIndex(useMemo(() => lines.map((line) => line.time), [lines]));
   useEffect(() => {
@@ -91,6 +103,18 @@ export function LyricsTrack({
   useEffect(() => {
     onTextChange?.(text);
   }, [text, onTextChange]);
+  const shown = takeLyrics(text, takes);
+  useEffect(() => {
+    onShownChange?.(shown, text);
+  }, [shown, text, onShownChange]);
+  const take = (line: string, value: LyricTake | null) => {
+    try {
+      setLyricTake(storageKey, line, value);
+      setChecked((n) => n + 1);
+    } catch {
+      setError("Could not save what you heard on that line.");
+    }
+  };
   const save = (value: string) => {
     setText(value);
     if (job) useLyricsJobs.setState((s) => ({ jobs: { ...s.jobs, [storageKey]: { ...s.jobs[storageKey], text: value } } }));
@@ -252,7 +276,8 @@ export function LyricsTrack({
           {toCheck > 0 && (
             <p className="text-sm text-silkscreen-2">
               {toCheck} line{toCheck === 1 ? "" : "s"} to check. “check” lines sit between their neighbours, “transcript” lines were timed from the
-              transcript and “not sung” lines seem to be left out of this recording. Listen to each, fix its time if needed, then mark it checked.
+              transcript and “not sung” lines seem to be left out of this recording. Listen to each, fix its time if needed, then mark it checked. A line this take leaves out can be marked skipped on this take: it stays in
+              your lyrics and leaves the stage and audience views.
             </p>
           )}
           <div aria-label="Transcribed lyrics" className="max-h-64 overflow-auto text-2xl leading-relaxed">
@@ -260,14 +285,61 @@ export function LyricsTrack({
               lines.map((line, i) => {
                 const timing = timings[line.key];
                 const mark = timing && timing !== "aligned" ? TIMING_MARK[timing] : null;
+                const heard = takes[line.key];
+                // A line the chart sings more than once may be timed into the wrong repeat, and a line the take seems to leave out may be skipped.
+                const askTake = !heard && !!line.text && (timing === "not-sung" || repeated.has(repeatKey(line.text)));
                 return (
-                  <p key={i} ref={i === active ? activeLine : undefined} className={i === active ? "rounded bg-white/10 font-bold" : "text-silkscreen-3"}>
+                  <p
+                    key={i}
+                    ref={i === active ? activeLine : undefined}
+                    className={`${i === active ? "rounded bg-white/10 font-bold" : "text-silkscreen-3"}${heard === "skipped" ? " line-through opacity-60" : ""}`}
+                  >
                     {line.text}
-                    {mark && line.text && (
+                    {heard && line.text && (
+                      <span className="ml-3 inline-flex items-center gap-2 align-middle text-xs font-normal">
+                        <span
+                          title={
+                            heard === "skipped"
+                              ? "You heard this take leave the line out here. It stays in your lyrics but not on stage or the audience screen."
+                              : "You heard this line sung here."
+                          }
+                          className="rounded border border-seam px-1.5 py-0.5 text-silkscreen-2"
+                        >
+                          {heard === "skipped" ? "skipped on this take" : "sung here"}
+                        </span>
+                        <button
+                          type="button"
+                          className="underline"
+                          aria-label={heard === "skipped" ? `“${line.text}” is sung here` : `“${line.text}” is skipped on this take`}
+                          onClick={() => take(line.key, heard === "skipped" ? "sung" : "skipped")}
+                        >
+                          {heard === "skipped" ? "Sung here" : "Skipped on this take"}
+                        </button>
+                      </span>
+                    )}
+                    {askTake && !mark && (
+                      <span className="ml-3 inline-flex items-center gap-2 align-middle text-xs font-normal">
+                        <button
+                          type="button"
+                          className="underline"
+                          title="This line is sung more than once. If this take leaves it out here, it leaves the stage and audience views. Your lyrics keep it."
+                          aria-label={`“${line.text}” is skipped on this take`}
+                          onClick={() => take(line.key, "skipped")}
+                        >
+                          Skipped on this take
+                        </button>
+                      </span>
+                    )}
+                    {mark && line.text && !heard && (
                       <span className="ml-3 inline-flex items-center gap-2 align-middle text-xs font-normal">
                         <span title={mark.title} className="rounded border border-seam px-1.5 py-0.5 text-silkscreen-2">
                           {mark.label}
                         </span>
+                        {askTake && (
+                          <button type="button" className="underline" aria-label={`“${line.text}” is skipped on this take`} onClick={() => take(line.key, "skipped")}>
+                            Skipped on this take
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="underline"

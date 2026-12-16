@@ -229,6 +229,7 @@ function PerformanceView({
             capo={capo}
             onCapo={values.setCapo}
             onLyrics={values.setLyrics}
+            onShownLyrics={values.setShownLyrics}
             chords={chords}
             analysing={live.analysing}
             chordChoice={values.chordChoice}
