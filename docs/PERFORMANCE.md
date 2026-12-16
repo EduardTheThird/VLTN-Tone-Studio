@@ -88,6 +88,8 @@ If the saved Main device disconnects while a song plays, playback pauses instead
 4. Choose a style and the parts to generate. Select the section before a change, open **Preview options**, and turn on **Across next section transition**. Choose **Original recording**, **Saved arrangement** (when available), or **Proposed arrangement**, then press **Preview**. The versions use the same passage and comparable levels, subject to peak headroom. With an unsplit recording, the new parts play over the backing.
 5. Choose **Generate** when the transition sounds right. Use **What plays** to choose Original, Generated or Both. Fix a bass note by selecting its beat in the Band **Notes** strip. Save the song to keep the rendered tracks.
 
+Inside a section the drums and the bass take turns at the end of each four-bar phrase: the drums turn around on the first phrase of each pair and the bass varies the second, so they don't both fill at once. When a sung line starts in the last two beats of a phrase, neither part fills there, so the singer's way in stays clear. The singing is read from your chart's timed lyric lines, so a song without them fills as usual. The last bar of a section still leads into the next one with both parts. Mark a bar **Fill** when you want the band to hit it together. A song saved before this change keeps its parts until you choose **Update…** beside **This song uses the earlier band patterns**.
+
 The **More** menu can export MIDI, export drum passages for the BOSS RC-10R, or remove generated parts. For keys, bass or drums, you can use your own rendered audio. Tone chains for generated parts require the desktop app.
 
 ### Practice mute

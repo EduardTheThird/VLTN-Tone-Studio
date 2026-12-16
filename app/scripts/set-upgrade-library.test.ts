@@ -7,7 +7,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { SongLibraryStore } from "../src/main/ipc/song-library-store";
 import { decodeFlac, encodeFlac } from "@shared/flac";
 import { trackKey, type LibrarySong } from "@shared/song-library";
-import { DEFAULT_BAND_SETTINGS } from "@/song/band/arrangement";
+import { CURRENT_ENGINE, DEFAULT_BAND_SETTINGS } from "@/song/band/arrangement";
 import { fixedBeatGrid } from "@/song/band/beat-grid";
 import { DRUM_PITCHES } from "@/song/band/note";
 import { runBandJob, type BandRequest } from "@/song/band/band-job";
@@ -103,12 +103,12 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
   await rm(copy, { recursive: true, force: true });
 });
-it("updates engines 1 to 3 on a copied library, skips engine 4 and missing tones, and preserves original audio and musical edits", async () => {
+it("updates older engines on a copied library, skips the current engine and missing tones, and preserves original audio and musical edits", async () => {
   const ids = [
     await add(1),
     await add(2),
     await add(3),
-    await add(4),
+    await add(CURRENT_ENGINE),
     await add(1, {
       bassTone: {
         kind: "chain",
@@ -137,7 +137,7 @@ it("updates engines 1 to 3 on a copied library, skips engine 4 and missing tones
     else {
       const saved = JSON.parse(after.settings[":options"]);
       const previous = JSON.parse(song.settings[":options"]);
-      expect(saved.band.engine).toBe(4);
+      expect(saved.band.engine).toBe(CURRENT_ENGINE);
       expect(saved.band.bassOverrides).toEqual(previous.band.bassOverrides);
       expect(saved.band.marks).toEqual(previous.band.marks);
       expect(saved.untouched).toBe("keep me");

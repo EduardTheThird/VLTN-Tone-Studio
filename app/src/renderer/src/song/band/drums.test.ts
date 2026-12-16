@@ -1136,6 +1136,48 @@ describe("generateDrums with drum phrases (engine 3)", () => {
   });
 });
 
+describe("generateDrums with one fill at a time (engine 5, spec 255)", () => {
+  const BAR_SECONDS = 2;
+  const settings5 = (overrides: Partial<BandSettings> = {}): BandSettings => settingsFor({ engine: 5, ending: { kind: "none" }, ...overrides });
+  const bars = (from: number, to: number, overrides: Partial<SectionPlan> = {}): SectionPlan => plan(from * 4, to * 4, overrides);
+  const signature = (notes: readonly NoteEvent[], bar: number): string[] =>
+    notes
+      .filter((note) => note.time >= bar * BAR_SECONDS - 1e-9 && note.time < (bar + 1) * BAR_SECONDS - 1e-9)
+      .map((note) => `${Math.round(((note.time - bar * BAR_SECONDS) / BAR_SECONDS) * 16)}:${note.pitch}:${note.velocity}`);
+  const grid = steady(24 * 4);
+  const verse = (overrides: Partial<SectionPlan> = {}) => [bars(0, 16, { name: "Verse", energy: 3, fill: true, fills: 1, ...overrides }), bars(16, 24, { name: "Chorus", energy: 4 })];
+  const generate = (plans: SectionPlan[], settings: BandSettings = settings5(), vocals: number[] = []) =>
+    generateDrums(grid, plans, settings, 3, undefined, undefined, undefined, 0, vocals);
+
+  it("leaves bar 8 to the bass when the bass varies its phrases, and keeps the turnarounds of bars 4 and 12", () => {
+    const notes = generate(verse());
+    expect(signature(notes, 7)).toEqual(signature(notes, 1));
+    for (const bar of [3, 11]) expect(signature(notes, bar), `bar ${bar + 1}`).not.toEqual(signature(notes, 1));
+    // At engine 4 the drums played a small fill on bar 8 as well.
+    const before = generate(verse(), settings5({ engine: 4 }));
+    expect(signature(before, 7)).not.toEqual(signature(before, 1));
+  });
+
+  it("plays bar 8's small fill when the bass is off or does not vary", () => {
+    for (const overrides of [{ play: { drums: true, bass: false } }, { fills: 0 }, { bassPart: "rest" }] as Partial<SectionPlan>[]) {
+      const notes = generate(verse(overrides));
+      expect(signature(notes, 7), JSON.stringify(overrides)).not.toEqual(signature(notes, 1));
+    }
+  });
+
+  it("plays no turnaround under a sung pickup", () => {
+    // Bar 4 runs from 6 s to 8 s; a line sung from 7.5 s leads into bar 5.
+    const notes = generate(verse(), settings5(), [7.5]);
+    expect(signature(notes, 3)).toEqual(signature(notes, 1));
+    expect(signature(notes, 11)).not.toEqual(signature(notes, 1));
+  });
+
+  it("still plays a fill the performer marks, so the band can hit together", () => {
+    const notes = generate(verse(), settings5({ marks: [{ time: 7 * BAR_SECONDS, kind: "fill", beats: 1 }] }));
+    expect(signature(notes, 7)).not.toEqual(signature(notes, 1));
+  });
+});
+
 describe("the original drummer’s pattern", () => {
   const grid = steady(16);
   const config = settingsFor({ drumPattern: "original", engine: 3, crashOnSections: false, ending: { kind: "none" } });

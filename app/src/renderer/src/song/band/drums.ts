@@ -16,6 +16,7 @@ import { markBeats, marksByBar, markOf, withMarkStops } from "./marks";
 import { variationSeed } from "./bass-phrases";
 import { createRandom, type Random } from "./random";
 import { findStyle, type Style } from "./styles";
+import { ONE_FILL_ENGINE, sungPickup, turnOwner, turnParts } from "./phrases";
 import { addKickEighths, barRoles, choked, crashOnDownbeat, dropBar, fillSizeOf, openHats, overlay, riseHats, sectionGroove, shapeFill, snareBuild } from "./drum-phrases";
 import { withMeasuredPatterns } from "./styles/measured";
 import { VEL } from "./styles/notation";
@@ -222,7 +223,7 @@ function learnedHits(hits: DrumHit[], busy: Energy, perBeat: number): DrumHit[] 
  * With `feel` (follow my playing), the variation follows the accents, strong off-beat accents get pushes, the beats of a stop are silent,
  * and a hit beat gets a crash and a kick. Without it the notes are the same as before the feel layer existed.
  */
-export function generateDrums(grid: BeatGrid, plans: readonly SectionPlan[], settings: BandSettings, seed: number, follow?: Feel, endTime?: number, learned?: readonly LearnedSection[], densityOffset = 0): NoteEvent[] {
+export function generateDrums(grid: BeatGrid, plans: readonly SectionPlan[], settings: BandSettings, seed: number, follow?: Feel, endTime?: number, learned?: readonly LearnedSection[], densityOffset = 0, vocals: readonly number[] = []): NoteEvent[] {
   const beats = grid.beats;
   const notes: NoteEvent[] = [];
   if (beats.length === 0 || plans.length === 0) return notes;
@@ -412,6 +413,8 @@ export function generateDrums(grid: BeatGrid, plans: readonly SectionPlan[], set
       } else if (drumShape === "drop") {
         // A drop is kick and hats, with none of the small fills and turnarounds of the phrases.
         hits = dropBar(hits, style.meter.stepsPerBeat);
+      } else if (settings.engine >= ONE_FILL_ENGINE && role.phraseEnd && turnOwner(role.phrase, turnParts(plan), sungPickup(vocals, beats, start, start + spans[k].beats)) !== "drums") {
+        // One fill at a time (spec 255): the bass, or a sung pickup, has this phrase end, so the drums keep their groove through it.
       } else if (original) {
         const turnaround = original.turnarounds.find((bar) => bar.bar === role.bar);
         if (turnaround) hits = learnedHits(turnaround.hits, plan.busy, style.meter.stepsPerBeat);

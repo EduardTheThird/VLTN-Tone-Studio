@@ -72,6 +72,8 @@ export interface BandRequest {
    */
   originals?: Partial<Record<BandPart, PcmAudio>>;
   bassReading?: readonly BassLineBeat[];
+  /** The times sung lines start, in song seconds, from the chart's lyric lines. A phrase end with a sung pickup has no turnaround (spec 255). */
+  vocals?: number[];
 }
 
 /** What follow-my-playing did for a render: which source it read, and whether the parts were made to follow it. */
@@ -187,7 +189,7 @@ function originalDrummer(request: BandRequest): OriginalDrummer {
 function generate(request: BandRequest, original = originalDrummer(request), densityOffset = 0): Generated {
   const { feel, follow } = feelFor(request);
   const { grid, plans, settings, seed } = request;
-  const drums = generateDrums(grid, plans, settings, seed, feel, request.trimEnd, original.sections, densityOffset);
+  const drums = generateDrums(grid, plans, settings, seed, feel, request.trimEnd, original.sections, densityOffset, request.vocals);
   const report: LearnedDrumsReport[] = [];
   const learned = new Set<number>();
   plans.forEach((plan, i) => {
@@ -204,7 +206,7 @@ function generate(request: BandRequest, original = originalDrummer(request), den
       pattern === "beat" || pattern === "build" || (pattern === "auto" && original.basicDrums === true));
   };
   const kicks = arrangeDrums(drums);
-  const bass = request.parts.bass ? generateBass(grid, request.harmony, plans, settings, kicks, seed, feel, request.trimEnd, request.keys) : [];
+  const bass = request.parts.bass ? generateBass(grid, request.harmony, plans, settings, kicks, seed, feel, request.trimEnd, request.keys, request.vocals) : [];
   const humanDrums = humanise(drums, "drums", grid, plans, settings.humanise, seed, learned.size ? learned : undefined, settings.engine);
   const humanBass = humanise(bass, "bass", grid, plans, settings.humanise, seed);
   const snapped = settings.followDrummer && original.hits ? followDrummer(humanDrums, humanBass, onsetTimes(original.hits)) : { drums: humanDrums, bass: humanBass };

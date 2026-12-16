@@ -188,9 +188,11 @@ describe("bass phrases in a generated song", () => {
     expect(changed.every((bar) => bar % 4 === 3)).toBe(true);
   });
 
-  it("plays a variation in every phrase at fills 3", () => {
-    const base = generate(verse, names, { v: { bassPart: "pulse", busy: 2, fills: 0 } });
-    const varied = generate(verse, names, { v: { bassPart: "pulse", busy: 2, fills: 3 } });
+  it("plays a variation in every phrase at fills 3 when the drums are off", () => {
+    // With the drums on, the drums take the first phrase of each pair (spec 255, bass.test.ts).
+    const alone = { drums: false, bass: true };
+    const base = generate(verse, names, { v: { bassPart: "pulse", busy: 2, fills: 0, play: alone } });
+    const varied = generate(verse, names, { v: { bassPart: "pulse", busy: 2, fills: 3, play: alone } });
     for (const bar of [3, 7]) {
       expect(JSON.stringify(barOf(varied, bar).map((n) => [n.time, n.pitch]))).not.toBe(JSON.stringify(barOf(base, bar).map((n) => [n.time, n.pitch])));
     }
