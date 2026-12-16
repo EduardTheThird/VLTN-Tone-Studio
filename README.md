@@ -208,6 +208,7 @@ The Search tab finds an amp, pedal or artist and narrows it down by gear, NAM ar
 A NAM capture, A1 or A2, becomes a SnapTone right in the app and goes straight to a user slot over USB.<br>
 On the GP-5 and GP-50 an amp-only capture can take a cab IR along, so it sounds complete when the SnapTone bypasses CAB.<br>
 IRs go straight to one of the 20 User IR slots. No Valeton Suite needed.<br>
+Before you send, **What will I hear?** says whether the model converts for your pedal, whether you will hear no cab or two, what a cab IR file loses (its right channel, anything past half a second), and whether the capture's level is known.<br>
 On the GP-150 and GP-180, point at a slot to see the presets that play it and the saved songs that recall them.
 
 <br>

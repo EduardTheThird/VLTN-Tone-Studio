@@ -18,6 +18,7 @@ import { browse, cancelSend, closeSheet, loadAccount, startSendDraft, updateDraf
 import { CreatorAvatar } from "./ToneCard";
 import { noCabIrReason } from "./CabIrPicker";
 import { UserIrSteps, UseOnGp5 } from "./SendSteps";
+import { CaptureFit } from "./CaptureFit";
 import { SnapToneSteps } from "./SnapToneSteps";
 import { ToneImage } from "./ToneImage";
 
@@ -128,7 +129,7 @@ function SheetBody({ toneId, initial }: { toneId: number; initial: T3kTone | nul
           <Fact label="Updated" value={tone ? tone.updated_at.slice(0, 10) : record ? record.savedAt.slice(0, 10) : "—"} />
           <Fact label="Downloads" value={tone ? tone.downloads_count.toLocaleString() : "—"} />
         </dl>
-        {gearIncludesCab(gear) && !isIr && (
+        {gearIncludesCab(gear) && !isIr && !(signedIn && selected) && (
           <p className="-mt-1.5 flex gap-2 text-[12px] text-pretty text-silkscreen-3">
             <Info className="mt-0.5 size-3.5 flex-none" aria-hidden />
             {isGp5Family(device ?? DEFAULT_DEVICE)
@@ -217,6 +218,16 @@ function SheetBody({ toneId, initial }: { toneId: number; initial: T3kTone | nul
               </div>
             )}
           </section>
+        )}
+
+        {signedIn && selected && (
+          <CaptureFit
+            format={format}
+            gear={gear}
+            device={device}
+            model={{ architecture: selected.architecture_version, size: selected.size, file: record?.models.find((m) => m.id === selected.id)?.file }}
+            cabIr={isIr ? null : send?.cabIr}
+          />
         )}
 
         {signedIn && send && (
