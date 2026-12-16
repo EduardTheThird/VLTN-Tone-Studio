@@ -67,6 +67,9 @@ describe("endpointLines", () => {
     expect(text).toContain("MIDI 2.0 negotiation: not exposed to the app");
     expect(text).not.toMatch(/MIDI 2\.0 (driver|caused|is why)/);
   });
+  it("leaves the pedal reply out where the app has no editor connection", () => {
+    expect(endpointLines(snapshot([], [])).join("\n")).not.toContain("Pedal reply");
+  });
   it("says why the ports are not listed, and stops at an unavailable Web MIDI", () => {
     expect(endpointLines(snapshot(null, null, { permission: "prompt", sysex: null }), { portName: null, replied: false }).join("\n")).toContain(
       "Ports: not listed (the app would have to ask for MIDI permission first)",

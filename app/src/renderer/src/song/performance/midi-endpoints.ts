@@ -82,8 +82,8 @@ function duplicates(ports: EndpointPort[], kind: string): string[] {
     .map(([name, n]) => `  ${n} ${kind} share the name "${name || "(no name)"}": a port chosen by name may open either one.`);
 }
 
-/** The report lines. `observed`: the pedal's port and whether the pedal answered on it this session. */
-export function endpointLines(snapshot: EndpointSnapshot, observed: { portName: string | null; replied: boolean }): string[] {
+/** The report lines. `observed`: the pedal's port and whether the pedal answered on it this session; left out where the app has no editor connection. */
+export function endpointLines(snapshot: EndpointSnapshot, observed?: { portName: string | null; replied: boolean }): string[] {
   const lines = ["MIDI endpoints:", `  Web MIDI: ${snapshot.webmidi ? "available" : "unavailable in this window"}`];
   if (!snapshot.webmidi) return lines;
   lines.push(`  MIDI permission: ${PERMISSION_TEXT[snapshot.permission]}`);
@@ -100,6 +100,7 @@ export function endpointLines(snapshot: EndpointSnapshot, observed: { portName: 
     const same = [...duplicates(outputs, "outputs"), ...duplicates(inputs, "inputs")];
     if (same.length) lines.push("  Same names:", ...same.map((line) => `  ${line}`));
   }
+  if (!observed) return lines;
   lines.push(
     `  Pedal reply: ${
       observed.replied
