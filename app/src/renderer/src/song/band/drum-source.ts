@@ -2,8 +2,11 @@
 // RC-10R cues and the cues are armed (output connected, Send cues on). Otherwise the song's fallback drums play, so a show never starts
 // with no drums. Pure, so every combination can be tested.
 
+import { trackKey, type LibrarySong } from "@shared/song-library";
 import type { Cue } from "../performance/chart";
-import type { DrumFallback, PartChoice, PartChoices } from "./part-choice";
+import { hasSavedPedalRhythm } from "../performance/rhythm-runtime";
+import { trackInfoOf } from "../tracks";
+import { defaultPartChoices, partKeysOf, pedalFallbackOf, readPartChoices, type DrumFallback, type PartChoice, type PartChoices } from "./part-choice";
 
 export type DrumsReason = "pedal-ready" | "no-cues" | "not-armed" | "chosen";
 export interface DrumSource {
@@ -19,6 +22,29 @@ export function resolveDrums(input: { choice: PartChoice; fallback: DrumFallback
   if (!hasRhythmCues) return { plays: fallback, reason: "no-cues" };
   if (!armed) return { plays: fallback, reason: "not-armed" };
   return { plays: "pedal", reason: "pedal-ready" };
+}
+
+/**
+ * The drums a saved song plays when it starts with the cues armed or not, read from its tracks and options the way the session decides
+ * them. Null when the song has no drums part.
+ */
+export function savedDrumSource(
+  song: Pick<LibrarySong, "audio" | "settings">,
+  options: Record<string, unknown>,
+  armed: boolean,
+): { choice: PartChoice; source: DrumSource } | null {
+  const tracks = Object.fromEntries(song.audio.filter((track) => track.kind === "user").map((track) => [trackKey(track), trackInfoOf(track)]));
+  const stems = Object.fromEntries(song.audio.filter((track) => (track.kind ?? "stem") === "stem").map((track) => [trackKey(track), true]));
+  const parts = partKeysOf(tracks, stems);
+  if (!parts.drums) return null;
+  const choices = readPartChoices(options.partChoice, defaultPartChoices(null, parts));
+  const source = resolveDrums({
+    choice: choices.drums,
+    fallback: pedalFallbackOf(choices, parts.drums?.generated !== undefined),
+    hasRhythmCues: hasSavedPedalRhythm(song.settings),
+    armed,
+  });
+  return { choice: choices.drums, source };
 }
 
 /** True when the song chose the pedal but its fallback drums play instead. */

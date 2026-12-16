@@ -1,16 +1,13 @@
 import { trackKey, validatePlaylists, type LibraryAudio, type LibrarySong, type Playlist } from "@shared/song-library";
 import { isEntryOverride } from "@shared/entry-overrides";
-import { cuesForDrums, resolveDrums } from "../band/drum-source";
-import { defaultPartChoices, partKeysOf, pedalFallbackOf, readPartChoices } from "../band/part-choice";
+import { cuesForDrums, savedDrumSource } from "../band/drum-source";
 import { BUS_NAMES, type BusName } from "../audio/outputs";
 import { expandSectionCues, parseChart, timedCues, type Cue } from "../performance/chart";
 import { computeChaseState, settledAt } from "../performance/midi-chase";
 import { emergencyFileNames, routeTracks } from "../performance/emergency-tracks";
-import { hasSavedPedalRhythm } from "../performance/rhythm-runtime";
 import { emergencyStrip, setSheet } from "../performance/set-sheet";
 import { BankTracker } from "../performance/bindings";
 import { songEntries, songForEvent } from "../performance/song-triggers";
-import { trackInfoOf } from "../tracks";
 
 // The behaviour contract (spec 226): a small corpus of original synthetic shows and the trace of what the app decides for each, so a
 // merge that keeps every file but changes what gets played or sent is caught. The trace is built only from the pure functions the
@@ -127,21 +124,13 @@ function routingTrace(song: LibrarySong, options: Record<string, unknown>) {
 }
 
 function drumsTrace(song: LibrarySong, options: Record<string, unknown>, cues: Cue[]) {
-  const tracks = Object.fromEntries(song.audio.filter((track) => track.kind === "user").map((track) => [trackKey(track), trackInfoOf(track)]));
-  const stems = Object.fromEntries(song.audio.filter((track) => (track.kind ?? "stem") === "stem").map((track) => [trackKey(track), true]));
-  const parts = partKeysOf(tracks, stems);
-  if (!parts.drums) return null;
-  const choices = readPartChoices(options.partChoice, defaultPartChoices(null, parts));
   const decide = (armed: boolean) => {
-    const source = resolveDrums({
-      choice: choices.drums,
-      fallback: pedalFallbackOf(choices, parts.drums?.generated !== undefined),
-      hasRhythmCues: hasSavedPedalRhythm(song.settings),
-      armed,
-    });
-    return { plays: source.plays, reason: source.reason, cuesSent: cuesForDrums(cues, choices.drums, source).length };
+    const drums = savedDrumSource(song, options, armed)!;
+    return { plays: drums.source.plays, reason: drums.source.reason, cuesSent: cuesForDrums(cues, drums.choice, drums.source).length };
   };
-  return { choice: choices.drums, armed: decide(true), notArmed: decide(false) };
+  const drums = savedDrumSource(song, options, true);
+  if (!drums) return null;
+  return { choice: drums.choice, armed: decide(true), notArmed: decide(false) };
 }
 
 function resumeTrace(cues: Cue[], positions: readonly number[] | undefined) {

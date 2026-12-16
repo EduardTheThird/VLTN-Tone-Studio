@@ -107,7 +107,7 @@ export function SetEditor({
             onChange={(event) => edit({ times: { ...draft.times, firstSong: event.target.value || undefined } })} /></label>
         </div>
       </details>
-      <PlaylistPreflight key={playlist.id} ids={playlist.songs} disabled={busy || dirty} revision={library.index} songs={songs} />
+      <PlaylistPreflight key={playlist.id} ids={playlist.songs} overrides={overrides} disabled={busy || dirty} revision={library.index} songs={songs} />
       <ShowFreeze playlist={playlist} ids={playlist.songs} songs={songs} disabled={busy || dirty} />
       <ol className="space-y-2">
         {blocks.map((block, b) => (

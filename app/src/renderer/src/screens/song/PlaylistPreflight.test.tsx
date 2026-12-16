@@ -137,3 +137,25 @@ it("requests full checksum verification and counts warnings from live routes", a
   expect(screen.getByText(/No line check in the last 12 hours/)).toBeTruthy();
   expect(screen.getByText(/source.flac: checksum mismatch/)).toBeTruthy();
 });
+it("shows how each entry joins the next, with the entry's own Play choice", async () => {
+  const song = (id: string, title: string) => ({
+    id,
+    errors: [],
+    song: {
+      id,
+      title,
+      artist: "",
+      sourceName: "song",
+      duration: 10,
+      audio: [{ name: "source", sampleRate: 44100, frames: 441000, channels: 1 }],
+      settings: { ":bpm": "120", ":options": '{"tempoSource":"manual","analysis":{}}', "": "" },
+      updated: "",
+    },
+  });
+  api.preflight.mockResolvedValue([song("a", "Insomnia"), song("b", "Silence")]);
+  render(<PlaylistPreflight ids={["a", "b"]} overrides={[null, { autoplay: false }]} disabled={false} revision={1} songs={[]} />);
+  fireEvent.click(screen.getByText("Check playlist"));
+  const join = await screen.findByRole("listitem", { name: "Join from entry 1 to entry 2" });
+  expect(within(join).getByText("Insomnia plays to its end, then Silence waits for you to press Play.")).toBeTruthy();
+  expect(within(join).getByRole("button", { name: "Listen" })).toBeTruthy();
+});
