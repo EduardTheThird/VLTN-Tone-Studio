@@ -191,21 +191,17 @@ export function placeRecordedBass(notes: readonly NoteEvent[], range: { low: num
   });
 }
 
-type Span = { start: number; end: number };
+export type Span = { start: number; end: number };
 
-function inside(time: number, spans: readonly Span[]): boolean {
+export function inside(time: number, spans: readonly Span[]): boolean {
   return spans.some(({ start, end }) => time >= start && time < end);
 }
 
-/** Replace only automatic bars. Keep manual fills, bass notes, section locks and live endings on the arranger's path. */
-export function useRecordedParts(
-  request: BandRequest,
-  kind: "drums" | "bass",
-  proposed: NoteEvent[],
-  recorded: readonly NoteEvent[],
-  accepts: (pattern: DrumPattern) => boolean = () => true,
-): NoteEvent[] {
-  if (!recorded.length) return proposed;
+/**
+ * The spans of the song, in seconds, where recorded notes of `kind` may take the place of the arranger's: automatic bars only. Manual
+ * fills, bass notes, section locks, vamps and live endings stay on the arranger's path. Adjoining bars make one span.
+ */
+export function recordedSpans(request: BandRequest, kind: "drums" | "bass", accepts: (pattern: DrumPattern) => boolean = () => true): Span[] {
   const { grid, plans, settings } = request;
   const endTime = Math.min(request.trimEnd ?? Infinity, request.lengthFrames / RENDER_RATE);
   const marked = marksByBar(grid, settings.marks).byBar;
@@ -233,6 +229,19 @@ export function useRecordedParts(
     if (previous?.end === start) previous.end = end;
     else spans.push({ start, end });
   }
+  return spans;
+}
+
+/** Replace only automatic bars. Keep manual fills, bass notes, section locks and live endings on the arranger's path. */
+export function useRecordedParts(
+  request: BandRequest,
+  kind: "drums" | "bass",
+  proposed: NoteEvent[],
+  recorded: readonly NoteEvent[],
+  accepts: (pattern: DrumPattern) => boolean = () => true,
+): NoteEvent[] {
+  if (!recorded.length) return proposed;
+  const spans = recordedSpans(request, kind, accepts);
   if (!spans.length) return proposed;
   const replacement = recorded.flatMap((note) => {
     if (kind === "drums") return inside(note.time, spans) ? [note] : [];

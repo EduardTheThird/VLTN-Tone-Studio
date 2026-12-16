@@ -226,6 +226,7 @@ export function useBandGeneration(band: BandState & BandEdits) {
           using.seed,
           result.learnedDrums,
           result.detectedStops,
+          result.sources,
         );
         setSavedNotes(bandNotes);
         writeStoredBand(songKey, { bandNotes });

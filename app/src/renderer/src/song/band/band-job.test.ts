@@ -549,6 +549,22 @@ describe("generation from a recorded rhythm section", () => {
     expect(kicks.every(({ time }, i) => Math.abs(time - hits[i]) < 0.015)).toBe(true);
   });
 
+  it("says which bars played the take and which the style (spec 249)", () => {
+    const channel = new Float32Array(SONG_SECONDS * RATE);
+    for (const time of [0.137, 4.123, 10.103]) {
+      const start = Math.round(time * RATE);
+      for (let i = 0; i < RATE * 0.1; i++) channel[start + i] += Math.cos(i * Math.PI * 110 / RATE) * Math.exp(-i / (0.02 * RATE)) * 0.8;
+    }
+    const drums = { sampleRate: RATE, channels: [channel] };
+    const taken = runBandJob(request({ settings: { ...DEFAULT_BAND_SETTINGS, drumPattern: "performance" }, originals: { drums } }), stubSamples());
+    expect(taken.sources?.drums?.map(({ source }) => source)).toContain("take");
+    expect(taken.sources?.drums?.[0].start).toBe(0);
+    const styled = runBandJob(request(), stubSamples());
+    expect(styled.sources?.drums?.every(({ source }) => source === "style")).toBe(true);
+    expect(styled.sources?.bass?.every(({ source }) => source === "style")).toBe(true);
+    expect(styled.sources?.drums?.at(-1)?.end).toBeGreaterThan(SONG_SECONDS - 2.5);
+  });
+
   it("keeps the recorded bass entry and rest and lets Chords arrange a separate line", () => {
     const channel = new Float32Array(SONG_SECONDS * RATE);
     for (const [from, to, hz] of [[2.2, 2.54, 55], [2.85, 3.4, 65.406], [6.1, 6.7, 55], [8.1, 8.7, 55]]) {

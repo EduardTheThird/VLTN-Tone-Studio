@@ -6,6 +6,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **Where the parts came from.** After **Generate**, the Band part view says for the section shown which bars of the drums and bass played like the take, used a pattern or beat from it, played the style, were kept by you or rest.
 - **Length of bar.** The Timing tab can give one bar its own length, for a recording with a short or long bar. Every later bar line moves with it, so the later bars keep their length and no beat time moves. A preview says what moves before you apply it, and **Undo bar length** puts the bars back.
 - **Skipped on this take.** A lyric line that the chart sings more than once, or that the recording seems to leave out, can be marked **Skipped on this take** at that one place. The line stays in your lyrics and the editor, and leaves the stage and audience views. **Sung here** brings it back. A new or restored chart starts without these marks.
 - **No third in the band.** In a song marked **No clear third**, the generated bass and keys play detected major and minor chords as power chords, and a bass figure plays the fifth instead of a third guessed from the key. Chords written in the chart keep their third. Saved parts change only when you **Generate** again.
