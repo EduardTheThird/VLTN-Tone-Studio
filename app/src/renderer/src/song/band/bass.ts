@@ -33,7 +33,7 @@ import { bassRhythmFromAccents, hitSteps, isAccented, rhythmScore, type Feel } f
 import type { ChordQuality, ChordAtBeat, ParsedChord } from "./harmony";
 import { endingBar, endingShape } from "./ending";
 import type { NoteEvent } from "./note";
-import { markBeats, markOf, marksByBar, withMarkStops, type BarMark } from "./marks";
+import { markBeats, markOf, marksByBar, restSpan, withMarkStops, type BarMark } from "./marks";
 import { createRandom, type Random } from "./random";
 import { findStyle } from "./styles";
 import type { Energy, Style } from "./styles/types";
@@ -547,7 +547,14 @@ function buildSlots(
     const end = barEnd(beats, start, length);
     // A note in a bar with a stop mark ends where the stop starts, so the gap is heard.
     const stopMark = markOf(marked, k, "stop");
-    const limit = stopMark ? beats[start + length - Math.min(markBeats(stopMark), length)] : end;
+    // A rest for some beats of the bar (spec 250): notes in it are left out, and a note before a rest at the bar's end stops where it starts.
+    const restMark = markOf(marked, k, "bass-out");
+    const rest = restMark ? restSpan(restMark, length) : null;
+    const restFrom = rest ? (beats[start + rest[0]] ?? end) : end;
+    const restTo = rest ? (rest[1] >= length ? end : (beats[start + rest[1]] ?? end)) : -Infinity;
+    const inRest = (time: number): boolean => time >= restFrom - 1e-6 && time < restTo - 1e-6;
+    const stopAt = stopMark ? beats[start + length - Math.min(markBeats(stopMark), length)] : end;
+    const limit = rest && rest[0] > 0 ? Math.min(stopAt, restFrom) : stopAt;
     const nextBarBass = chordAt(start + length)?.bass ?? null;
     const makeEnding = (time: number, beat: number, held: number, index: number): Slot => ({
       time,
@@ -695,7 +702,6 @@ function buildSlots(
     // The performer's marks on this bar: no fill and no turnaround, a fill, a stab, a rest.
     const noFill = markOf(marked, k, "no-fill") !== undefined;
     const stab = markOf(marked, k, "hit") !== undefined;
-    const resting = markOf(marked, k, "bass-out") !== undefined;
     if (
       !noFill &&
       barInPlan === planBars - 1 &&
@@ -754,8 +760,8 @@ function buildSlots(
       variants.clear();
     }
     const silent = (step: number): boolean => feel?.stops.has(points[step].beat) ?? false;
-    // A bar the bass rests in keeps only a note the performer set by hand.
-    const kept = (step: number): boolean => !resting || stab || chordAt(points[step].beat)?.byHand === true;
+    // The beats the bass rests in keep only a note the performer set by hand.
+    const kept = (step: number): boolean => !inRest(points[step].time) || stab || chordAt(points[step].beat)?.byHand === true;
     const stepList = [...new Set([...rhythm, ...variants.keys()])].filter((step) => step >= 0 && step < barSteps && !silent(step) && kept(step)).sort((a, b) => a - b);
     const holdEnd = (beat: number): number => {
       for (let b = beat + 1; b < start + length && b < beats.length; b++) if (nameAt(b) !== nameAt(beat)) return beats[b];
@@ -793,7 +799,7 @@ function buildSlots(
         downbeat: step === 0,
         locked: locked.has(step),
         hitOne,
-        holdUntil: hitOne && !stab ? holdEnd(point.beat) : limit,
+        holdUntil: hitOne && !stab ? Math.min(holdEnd(point.beat), rest && rest[0] > 0 ? restFrom : Infinity) : limit,
         name: plan.name,
         occurrence: occurrence[planIndex],
         repeats: nameCount.get(plan.name)! > 1,

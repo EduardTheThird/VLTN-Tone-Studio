@@ -782,6 +782,21 @@ describe("generateBass with marks", () => {
     expect(outside(marked, [2])).toEqual(outside(plain, [2]));
   });
 
+  it("bass-out for the last two beats rests them, and the note before them stops where they start", () => {
+    const marked = generate([{ time: 4, kind: "bass-out", beats: 2 }]);
+    expect(inBar(plain, 2).some((note) => note.time >= 5)).toBe(true);
+    expect(inBar(marked, 2).length).toBeGreaterThan(0);
+    expect(inBar(marked, 2).every((note) => note.time < 5 && note.time + note.duration <= 5 + 1e-9)).toBe(true);
+    expect(outside(marked, [2, 3])).toEqual(outside(plain, [2, 3]));
+  });
+
+  it("bass-out for the first two beats rests them, and the bass comes back on beat 3", () => {
+    const marked = generate([{ time: 4, kind: "bass-out", beats: 2, side: "start" }]);
+    expect(inBar(marked, 2).length).toBeGreaterThan(0);
+    expect(inBar(marked, 2).every((note) => note.time >= 5)).toBe(true);
+    expect(outside(marked, [1, 2])).toEqual(outside(plain, [1, 2]));
+  });
+
   it("a note set by hand still plays in a bar marked bass-out", () => {
     const byHand = harmony.map((entry) => (entry.beat === 9 && entry.chord ? { ...entry, chord: { ...entry.chord, byHand: true } } : entry));
     const marked = generate([{ time: 4, kind: "bass-out" }], byHand);

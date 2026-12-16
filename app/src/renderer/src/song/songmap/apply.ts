@@ -273,7 +273,7 @@ function marksOf(saved: SavedSong, map: SongMap): BarMark[] {
   const resolved: unknown[] = [];
   for (const mark of marks.slice(0, MAX_BAR_MARKS)) {
     const time = markTime(mark, map, grid);
-    if (time !== null) resolved.push(mark.beats === undefined ? { time, kind: mark.kind } : { time, kind: mark.kind, beats: mark.beats });
+    if (time !== null) resolved.push({ time, kind: mark.kind, ...(mark.beats === undefined ? {} : { beats: mark.beats }), ...(mark.side ? { side: mark.side } : {}) });
   }
   return parseBarMarks(resolved).sort((a, b) => a.time - b.time);
 }

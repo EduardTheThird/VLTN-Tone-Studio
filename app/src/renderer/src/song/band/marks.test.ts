@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BeatGrid } from "./beat-grid";
 import { DEFAULT_BAND_SETTINGS, parseBandSettings } from "./arrangement";
-import { MAX_BAR_MARKS, marksByBar, parseBarMarks, withMark, withMarkStops, withoutMark, type BarMark } from "./marks";
+import { MAX_BAR_MARKS, marksByBar, parseBarMarks, restSpan, restsWholeBar, withMark, withMarkStops, withoutMark, type BarMark } from "./marks";
 
 /** 16 beats of half a second in 4/4: four bars of two seconds. */
 const grid: BeatGrid = { beatsPerBar: 4, beats: Array.from({ length: 16 }, (_, i) => i * 0.5), downbeat: 0, bpm: 120, steady: null };
@@ -114,5 +114,40 @@ describe("parseBarMarks and the marks list", () => {
       }).marks,
     ).toEqual([{ time: 4, kind: "hit" }]);
     expect(parseBandSettings({ style: "rock" }).marks).toEqual([]);
+  });
+});
+
+describe("rests for part of a bar (spec 250)", () => {
+  it("keeps a rest's beats and its side, and drops a side with no beats or on another kind", () => {
+    expect(parseBarMarks([
+      { time: 2, kind: "bass-out", beats: 2, side: "start" },
+      { time: 4, kind: "drums-out", beats: 3 },
+      { time: 6, kind: "drums-out", side: "start" },
+      { time: 8, kind: "stop", beats: 2, side: "start" },
+      { time: 10, kind: "bass-out", beats: 5 },
+    ])).toEqual([
+      { time: 2, kind: "bass-out", beats: 2, side: "start" },
+      { time: 4, kind: "drums-out", beats: 3 },
+      { time: 6, kind: "drums-out" },
+      { time: 8, kind: "stop", beats: 2 },
+      { time: 10, kind: "bass-out" },
+    ]);
+  });
+
+  it("puts a rest's beats and side on the bar", () => {
+    expect(withMark([], 2, "bass-out", 2, "start")).toEqual([{ time: 2, kind: "bass-out", beats: 2, side: "start" }]);
+    expect(withMark([], 2, "drums-out", 1)).toEqual([{ time: 2, kind: "drums-out", beats: 1 }]);
+    expect(withMark([], 2, "drums-out")).toEqual([{ time: 2, kind: "drums-out" }]);
+    expect(withMark([], 2, "crash", 2, "start")).toEqual([{ time: 2, kind: "crash" }]);
+  });
+
+  it("rests the whole bar, its last beats, or its first ones", () => {
+    expect(restSpan({}, 4)).toEqual([0, 4]);
+    expect(restSpan({ beats: 2 }, 4)).toEqual([2, 4]);
+    expect(restSpan({ beats: 1, side: "start" }, 4)).toEqual([0, 1]);
+    expect(restSpan({ beats: 4, side: "start" }, 3)).toEqual([0, 3]);
+    expect(restsWholeBar({}, 4)).toBe(true);
+    expect(restsWholeBar({ beats: 4 }, 4)).toBe(true);
+    expect(restsWholeBar({ beats: 3 }, 4)).toBe(false);
   });
 });

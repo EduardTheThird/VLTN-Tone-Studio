@@ -389,6 +389,24 @@ describe("the Marks table", () => {
     ]);
   });
 
+  it("reads a rest for some beats of a bar, the last ones or the first, and writes it back the same way", () => {
+    const { map, problems } = parseSongMap(
+      withMarks(`| Bar | Time | Mark | Beats |
+|---|---|---|---|
+| Chorus 2:3 | | bass-out | first 2 |
+| Chorus 2:4 | | drums-out | 1 |
+| Verse:2 | | bass-out | |
+| Verse:3 | | bass-out | first 5 |`),
+    );
+    expect(map?.marks).toEqual([
+      { kind: "bass-out", beats: 2, side: "start", bar: { section: "Chorus 2", number: 3 } },
+      { kind: "drums-out", beats: 1, bar: { section: "Chorus 2", number: 4 } },
+      { kind: "bass-out", bar: { section: "Verse", number: 2 } },
+    ]);
+    expect(problems.map((problem) => problem.message)).toEqual([expect.stringContaining("first 5 is not allowed for a bass-out")]);
+    expect(parseSongMap(writeSongMap(map!)).map?.marks).toEqual(map?.marks);
+  });
+
   it("needs a Mark column and a Bar or a Time column", () => {
     const { map, problems } = parseSongMap(withMarks(`| Bar | Kind |\n|---|---|\n| Verse:1 | stop |`));
     expect(map?.marks).toBeUndefined();

@@ -13,8 +13,13 @@ export interface BarMark {
   /** The bar's start, in song seconds. */
   time: number;
   kind: BarMarkKind;
-  /** For a fill (1, 2 or 4) and a stop (1 to 4): how many beats at the end of the bar it takes. Left out, it is 2. */
+  /**
+   * For a fill (1, 2 or 4) and a stop (1 to 4): how many beats at the end of the bar it takes. Left out, it is 2. For Drums out and Bass
+   * out (1 to 4): how many beats the part rests for, at the end of the bar. Left out, the part rests for the whole bar.
+   */
   beats?: number;
+  /** For Drums out and Bass out with beats: the rest takes the first beats of the bar, and the part comes back after them (spec 250). */
+  side?: "start";
 }
 
 /** A song with more marks than this keeps the first ones only, so a damaged file cannot grow without limit. */
@@ -26,6 +31,24 @@ export const STOP_BEATS: readonly number[] = [1, 2, 3, 4];
 
 /** The kinds that take a length in beats. */
 export const hasBeats = (kind: BarMarkKind): boolean => kind === "fill" || kind === "stop";
+
+/** The kinds that rest a part: for the whole bar, or for some of its beats (spec 250). */
+export const isOut = (kind: BarMarkKind): boolean => kind === "drums-out" || kind === "bass-out";
+
+/** The kinds that can be given a length in beats: a fill, a stop, and a rest for part of a bar. */
+export const hasLength = (kind: BarMarkKind): boolean => hasBeats(kind) || isOut(kind);
+
+/**
+ * The beats of a bar of `barBeats` beats that a Drums out or Bass out rests, from and to, counted from the bar's first beat: the whole bar,
+ * its last `beats` beats, or its first ones with side "start". A rest as long as the bar or longer is the whole bar.
+ */
+export function restSpan(mark: Pick<BarMark, "beats" | "side">, barBeats: number): [number, number] {
+  if (mark.beats === undefined || mark.beats >= barBeats) return [0, barBeats];
+  return mark.side === "start" ? [0, mark.beats] : [barBeats - mark.beats, barBeats];
+}
+
+/** Whether a Drums out or Bass out rests the part for its whole bar. */
+export const restsWholeBar = (mark: Pick<BarMark, "beats">, barBeats: number): boolean => mark.beats === undefined || mark.beats >= barBeats;
 
 /** The kinds that cannot be on a bar together: asking for one takes the other away. */
 const EXCLUSIVE: readonly (readonly BarMarkKind[])[] = [
@@ -39,7 +62,7 @@ export const markBeats = (mark: BarMark): number => mark.beats ?? DEFAULT_MARK_B
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isKind = (value: unknown): value is BarMarkKind => BAR_MARK_KINDS.includes(value as BarMarkKind);
 
-/** Reads saved marks: an entry is kept when its time and kind are valid, a fill or stop's beats are valid or left out, and at most MAX_BAR_MARKS are kept. */
+/** Reads saved marks: an entry is kept when its time and kind are valid, its beats are valid or left out, and at most MAX_BAR_MARKS are kept. A rest keeps its side only with beats. */
 export function parseBarMarks(value: unknown): BarMark[] {
   if (!Array.isArray(value)) return [];
   const marks: BarMark[] = [];
@@ -47,17 +70,20 @@ export function parseBarMarks(value: unknown): BarMark[] {
     if (marks.length >= MAX_BAR_MARKS) break;
     if (!isRecord(entry) || typeof entry.time !== "number" || !Number.isFinite(entry.time) || entry.time < 0 || !isKind(entry.kind)) continue;
     const allowed = entry.kind === "fill" ? FILL_BEATS : STOP_BEATS;
-    const beats = hasBeats(entry.kind) && typeof entry.beats === "number" && allowed.includes(entry.beats) ? { beats: entry.beats } : {};
-    marks.push({ time: entry.time, kind: entry.kind, ...beats });
+    const beats = hasLength(entry.kind) && typeof entry.beats === "number" && allowed.includes(entry.beats) ? { beats: entry.beats } : {};
+    const side = isOut(entry.kind) && "beats" in beats && entry.side === "start" ? { side: "start" as const } : {};
+    marks.push({ time: entry.time, kind: entry.kind, ...beats, ...side });
   }
   return marks;
 }
 
 /** The marks after `kind` is put on the bar at `time`: a mark of that kind there is replaced, and one it excludes is removed. */
-export function withMark(marks: readonly BarMark[], time: number, kind: BarMarkKind, beats?: number): BarMark[] {
+export function withMark(marks: readonly BarMark[], time: number, kind: BarMarkKind, beats?: number, side?: "start"): BarMark[] {
   const taken = EXCLUSIVE.find((pair) => pair.includes(kind))?.filter((other) => other !== kind) ?? [];
   const kept = marks.filter((mark) => !(mark.time === time && (mark.kind === kind || taken.includes(mark.kind))));
-  return [...kept, { time, kind, ...(hasBeats(kind) && beats !== undefined ? { beats } : {}) }].slice(0, MAX_BAR_MARKS);
+  const length = hasLength(kind) && beats !== undefined ? { beats } : {};
+  const from = isOut(kind) && beats !== undefined && side === "start" ? { side } : {};
+  return [...kept, { time, kind, ...length, ...from }].slice(0, MAX_BAR_MARKS);
 }
 
 /** The marks without the ones on the bar that starts at `time`, or without the one of `kind` there when it is given. */
