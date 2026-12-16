@@ -16,13 +16,13 @@ import { acceptUpdate, closeUpdatePrompt, installUpdate, openReleasePage, restar
 
 type Shown = Exclude<UpdateState, { status: "idle" } | { status: "checking" } | { status: "current" }>;
 
-/** "Tone Studio X is available. Download and install it now?" — raised by the launch check and by every check that finds a new version. */
+/** "Tone Studio X is available. Download it now?" — raised by the launch check and by every check that finds a new version. Installing is a second choice. */
 export function UpdateDialog() {
   const prompt = useUpdate((s) => s.prompt);
   const snap = useUpdate((s) => s.snapshot);
   const accepted = useUpdate((s) => s.accepted);
   const installing = useUpdate((s) => s.installing);
-  // Re-render when a pedal job or unsaved edits start or end: they decide whether "Restart now" is safe.
+  // Re-render when a pedal job or unsaved edits start or end: they decide whether "Install now" is safe.
   useDevice((s) => `${s.busy?.kind ?? ""}:${s.unsavedChanges > 0}`);
 
   // A background check passes through "checking"; keep showing the last state meanwhile and while closing.
@@ -50,11 +50,11 @@ export function UpdateDialog() {
               <AlertDialogDescription className="text-[13px] text-pretty text-silkscreen-2">
                 {view.status === "available" &&
                   (installs
-                    ? `You have version ${snap?.current}. Download and install the new version now? Tone Studio restarts to finish; presets, backups and settings stay as they are.`
+                    ? `You have version ${snap?.current}. Download the new version now? It installs only when you choose Install now, so the version you play stays until the show is over. Presets, backups and settings stay as they are.`
                     : `You have version ${snap?.current}. This build can't install updates by itself. Open the release page to download the new version?`)}
                 {view.status === "downloading" && "The installer is checked against the release's checksum before anything is installed. You can keep working meanwhile."}
                 {view.status === "ready" &&
-                  (restarting ? "Tone Studio closes and starts again with the new version." : (blocker?.message ?? "Downloaded and checked. Restart to install it now, or it installs when you quit."))}
+                  (restarting ? "Tone Studio closes and starts again with the new version." : (blocker?.message ?? "Downloaded and checked. Install it after the show: Tone Studio restarts with the new version. Quitting does not install it."))}
                 {view.status === "error" && view.message}
               </AlertDialogDescription>
             </AlertDialogHeader>
@@ -76,7 +76,7 @@ export function UpdateDialog() {
                     Later
                   </Button>
                   <Button autoFocus onClick={() => void acceptUpdate()}>
-                    {installs ? "Download and install" : "Open release page"}
+                    {installs ? "Download" : "Open release page"}
                   </Button>
                 </>
               )}
@@ -94,10 +94,10 @@ export function UpdateDialog() {
                 ) : (
                   <>
                     <Button variant="outline" onClick={closeUpdatePrompt}>
-                      Install when I quit
+                      Later
                     </Button>
                     <Button autoFocus disabled={blocker?.kind === "busy"} onClick={() => void installUpdate()}>
-                      Restart now
+                      Install now
                     </Button>
                   </>
                 ))}

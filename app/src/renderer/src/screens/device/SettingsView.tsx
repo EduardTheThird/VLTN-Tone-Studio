@@ -198,14 +198,14 @@ function UpdateRow() {
         return `Up to date. Checked ${new Date(state.checkedAt).toLocaleString()}.`;
       case "available":
         return installs
-          ? `Version ${state.version} is available. Download it here; it installs when you restart.`
+          ? `Version ${state.version} is available. Download it here, then install it after the show.`
           : `Version ${state.version} is available. This build can't install updates by itself: download it from the release page.`;
       case "downloading":
         return `Downloading version ${state.version}: ${state.percent}%.`;
       case "ready":
         return busyJob
-          ? `Version ${state.version} is downloaded and checked. Restart when the pedal finishes its current job, or it installs when you quit.`
-          : `Version ${state.version} is downloaded and checked. It installs when you restart or quit Tone Studio.`;
+          ? `Version ${state.version} is downloaded and checked. Install it when the pedal finishes its current job. Quitting does not install it.`
+          : `Version ${state.version} is downloaded and checked. It installs only when you choose Install now. Quitting does not install it.`;
       case "error":
         return state.message;
     }
@@ -221,7 +221,7 @@ function UpdateRow() {
       {state.status === "available" && !installs && <Button onClick={() => void openReleasePage(state.version)}>Release page</Button>}
       {state.status === "ready" && (
         <Button disabled={busyJob} onClick={() => void installUpdate()}>
-          Restart now
+          Install now
         </Button>
       )}
       {state.status !== "available" && state.status !== "ready" && (

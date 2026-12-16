@@ -7,9 +7,10 @@ import { isJobRunning, isShowRunning, loadSettings, showKind } from "./app";
 import { logMain } from "./log";
 
 // App updates (src/shared/host/update.ts). Nothing is downloaded or installed without the user asking:
-// checks only report (the renderer then asks "Download and install?"), download fetches the installer
+// checks only report (the renderer then asks "Download?"), download fetches the installer
 // (electron-updater verifies its SHA-512 against the release's latest*.yml over HTTPS), and install quits and
-// installs only on request, never during a pedal job; a downloaded update also installs when the user quits.
+// installs only on request, never during a pedal job or a show. Quitting never installs a downloaded update (spec 224):
+// a performer who closes the app after a show must find the same build that played it.
 
 // The launch check: the window is up by then, and the renderer also asks for the state when it mounts.
 const FIRST_CHECK_DELAY_MS = 3_000;
@@ -45,7 +46,7 @@ function updater(): Promise<AppUpdater> {
   updaterLoad ??= import("electron-updater").then(({ NsisUpdater, AppImageUpdater }) => {
     const u: AppUpdater = process.platform === "win32" ? new NsisUpdater() : new AppImageUpdater();
     u.autoDownload = false;
-    u.autoInstallOnAppQuit = true;
+    u.autoInstallOnAppQuit = false;
     u.allowDowngrade = false;
     u.allowPrerelease = false;
     u.disableWebInstaller = true;

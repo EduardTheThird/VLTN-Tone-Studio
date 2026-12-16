@@ -6,6 +6,7 @@ const hoisted = vi.hoisted(() => ({
   showKind: "song" as "song" | "setlist",
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
   updater: { on: vi.fn(), off: vi.fn(), checkForUpdates: vi.fn(), downloadUpdate: vi.fn() },
+  instances: [] as { autoInstallOnAppQuit: boolean; autoDownload: boolean }[],
 }));
 
 vi.mock("electron", () => ({ app: { isPackaged: true, getVersion: () => "1.0.0" }, net: { fetch: vi.fn() } }));
@@ -15,8 +16,11 @@ vi.mock("./log", () => ({ logMain: vi.fn() }));
 vi.mock("electron-updater", () => {
   const { updater } = hoisted;
   class NsisUpdater {
-    autoDownload = false;
-    autoInstallOnAppQuit = false;
+    autoDownload = true;
+    autoInstallOnAppQuit = true;
+    constructor() {
+      hoisted.instances.push(this);
+    }
     allowDowngrade = false;
     allowPrerelease = false;
     disableWebInstaller = false;
@@ -78,6 +82,14 @@ describe("update download", () => {
 });
 
 describe("update install", () => {
+  it("never installs a downloaded update when the app quits", async () => {
+    hoisted.instances.length = 0;
+    await hoisted.handlers.get("update:check")!();
+    await hoisted.handlers.get("update:download")!();
+    expect(hoisted.instances).toHaveLength(1);
+    expect(hoisted.instances[0]).toMatchObject({ autoInstallOnAppQuit: false, autoDownload: false });
+  });
+
   afterEach(() => {
     hoisted.showRunning = false;
     hoisted.showKind = "song";
