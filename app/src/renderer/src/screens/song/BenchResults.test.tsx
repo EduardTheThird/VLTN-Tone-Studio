@@ -18,9 +18,9 @@ const sheet: CueSheet = {
   coverage: { timed: 2, lifecycle: {}, unplaced: 0, malformed: 0, capped: 0, ambiguous: 0, tempo: "steady" },
 };
 
-async function resultText(fill = 82, mark: "pass" | "fail" = "fail") {
+async function resultText(fill = 82, mark: "pass" | "fail" = "fail", recordedAt = "2026-12-16T10:00:00.000Z") {
   const base = {
-    song: "Insomnia", name: "Replay", recordedAt: "2026-12-16T10:00:00.000Z", transport: "USB MIDI" as const, sync: "USB", firmware: "1.02",
+    song: "Insomnia", name: "Replay", recordedAt, transport: "USB MIDI" as const, sync: "USB", firmware: "1.02",
     output: "RC-10R", controlChannel: 2,
     test: { filter: { device: "RC-10R" }, offsetBars: 0, speed: 1, clock: true, sendStart: false, allowPhraseRecall: false },
     tempo: { bpm: 120, beatsPerBar: 4, firstBeatSec: 0.5 }, covered: { fromSec: 0, toSec: 2.5 },
@@ -57,4 +57,17 @@ it("says Test no longer matches for a result of other cues, and a bad file leave
   upload("{ nope");
   await waitFor(() => expect(screen.getByRole("status").textContent).toBe(`Choose a ${BENCH_RESULT_FORMAT} JSON file.`));
   expect(useBenchResults.getState().bySong["song-a"]).toHaveLength(1);
+});
+
+it("shows an outdated test as superseded once a newer test of the same setup matches the song (spec 222)", async () => {
+  render(<BenchResults songKey="song-a" sheet={sheet} />);
+  upload(await resultText(84, "pass"));
+  await waitFor(() => expect(screen.getByText(/Test no longer matches/)).toBeTruthy());
+  upload(await resultText(82, "pass", "2026-12-17T10:00:00.000Z"));
+  await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(2));
+  const [newest, older] = within(screen.getByRole("list", { name: "Saved bench results" })).getAllByRole("listitem");
+  expect(newest.textContent).toContain("all 2 cues passed");
+  expect(older.dataset.superseded).toBe("true");
+  expect(older.textContent).toContain("Superseded by the 17 Dec 2026 test, which matches the song's cues as they are now.");
+  expect(screen.queryByText(/Test no longer matches/)).toBeNull();
 });

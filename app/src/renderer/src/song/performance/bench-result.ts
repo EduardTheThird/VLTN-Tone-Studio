@@ -291,6 +291,23 @@ export const useBenchResults = create<BenchResultsState>((set, get) => ({
   },
 }));
 
+const sameSetup = (a: BenchResult, b: BenchResult) => testTarget(a) === testTarget(b) && a.transport === b.transport && a.output === b.output;
+
+/**
+ * The newer saved test of the same part over the same transport and output that matches the song as it is now, when `result` no longer
+ * does. Such a result is superseded rather than a warning: the song changed and was tested again.
+ */
+export function supersedingResult(
+  result: BenchResult,
+  results: readonly BenchResult[],
+  sheet: Parameters<typeof matchBenchResult>[1],
+): BenchResult | null {
+  if (matchBenchResult(result, sheet).matches) return null;
+  return [...results].reverse().find((other) =>
+    other !== result && sameSetup(other, result) && Date.parse(other.recordedAt) > Date.parse(result.recordedAt) && matchBenchResult(other, sheet).matches,
+  ) ?? null;
+}
+
 /** For tests: forget every result. */
 export function resetBenchResultsForTests(): void {
   useBenchResults.setState({ bySong: {} });
@@ -306,7 +323,9 @@ export function resetBenchResultsForTests(): void {
  * result still matches the song and every replayed cue passed.
  */
 export function rc10rBenchLine(results: readonly BenchResult[], sheet: Parameters<typeof matchBenchResult>[1]): { ok: boolean; text: string } | null {
-  const result = [...results].reverse().find((item) => "device" in item.test.filter && sameDevice(item.test.filter.device, "RC-10R"));
+  const rc10r = [...results].reverse().filter((item) => "device" in item.test.filter && sameDevice(item.test.filter.device, "RC-10R"));
+  // The newest test that still matches the song speaks for it; an older test of cues that have since changed only shows when none does.
+  const result = rc10r.find((item) => matchBenchResult(item, sheet).matches) ?? rc10r[0];
   if (!result) return null;
   const when = `${testDate(result)}, ${result.transport}`;
   const match = matchBenchResult(result, sheet);

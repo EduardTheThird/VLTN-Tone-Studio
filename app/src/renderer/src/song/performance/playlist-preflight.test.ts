@@ -2,6 +2,10 @@ import { automaticRhythmSettings, suggestRhythmAutomation } from "./rhythm-autom
 import { describe, expect, it } from "vitest";
 import { playlistPreflight } from "./playlist-preflight";
 import type { LibraryPreflightSong } from "@shared/song-library";
+import type { BenchResult } from "./bench-result";
+import { buildCueSheet } from "./cue-sheet";
+import { parseSections } from "./sections";
+import { songCues } from "./song-cues";
 const config = { tempoOnStart: true, tempoChannel: 16, outputName: "GP-180", pedals: [{ name: "TimeLine", channel: 1 }] };
 const saved: LibraryPreflightSong = {
   id: "one",
@@ -477,4 +481,51 @@ it("adds a saved speed render to the memory estimate and keeps the parts for the
   expect(first.memory).toMatchObject({ entry: 1, next: 2, parts: { audio: 2 * 7 * 2 * duration * 48000 * 4, render: Math.round(tracks / 0.8) } });
   expect(first.warnings.join(" ")).toMatch(/of speed or pitch renders\), over the 1\.5 GiB audio memory budget\./);
   expect(second.memory?.next).toBeNull();
+});
+
+describe("bench results in the show check (spec 222)", () => {
+  const input = {
+    key: "one",
+    title: "Opening",
+    duration: 10,
+    settings: {
+      ":bpm": "140",
+      ":options": JSON.stringify({ rhythmExport: { version: 1, bpm: 140, meter: "4/4", parts: {} }, sections: [{ id: "v", name: "Verse", start: 0, end: 10, mode: "continue" }] }),
+      "": "",
+    },
+  };
+  const options = {
+    ...JSON.parse(input.settings[":options"]),
+    rhythmAutomation: automaticRhythmSettings(input, suggestRhythmAutomation(input, 6), { channel: 2, start: 80, division: 81, fill: 82, stop: 83 }),
+  };
+  const song = { ...saved.song!, settings: { ...input.settings, ":options": JSON.stringify(options) } };
+  const rc10rCues = () => {
+    const cued = songCues(song.settings[""], [], null, { duration: 10, settings: song.settings });
+    const { sheet } = buildCueSheet({
+      song: "Opening", bpm: 140, beatsPerBar: 4, firstBeatSec: 0, clock: false, clockFollowsBeats: false, cues: cued.cues,
+      sections: parseSections(options.sections), pedals: [],
+    });
+    return sheet.messages.filter((message) => message.device === "RC-10R" && !(message.bytes[0] === 0xc1));
+  };
+  const bench = (results: BenchResult["events"][number]["result"][], bpm = 140): BenchResult => ({
+    song: "Opening", name: "Replay", recordedAt: "2026-12-16T10:00:00.000Z", transport: "USB MIDI", sync: "USB", firmware: "", output: "RC-10R",
+    controlChannel: 2, test: { filter: { device: "RC-10R" }, offsetBars: 0, speed: 1, clock: false, sendStart: false, allowPhraseRecall: false },
+    tempo: { bpm, beatsPerBar: 4, firstBeatSec: 0 }, covered: { fromSec: 0, toSec: 10 },
+    events: rc10rCues().map((message, index) => ({ atSec: message.atSec, bytes: message.bytes, result: results[index] ?? "pass", detail: null })),
+    cueDigest: "c", settingsDigest: "s",
+  });
+  const check = (results: BenchResult[]) => playlistPreflight(["one"], [{ ...saved, song }], { ...config, benchResults: () => results })[0];
+
+  it("notes a passed RC-10R test, warns about a failed or outdated one and adds nothing without one", () => {
+    expect(rc10rCues().length).toBeGreaterThan(0);
+    const passed = check([bench([])]);
+    expect(passed.notes.join(" ")).toMatch(/RC-10R: Bench test on 16 Dec 2026, USB MIDI: (all \d+ cues|the cue) passed\./);
+    expect(passed.warnings.join(" ")).not.toContain("Bench test");
+    const failed = check([bench(["fail"])]);
+    expect(failed.warnings.join(" ")).toMatch(/RC-10R: Bench test on 16 Dec 2026, USB MIDI: \d+ of \d+ cues? passed, 1 failed\./);
+    expect(failed.errors).toEqual([]);
+    expect(check([bench([], 120)]).warnings.join(" ")).toContain("RC-10R: Bench test no longer matches this song's cues (tested 16 Dec 2026, USB MIDI)");
+    const none = check([]);
+    expect([...none.notes, ...none.warnings].join(" ")).not.toContain("Bench test");
+  });
 });
