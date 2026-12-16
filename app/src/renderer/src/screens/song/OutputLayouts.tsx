@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { downloadText } from "@/lib/download-text";
 import { LAYOUT_FILE_LIMIT, LAYOUT_LIMIT, layoutFile, matchingOutput, parseLayoutFile, readLayouts, writeLayouts } from "@/song/audio/output-layouts";
 import type { OutputConfig, OutputDevice } from "@/song/audio/outputs";
+import { SAVED_SETUPS_EVENT } from "@/song/performance/spare-kit";
 
 const field = "rounded border border-seam bg-transparent p-2";
 
@@ -19,6 +20,11 @@ export function OutputLayouts({ config, devices, locked, apply }: {
   const [click, setClick] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const pick = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const reload = () => setLayouts(readLayouts());
+    window.addEventListener(SAVED_SETUPS_EVENT, reload);
+    return () => window.removeEventListener(SAVED_SETUPS_EVENT, reload);
+  }, []);
   const layout = layouts.find((item) => item.name === selected);
   const substitute = (id: string | null): OutputDevice | null => id === "" ? { deviceId: "", label: "" } : devices.find(({ deviceId }) => deviceId === id) ?? null;
   const missingMain = layout && !matchingOutput(layout.config, devices);

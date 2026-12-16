@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { downloadText } from "@/lib/download-text";
 import { CONTROL_FILE_LIMIT, CONTROL_SETUP_LIMIT, controlSetup, parseControlSetup, readControlSetups, writeControlSetups, type ControlSetup } from "@/song/performance/control-setups";
 import { useMidiConfiguration } from "@/song/performance/midi-configuration";
 import { useSession, type PerformanceSession } from "@/song/performance/session";
+import { SAVED_SETUPS_EVENT } from "@/song/performance/spare-kit";
 
 const field = "rounded border border-seam bg-transparent p-2";
 
@@ -17,6 +18,11 @@ export function ControlSetups({ session }: { session: PerformanceSession }) {
   const pick = useRef<HTMLInputElement>(null);
   const stopped = useSession(session, (s) => !s.playing && !s.starting && !s.playlistPlaying);
   const setup = setups.find((item) => item.name === selected);
+  useEffect(() => {
+    const reload = () => setSetups(readControlSetups());
+    window.addEventListener(SAVED_SETUPS_EVENT, reload);
+    return () => window.removeEventListener(SAVED_SETUPS_EVENT, reload);
+  }, []);
 
   function run(action: () => void) {
     setProblem("");

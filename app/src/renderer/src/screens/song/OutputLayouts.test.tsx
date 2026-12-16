@@ -28,3 +28,12 @@ it("says when a file is not a layout", async () => {
   fireEvent.change(screen.getByLabelText("Output layout file"), { target: { files: [new File(["{"], "x.json")] } });
   expect(await screen.findByText("Choose an output layout file exported from Saved output layouts.")).toBeTruthy();
 });
+
+it("lists a layout that a spare computer kit adds while the list is open", async () => {
+  const { writeLayouts } = await import("@/song/audio/output-layouts");
+  const { SAVED_SETUPS_EVENT } = await import("@/song/performance/spare-kit");
+  render(<OutputLayouts config={config} devices={[]} locked={false} apply={vi.fn()} />);
+  writeLayouts([{ name: "Friday (show computer)", config }]);
+  window.dispatchEvent(new Event(SAVED_SETUPS_EVENT));
+  expect(await screen.findByRole("option", { name: "Friday (show computer)" })).toBeTruthy();
+});

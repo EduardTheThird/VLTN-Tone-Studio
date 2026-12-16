@@ -6,6 +6,7 @@ import type { PerformanceSession } from "@/song/performance/session";
 import { ScreenBoundary } from "@/components/ScreenBoundary";
 import { PerformanceOutputs } from "../PerformanceOutputs";
 import { DrillCard } from "../DrillCard";
+import { SpareComputerKit } from "../SpareComputerKit";
 import { MixerInputs } from "../MixerInputs";
 import { ThemeSettings } from "../ThemeSettings";
 import { AudienceSettings } from "../AudienceSettings";
@@ -32,6 +33,7 @@ export const SetupView = memo(function SetupView({ session, player, reveal, clic
     <ScreenBoundary name="Performance setup">
       <p className="text-xs text-silkscreen-3">These settings apply to every song.</p>
       <PerformanceOutputs player={player} reveal={reveal} clickEnabled={clickEnabled} locked={locked} />
+      <SpareComputerKit session={session} />
       <DrillCard session={session} />
       <MixerInputs session={session} songTitle={songTitle} setPosition={setPosition} />
       <ThemeSettings />
