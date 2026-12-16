@@ -8,18 +8,31 @@ import { hasSavedPedalRhythm } from "../performance/rhythm-runtime";
 import { trackInfoOf } from "../tracks";
 import { defaultPartChoices, partKeysOf, pedalFallbackOf, readPartChoices, type DrumFallback, type PartChoice, type PartChoices } from "./part-choice";
 
-export type DrumsReason = "pedal-ready" | "no-cues" | "not-armed" | "chosen";
+export type DrumsReason = "pedal-ready" | "no-cues" | "not-armed" | "check-pedal" | "chosen";
 export interface DrumSource {
   /** What plays: the pedal, or one of the app's own drum choices. */
   plays: "pedal" | "original" | "generated" | "both";
   reason: DrumsReason;
+  /**
+   * Spec 214: the pedal may still be playing after losing its MIDI, so the fallback drums are held silent until the performer says it
+   * stopped. `plays` names the fallback that will play then.
+   */
+  held?: true;
 }
 
 /** Decides the drums for one song start. `fallback` is the already defaulted fallback (see pedalFallbackOf). */
-export function resolveDrums(input: { choice: PartChoice; fallback: DrumFallback; hasRhythmCues: boolean; armed: boolean }): DrumSource {
-  const { choice, fallback, hasRhythmCues, armed } = input;
+export function resolveDrums(input: {
+  choice: PartChoice;
+  fallback: DrumFallback;
+  hasRhythmCues: boolean;
+  armed: boolean;
+  /** The pedal lost its MIDI while its drums played and may still be playing (spec 214). */
+  pedalUncertain?: boolean;
+}): DrumSource {
+  const { choice, fallback, hasRhythmCues, armed, pedalUncertain = false } = input;
   if (choice !== "pedal") return { plays: choice, reason: "chosen" };
   if (!hasRhythmCues) return { plays: fallback, reason: "no-cues" };
+  if (!armed && pedalUncertain) return { plays: fallback, reason: "check-pedal", held: true };
   if (!armed) return { plays: fallback, reason: "not-armed" };
   return { plays: "pedal", reason: "pedal-ready" };
 }
@@ -60,12 +73,14 @@ export function cuesForDrums(cues: Cue[], choice: PartChoice, source: DrumSource
 
 /** The song's choices with the drums replaced by what really plays, for the mix and the mixer badges. */
 export function withResolvedDrums(choices: PartChoices, source: DrumSource): PartChoices {
-  return { ...choices, drums: source.plays };
+  // Held drums play nothing of the app's own: "pedal" is the choice that silences every drum track.
+  return { ...choices, drums: source.held ? "pedal" : source.plays };
 }
 
 /** The reason the pedal could not play, as a sentence for the toast and the chip's title. Empty when it plays or was not chosen. */
 export function fallbackReason(source: DrumSource, outputConnected: boolean): string {
   if (source.reason === "no-cues") return "this song has no automatic RC-10R drums";
+  if (source.reason === "check-pedal") return "the RC-10R lost its MIDI while playing and may still be playing";
   if (source.reason !== "not-armed") return "";
   return outputConnected ? "Send cues off" : "output disconnected";
 }
@@ -88,5 +103,8 @@ export function drumsChip(choice: PartChoice, source: DrumSource, fallbackWhy: s
   const name = { pedal: "RC-10R", original: "Original", generated: "Generated", both: "Both" }[source.plays];
   if (choice !== "pedal") return { text: `Drums: ${name}`, tone: "neutral", title: "Open This song → What plays" };
   if (source.plays === "pedal") return { text: "Drums: RC-10R", tone: "ok", title: "The RC-10R plays the drums" };
+  if (source.held) {
+    return { text: "Drums: off until the RC-10R is silent", tone: "warn", title: `${name} drums stay off: ${fallbackWhy}. Say it is silent to use them.` };
+  }
   return { text: `Drums: ${name} (fallback)`, tone: "warn", title: `RC-10R not used: ${fallbackWhy}` };
 }

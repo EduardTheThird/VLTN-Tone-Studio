@@ -6,6 +6,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **RC-10R drums** stay off when the pedal loses its MIDI after its rhythm started. A pedal that got no Stop may still be playing, so a song that chose the pedal keeps its fallback drums silent, with **Drums: off until the RC-10R is silent** on its chip, until you press **The RC-10R is silent** or turn Send cues on again. The app never sends the pedal a blind Stop, since one toggle could start it instead.
 - **Download cue sheet for the bench** adds a list of what the sheet leaves out (trigger messages, unplaced section cues, malformed or capped messages, messages with no named pedal, and whether the song follows recorded beats), and the export note says it. Older Workbench builds ignore the list.
 - **Lost Main output** now also pauses the song when the saved device is still listed but can't be opened, or when it loses the outputs Main plays on, instead of moving the backing to the system default or onto outputs 1/2. The outputs on Main stay silent while the app changes Main's device, and stay silent if the change fails.
 - **Band sync** followers now see **Lost link · last seen** with the section the song was in when their phone stops hearing the performer's app for five seconds, or the connection drops. The words stay at that moment instead of running on, and follow again as soon as the app is heard. When you stop band sync, the song's words leave the followers' screens.

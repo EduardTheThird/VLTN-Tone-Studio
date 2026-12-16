@@ -17,6 +17,7 @@ import { MidiClickSettingsView, useMidiClick } from "./MidiClickSettings";
 import { parseSeconds } from "./format";
 import { BeatIndicator } from "./BeatIndicator";
 import { HelpNote } from "@/components/ui/help-note";
+import { PedalSilentCheck } from "./PedalSilentCheck";
 import { useMyRigMode } from "@/state/my-rig-mode";
 
 const field = "rounded border border-seam bg-transparent p-2";
@@ -514,6 +515,7 @@ export function PerformanceTransport({
       )}
       {queued && library.notice === "Playlist finished." && <p role="status">Playlist finished.</p>}
       <SongPreparationStatus session={session} />
+      <PedalSilentCheck playing={playing} />
       {rhythmRestart && <p role="status">RC-10R needs a restart to align its drums. Play from beginning.</p>}
       {(rhythmRestart || !source) && (
         <div className="flex flex-wrap items-center gap-3">

@@ -9,6 +9,7 @@ import { generatedTrackKeysIn, songAudioId } from "@/song/analysis/song-analysis
 import { setSongPlaying } from "@/song/performance/playing-state";
 import { useTheme } from "@/state/theme";
 import { fallbackReason, settledArmed } from "@/song/band/drum-source";
+import { usePedalDrumsCheck } from "@/song/performance/pedal-drums-check";
 import { showToast } from "@/app/notify";
 import { useChordAnalysis } from "../PerformanceAnalysis";
 import { buildViewHost } from "../remote-view";
@@ -33,7 +34,7 @@ export function usePerformanceSession({ song, values, mix, cues, stage, setStage
   const { bluetooth, midiConfig, library, queued, options, tempoOnStart, tempoChannel, clockGrid, beforeSong, rigTempo, grid, source, stems, tracks, key } =
     song;
   const { bpm, beats, sectionList, leadIn, shift, capo, harmony, bass, metronome, setMetronome, changeTempo } = values;
-  const { parsed, sessionCues, timecode, setHeldArmed, drums, drumsFellBack } = cues;
+  const { parsed, sessionCues, timecode, setHeldArmed, setHeldUncertain, drums, drumsFellBack } = cues;
   const [session] = useState(
     () =>
       new PerformanceSession({
@@ -71,9 +72,21 @@ export function usePerformanceSession({ song, values, mix, cues, stage, setStage
   const outputConnected = useSession(session, (s) => selectOutput(s)?.state === "connected");
   const outputName = useSession(session, (s) => selectOutput(s)?.name || "MIDI output");
   useEffect(() => setHeldArmed((held) => settledArmed(held, armed, playing)), [armed, playing]);
+  const pedalUncertain = usePedalDrumsCheck((s) => s.since !== null);
+  useEffect(() => setHeldUncertain((held) => settledArmed(held, pedalUncertain, playing)), [pedalUncertain, playing]);
   // A fallback is announced once per song start.
   useEffect(() => {
-    if (!playing || !drumsFellBack || drums.reason !== "not-armed") return;
+    if (!playing || !drumsFellBack) return;
+    if (drums.reason === "check-pedal") {
+      showToast({
+        tone: "info",
+        title: "Fallback drums off",
+        body: "The RC-10R may still be playing. Say it is silent to use the fallback drums from the next Play.",
+        action: { label: "The RC-10R is silent", run: () => usePedalDrumsCheck.getState().clear() },
+      });
+      return;
+    }
+    if (drums.reason !== "not-armed") return;
     showToast({
       tone: "info",
       title: `RC-10R not reachable (${fallbackReason(drums, outputConnected)})`,

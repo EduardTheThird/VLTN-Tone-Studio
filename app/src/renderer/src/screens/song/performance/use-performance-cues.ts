@@ -8,6 +8,7 @@ import { readOptions, readSettings } from "@/song/performance/settings";
 import { currentRhythmAutomation } from "@/song/performance/rhythm-automation";
 import { cuesForDrums, isFallback, resolveDrums, withResolvedDrums } from "@/song/band/drum-source";
 import { hasPedalRhythm } from "@/song/performance/rhythm-runtime";
+import { usePedalDrumsCheck } from "@/song/performance/pedal-drums-check";
 import { partKeysOf, pedalFallbackOf } from "@/song/band/part-choice";
 import type { PerformanceSong } from "./use-performance-song";
 import type { SongValues } from "./use-song-values";
@@ -65,9 +66,12 @@ export function usePerformanceCues(song: PerformanceSong, values: SongValues, { 
   const hasRhythmCues = hasPedalRhythm(parsed.cues);
   const drumKeys = partKeysOf(tracks, stems);
   const drumFallback = pedalFallbackOf(partChoice, drumKeys.drums?.generated !== undefined);
+  // Spec 214: after the pedal lost its MIDI mid-song it may still be playing, so its fallback stays off until the performer says it is silent.
+  // Held like the armed state, so the drums never switch mid-song (see use-performance-session).
+  const [pedalUncertain, setHeldUncertain] = useState(() => usePedalDrumsCheck.getState().since !== null);
   const drums = useMemo(
-    () => resolveDrums({ choice: partChoice.drums, fallback: drumFallback, hasRhythmCues, armed: heldArmed }),
-    [partChoice.drums, drumFallback, hasRhythmCues, heldArmed],
+    () => resolveDrums({ choice: partChoice.drums, fallback: drumFallback, hasRhythmCues, armed: heldArmed, pedalUncertain }),
+    [partChoice.drums, drumFallback, hasRhythmCues, heldArmed, pedalUncertain],
   );
   const drumsFellBack = isFallback(partChoice.drums, drums);
   // A song on its fallback drums does not send its RC-10R rhythm cues, or the pedal would start its rhythm over the fallback.
@@ -78,7 +82,7 @@ export function usePerformanceCues(song: PerformanceSong, values: SongValues, { 
   );
   // The choices with the drums replaced by what really plays, for the mix, the mixer's badges and the Band status line.
   const playingChoices = useMemo(() => withResolvedDrums(partChoice, drums), [partChoice, drums]);
-  return { parsed, setHeldArmed, hasRhythmCues, drums, drumsFellBack, sessionCues, timecode, playingChoices };
+  return { parsed, setHeldArmed, setHeldUncertain, hasRhythmCues, drums, drumsFellBack, sessionCues, timecode, playingChoices };
 }
 
 export type PerformanceCues = ReturnType<typeof usePerformanceCues>;

@@ -2,12 +2,13 @@ import { stageOperationActive } from "@/state/stage-operation";
 import { type Cue, expandSectionCues, type MidiTrigger } from "@/song/performance/chart";
 import { midiNow, type SchedulerDegraded } from "@/song/performance/midi-scheduler-client";
 import { configuredPedals, usePedalLibrary } from "@/song/performance/pedal-library";
-import { hasPedalRhythm } from "./rhythm-runtime";
+import { canStartRhythm, hasPedalRhythm } from "./rhythm-runtime";
 import { TriggerPulses } from "./trigger-pulse";
 import { orderForPedal } from "@/song/performance/midi-pedal-order";
 import type { Section } from "@/song/performance/sections";
 import { useMidiDiagnostics } from "@/song/performance/midi-diagnostics";
 import { useMidiConfiguration } from "@/song/performance/midi-configuration";
+import { usePedalDrumsCheck } from "@/song/performance/pedal-drums-check";
 import {
   BLUETOOTH_PORT_ID,
   type MidiOutput,
@@ -26,6 +27,9 @@ import {
 const rc10rPulses = new TriggerPulses();
 
 /** MIDI output: arming, sending, panic, the song's triggers and opening system MIDI. */
+/** How far ahead of a cue its message may already have gone out (s). */
+const RHYTHM_SENT_AHEAD_S = 0.5;
+
 export class SessionOutput {
   constructor(private readonly core: SessionCore) {}
 
@@ -101,11 +105,17 @@ export class SessionOutput {
     if (value && this.core.state.rehearsal) return;
     if (this.core.playPending && this.core.state.preparing) this.core.pause();
     const wasPlaying = this.core.state.playing && hasPedalRhythm(this.core.state.cues);
+    // Before the first rhythm cue the pedal was never started. The scheduler sends ahead, so a cue just ahead counts as sent.
+    const pedalStarted = wasPlaying && !canStartRhythm(this.core.state.cues, (this.core.state.player?.position ?? 0) + RHYTHM_SENT_AHEAD_S);
     this.core.set({ armedOutput: value ? (this.core.output ?? null) : null, armedByPreference: false });
     if (wasPlaying) {
       this.core.pause();
       this.core.set({ rhythmRestart: true });
+      // Disarmed before the pause, so no Stop reached the pedal: its drums may still be playing (spec 214).
+      if (!value && pedalStarted) usePedalDrumsCheck.getState().mark();
     }
+    // Cues drive the pedal again, so the next Play starts or stops it on purpose.
+    if (value && this.core.armed) usePedalDrumsCheck.getState().clear();
   };
 
   /** The Send cues choice: arms or disarms, and remembers it for the selected output so later songs and sessions follow. */
