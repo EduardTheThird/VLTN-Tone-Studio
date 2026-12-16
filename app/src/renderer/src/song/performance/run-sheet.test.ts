@@ -79,3 +79,12 @@ describe("run drafts", () => {
     expect(loadRunDraft("k")).toBeNull();
   });
 });
+
+describe("audio that stopped (spec 213)", () => {
+  it("fails the run and names the song", () => {
+    const data = log([at("start"), ...song(1), at("song", { song: "S000002" }), at("play"), at("audio-stopped"), at("stop")]);
+    const verdict = runVerdict(data, input());
+    expect(verdict.result).toBe("fail");
+    expect(verdict.reasons.join(" ")).toContain("the audio stopped");
+  });
+});

@@ -102,9 +102,11 @@ describe("the running show log", () => {
     store.setState({ mainLost: "Speakers" });
     store.setState({ mainLost: null, slept: {} });
     store.setState({ reconnected: {}, playing: false });
+    store.setState({ slept: null });
+    store.setState({ slept: { cause: "audio" } });
     stop();
     store.setState({ playing: true });
-    expect(kinds()).toEqual(["play", "armed", "main-lost", "main-back", "slept", "stop", "reconnected"]);
+    expect(kinds()).toEqual(["play", "armed", "main-lost", "main-back", "slept", "stop", "reconnected", "audio-stopped"]);
     expect(JSON.stringify(showLogData())).not.toContain("Speakers");
   });
 

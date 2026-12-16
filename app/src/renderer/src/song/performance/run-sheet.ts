@@ -49,6 +49,7 @@ export interface RunVerdict {
 const FAULT: Partial<Record<ShowEvent["kind"], (e: ShowEvent) => string>> = {
   "main-lost": () => "Main output lost",
   slept: () => "the computer slept",
+  "audio-stopped": () => "the audio stopped",
   "midi-dropped": (e) => `${e.count ?? 1} late MIDI ${(e.count ?? 1) === 1 ? "command" : "commands"} not sent`,
   "midi-fault": (e) => `${e.count ?? 1} MIDI ${(e.count ?? 1) === 1 ? "send" : "sends"} failed`,
   gap: (e) => `${e.count ?? 0} events not recorded`,
