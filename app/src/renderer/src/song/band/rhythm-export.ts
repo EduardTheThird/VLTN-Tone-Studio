@@ -2,11 +2,11 @@
 import { rhythmTempo } from "../performance/rhythm-tempo";
 import type { SectionPlan } from "./arrangement";
 import type { BeatGrid } from "./beat-grid";
-import { DRUM_PITCHES, PERCUSSION_PITCHES, type NoteEvent } from "./note";
+import { DRUM_PITCHES, LOW_TOM, MID_TOM, PERCUSSION_PITCHES, type NoteEvent } from "./note";
 import { barSpans, beatSpan } from "./timing";
 import type { Section } from "../performance/sections";
 import { encodeDrumSmf, EXPORT_PPQ, type SmfTickNote } from "../performance/smf";
-import { encodeRhythmBank, rhythmBankName, RHYTHM_BANK_MAX_NOTES, type RhythmBankPattern } from "./rhythm-bank";
+import { encodeRhythmBank, rhythmBankName, RHYTHM_BANK_MAX_NOTES, RHYTHM_BANK_PPQ, type RhythmBankPattern } from "./rhythm-bank";
 
 export const RHYTHM_ROLES = ["intro", "pattern1", "fill1", "pattern2", "fill2", "ending"] as const;
 export type RhythmRole = (typeof RHYTHM_ROLES)[number];
@@ -253,6 +253,34 @@ export function assembleRhythm(snapshot: RhythmSnapshot, setup: RhythmSetup) {
   return { parts, notes, endTick, quarterBpm: rhythmTempo(setup.bpm, setup.meter === "6/8").quarterBpm, warnings: parts.flatMap((part) => part.warnings) };
 }
 
+/**
+ * What the native file changes from the notes the preview plays, as far as the format shows (spec 258). The pedal's own kit and
+ * response are not known here, so nothing is said about how a hit sounds there; the pedal result stays untested.
+ */
+export function pedalDifferences(result: Pick<ReturnType<typeof assembleRhythm>, "notes" | "quarterBpm">): string[] {
+  const lines: string[] = [];
+  const bpm = Math.round(result.quarterBpm);
+  if (bpm !== result.quarterBpm)
+    lines.push(`The pedal file stores a whole tempo, so it plays at ${bpm} quarter-note BPM in place of ${Number(result.quarterBpm.toFixed(2))}.`);
+  const step = EXPORT_PPQ / RHYTHM_BANK_PPQ;
+  const moved = result.notes.filter((note) => note.tick % step !== 0);
+  if (moved.length) {
+    const ms = (Math.max(...moved.map((note) => note.tick % step)) / EXPORT_PPQ) * (60_000 / result.quarterBpm);
+    lines.push(`${moved.length === 1 ? "1 hit moves" : `${moved.length} hits move`} up to ${ms < 1 ? "under 1" : Math.round(ms)} ms earlier, onto the pedal file's grid of ${RHYTHM_BANK_PPQ} steps a beat.`);
+  }
+  const seen = new Set<string>();
+  let stacked = 0;
+  for (const note of result.notes) {
+    const key = `${note.pitch}:${Math.floor(note.tick / step)}`;
+    if (seen.has(key)) stacked++;
+    seen.add(key);
+  }
+  if (stacked) lines.push(`${stacked === 1 ? "1 hit lands" : `${stacked} hits land`} on the same step as another hit of the same drum, so the pedal may play them once.`);
+  const pitches = new Set(result.notes.map((note) => note.pitch));
+  if (pitches.has(LOW_TOM) && pitches.has(MID_TOM)) lines.push("The low and mid toms both play here, and the pedal may play them as the same tom.");
+  return lines;
+}
+
 /** The native pattern carries the same notes and section assignments as the MIDI export. */
 export function rhythmBankPattern(snapshot: RhythmSnapshot, setup: RhythmSetup): RhythmBankPattern {
   const result = assembleRhythm(snapshot, setup);
@@ -315,11 +343,13 @@ export function rhythmExportFiles(snapshot: RhythmSnapshot, setup: RhythmSetup):
     "4. Select the User rhythm on the pedal, assign it to the desired phrase memory and save that memory.",
     "5. Listen to each part, both repeating patterns, the fills and the ending. Reload the memory to check it was saved.",
     "",
-    "The pedal plays its own drum kit. VLTN samples and tone effects are not included. Notes 45 and 47 may play the same low tom.",
+    "The pedal plays its own drum kit. VLTN samples and tone effects are not included.",
     "This is a set of reusable parts, not automatic playback of the song's full arrangement.",
     "MIDI alternative: File > Open MIDI File opens the .mid file, but then assign the six ranges manually using the table above.",
     ...(setup.meter === "6/8" ? ["6/8 uses two dotted-quarter pulses per bar. Verify this meter in your converter before transferring."] : []),
     ...result.warnings.map((warning) => `Note: ${warning}`),
+    ...pedalDifferences(result).map((line) => `On the pedal: ${line}`),
+    "Heard on the pedal: untested. Listen to each part on the pedal before the show.",
     "",
   ].join("\n");
   return [
