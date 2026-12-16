@@ -47,6 +47,11 @@ export const songApi: SongHostApi = {
     ipcRenderer.on("song:systemResume", listener);
     return () => ipcRenderer.removeListener("song:systemResume", listener);
   },
+  onSystemSuspend(callback) {
+    const listener = () => callback();
+    ipcRenderer.on("song:systemSuspend", listener);
+    return () => ipcRenderer.removeListener("song:systemSuspend", listener);
+  },
   onModelProgress: (cb) => {
     const handler = (_e: IpcRendererEvent, p: ModelProgress) => cb(p);
     ipcRenderer.on("song:modelProgress", handler);

@@ -12,7 +12,7 @@ Performance → Setup → **Rehearse a failure**. Start the drill (it can't star
 | --- | --- |
 | Lose the Main output | Playback pauses. A banner names the output and offers **Continue on …** the output that stands in for it. |
 | Lose the MIDI output | Cues disarm and MIDI health records the fault. After 3 seconds the output comes back and re-arms if Send cues is on. |
-| Sleep and wake | MIDI is reopened as after a real wake. An armed output re-arms, or the status says to arm it again. |
+| Sleep and wake | A playing song pauses and waits for you, with Send cues off, until you choose Continue, Back to the top or Stay paused. A stopped song only reopens MIDI: an armed output re-arms, or the status says to arm it again. |
 | Drop late MIDI | The stage strip says MIDI degraded, with 3 late commands dropped. |
 
 End the drill before the set.

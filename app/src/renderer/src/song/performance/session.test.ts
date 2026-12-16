@@ -63,6 +63,8 @@ const mocks = vi.hoisted(() => ({
   sends: [] as ((message: { bytes: number[]; due: number; label: string }) => void)[],
   /** The callback the session gave the host for system resume */
   resume: null as null | (() => void),
+  /** The callback the session gave the host for system suspend */
+  suspend: null as null | (() => void),
   library: {
     playlistPlaying: false,
     queue: [] as string[],
@@ -134,6 +136,12 @@ vi.mock("@/host", () => ({
       onSystemResume: (cb: () => void) => {
         mocks.resume = cb;
         return () => {};
+      },
+      onSystemSuspend: (cb: () => void) => {
+        mocks.suspend = cb;
+        return () => {
+          mocks.suspend = null;
+        };
       },
     },
   },
@@ -373,6 +381,7 @@ beforeEach(() => {
   mocks.faults.length = 0;
   mocks.sends.length = 0;
   mocks.resume = null;
+  mocks.suspend = null;
   mocks.library.playlistPlaying = false;
   mocks.library.queue = [];
   mocks.rate = 1;
@@ -495,6 +504,81 @@ it("pauses when the Main output is lost mid-song, and carries on on the fallback
   unload();
   session.dispose();
   expect(mainLost.listeners.size).toBe(before);
+});
+
+describe("sleep (spec 217)", () => {
+  it("pauses a playing song before the computer sleeps, and the wake leaves it paused with cues off", async () => {
+    useMidiConfiguration.setState({ sendCues: { on: true, outputId: "usb" } });
+    const { session, access } = armedSession();
+    await session.play();
+    expect(session.state.playing).toBe(true);
+    mocks.position = 42;
+    mocks.suspend?.();
+    expect(session.state.playing).toBe(false);
+    expect(selectArmed(session.state)).toBe(false);
+    expect(session.state.slept).toEqual({ position: 42, cuesWereOn: true, pedalDrums: false });
+    // The wake finds the same port: the remembered Send cues does not arm it again while the sleep notice stands.
+    const back = output();
+    const fresh = Object.assign(new EventTarget(), { outputs: new Map([["usb", back]]), inputs: new Map() }) as unknown as MIDIAccess;
+    vi.stubGlobal("navigator", { requestMIDIAccess: vi.fn(async () => fresh) });
+    mocks.resume?.();
+    await vi.waitFor(() => expect(session.state.access).toBe(fresh));
+    expect(access).not.toBe(fresh);
+    expect(session.state.playing).toBe(false);
+    expect(selectArmed(session.state)).toBe(false);
+    expect(session.state.midiStatus).toBe("MIDI output back after sleep. Send cues stays off until you turn it on.");
+    expect(back.send).not.toHaveBeenCalled();
+    session.continueAfterSleep();
+    expect(session.state.slept).toBeNull();
+    await vi.waitFor(() => expect(session.state.playing).toBe(true));
+    expect(selectArmed(session.state)).toBe(false);
+  });
+
+  it("does nothing to a song that is stopped", () => {
+    const { session } = armedSession();
+    mocks.suspend?.();
+    expect(session.state.slept).toBeNull();
+    expect(selectArmed(session.state)).toBe(true);
+  });
+
+  it("treats a timer that fires far too late as a sleep, when no sleep notice came", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      const { session } = armedSession();
+      await session.play();
+      vi.advanceTimersByTime(3000);
+      expect(session.state.slept).toBeNull();
+      vi.setSystemTime(Date.now() + 60_000);
+      vi.advanceTimersByTime(1000);
+      expect(session.state.playing).toBe(false);
+      expect(session.state.slept).not.toBeNull();
+      session.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("goes back to the top, stopped, or stays paused", async () => {
+    const { session } = armedSession();
+    await session.play();
+    mocks.position = 30;
+    mocks.suspend?.();
+    await session.restartAfterSleep();
+    expect(session.state.slept).toBeNull();
+    expect(session.state.playing).toBe(false);
+    await session.play();
+    mocks.suspend?.();
+    session.dismissSleep();
+    expect(session.state.slept).toBeNull();
+    expect(session.state.playing).toBe(false);
+  });
+
+  it("stops listening for sleep when disposed", () => {
+    const { session } = armedSession();
+    expect(mocks.suspend).toBeTypeOf("function");
+    session.dispose();
+    expect(mocks.suspend).toBeNull();
+  });
 });
 
 it("stages drill faults through the real handling, and only in drill mode", async () => {

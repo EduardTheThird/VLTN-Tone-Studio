@@ -15,6 +15,7 @@ import {
   portIsDead,
   REARMED_STATUS,
   RECONNECTED_STATUS,
+  SLEPT_STATUS,
   type SessionCore,
   type SessionState,
 } from "./session-core";
@@ -126,7 +127,8 @@ export class SessionOutput {
 
   /** Arms the selected output when the preference is on for it and it is connected. Returns whether it armed. */
   armRemembered(): boolean {
-    if (this.core.state.rehearsal) return false;
+    // After a sleep that paused a song, cues stay off until the performer turns them on (spec 217).
+    if (this.core.state.rehearsal || this.core.state.slept) return false;
     const output = this.core.output;
     if (!output || output.state !== "connected" || !this.rememberedFor(this.core.state.portId)) return false;
     this.core.set({ armedOutput: output, armedByPreference: true });
@@ -291,6 +293,7 @@ export class SessionOutput {
         ? `USB / system MIDI ready: ${connectedOutputs.map((p) => p.name || p.id).join(", ")}. Select an output and enable Send cues.`
         : "USB / system MIDI is enabled, but no outputs are available. Connect the pedal and close other MIDI apps, then try again.";
       if (wasArmed && remembered) midiStatus = RECONNECTED_STATUS;
+      else if (this.core.state.slept?.cuesWereOn && remembered) midiStatus = SLEPT_STATUS;
       else if (wasArmed) useMidiDiagnostics.getState().fault("System MIDI output disconnected. Cues disarmed.");
       this.core.batch(() => {
         this.core.set({ access: next, midiStatus });

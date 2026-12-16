@@ -27,6 +27,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Fixed
 
+- Waking the computer never starts playback. A song that was playing pauses before the computer sleeps (or as soon as it wakes, when the system gave no notice), Send cues stays off, and a notice offers **Continue from** the paused time, **Back to the top** or **Stay paused**. A song whose drums come from the RC-10R offers only the top. The drill's **Sleep and wake** does the same.
 - The show-day drill says what Panic really does (playback pauses and Send cues turns off; a pedal keeps any command it already received) and that a Bluetooth pedal re-arms by itself on reconnect when Send cues is remembered for it. The RC-10R card says a confirmed transfer is one you marked, not one the app heard.
 - In stage mode, **Pause** needs a 0.6 s hold or a second press while a song plays, like **Stop playback**. A single brush used to pause the song, which runs the same stop as Stop: stop cues go out, a join is cancelled and pedal drums need a restart.
 - The **Mackie Onyx8** mixer steps no longer tell you to turn the click strip up and switch off its L-R assign. The Onyx8 has level knobs and no L-R assign switch, and its Mon send is pre-fader, so the steps now keep the click strip's level knob fully down and unmuted with its Mon send up, warn that a USB switch replaces that strip's own input, and say that the Main USB switch records the mix on USB 7/8. Check this on your desk before trusting it.

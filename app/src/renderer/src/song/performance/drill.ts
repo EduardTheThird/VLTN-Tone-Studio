@@ -10,7 +10,10 @@ export type DrillFault = (typeof DRILL_FAULTS)[number];
 export const DRILL_LABELS: Record<DrillFault, { label: string; expect: string }> = {
   main: { label: "Lose the Main output", expect: "Playback pauses and offers to continue on the fallback output." },
   midi: { label: "Lose the MIDI output", expect: "Cues disarm with a fault; after 3 s the output returns and re-arms if Send cues is on." },
-  sleep: { label: "Sleep and wake", expect: "MIDI is reopened as after a real wake; an armed output re-arms or says to reconnect." },
+  sleep: {
+    label: "Sleep and wake",
+    expect: "A playing song pauses and waits for you with cues off; a stopped one only reopens MIDI, and an armed output re-arms or says to reconnect.",
+  },
   late: { label: "Drop late MIDI", expect: "The stage strip shows MIDI degraded with 3 late commands dropped." },
 };
 
