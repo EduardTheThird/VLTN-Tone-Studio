@@ -20,7 +20,7 @@ export function FollowerView({ client, state }: { client: FollowerClient; state:
   const [chords, setChords] = useState(true);
   const model = state.model;
   const clock = state.clock;
-  const index = useLineIndex(client, model, clock);
+  const index = useLineIndex(client, model, clock, state.lost?.at ?? null);
   const blank = !model || audienceBlank(model, clock);
   return (
     <main className="follower">
@@ -31,6 +31,11 @@ export function FollowerView({ client, state }: { client: FollowerClient; state:
           {!state.synced && state.phase === "live" ? " Syncing clock…" : ""}
         </span>
       </header>
+      {state.lost && model && (
+        <p role="alert" className="follower-lost">
+          Lost link · last seen {lastSeen(model, index)}
+        </p>
+      )}
       <section className="follower-stage" aria-label="Song">
         {blank || !model ? (
           <p className="follower-blank">{model ? "" : "Waiting for the performer's song."}</p>
@@ -81,11 +86,28 @@ function Transport({ client }: { client: FollowerClient }) {
   );
 }
 
-/** The line on screen, read from the performer's clock once per frame. Only a change of line re-renders the page. */
-function useLineIndex(client: FollowerClient, model: AudienceModel | null, clock: AudienceClock | null): number {
+/** Where the song was when the link was lost: the section heading at or before the line, or the song's title. */
+export function lastSeen(model: AudienceModel, index: number): string {
+  for (let i = Math.min(index, model.lines.length - 1); i >= 0; i--) {
+    const heading = model.lines[i].heading;
+    if (heading) return heading;
+  }
+  return model.title || "the start of the song";
+}
+
+/**
+ * The line on screen, read from the performer's clock once per frame. Only a change of line re-renders the page. While the link is
+ * lost (`frozenAt`), the line stays where the song was when the app was last heard, so the page never shows a guess as if it followed.
+ */
+function useLineIndex(client: FollowerClient, model: AudienceModel | null, clock: AudienceClock | null, frozenAt: number | null): number {
   const [index, setIndex] = useState(-1);
   useEffect(() => {
     if (!model) return;
+    if (frozenAt !== null) {
+      const held = audienceIndex(model, clock, frozenAt);
+      setIndex((current) => (current === held ? current : held));
+      return;
+    }
     let frame = 0;
     const tick = () => {
       const next = audienceIndex(model, clock, client.leaderNow());
@@ -94,7 +116,7 @@ function useLineIndex(client: FollowerClient, model: AudienceModel | null, clock
     };
     tick();
     return () => cancelAnimationFrame(frame);
-  }, [client, model, clock]);
+  }, [client, model, clock, frozenAt]);
   return index;
 }
 

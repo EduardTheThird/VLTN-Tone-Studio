@@ -11,7 +11,13 @@ export const SESSION_KEY = "vltn.band.session.v1";
 /** The first pings come quickly, so the clock is known soon after sign-in; then they slow down to keep it right. */
 const FAST_PINGS = 8;
 const FAST_PING_MS = 200;
-const SLOW_PING_MS = 10_000;
+/** After the first pings, one every two seconds: enough to keep the clock right and to notice a link that went quiet (spec 235). */
+const SLOW_PING_MS = 2000;
+/**
+ * Nothing from the performer's app for this long, while the page thinks it is live, means the link is lost even if the socket never
+ * closed, as on a Wi-Fi network that stopped passing traffic. The page then stops moving the lyrics on its own guess.
+ */
+export const LOST_AFTER_MS = 5000;
 
 /** The delay before retry number `attempt` (from 0): half a second, doubling, and never more than eight seconds. */
 export function reconnectDelay(attempt: number): number {
@@ -32,6 +38,11 @@ export interface FollowerState {
   synced: boolean;
   /** The last sign-in refusal, when there was one. */
   refusal: RefusalReason | null;
+  /**
+   * The link went quiet or dropped while a song was showing (spec 235): the performer's clock as it was when the page last heard from
+   * the app. The lyrics stay at that moment, and are labelled, until the app is heard again. Null while the link is fine.
+   */
+  lost: { at: number } | null;
 }
 
 /** The part of a WebSocket the client uses. The page wraps the browser's socket in this; the tests use a fake. */
@@ -92,6 +103,7 @@ export class FollowerClient {
     controlAllowed: false,
     synced: false,
     refusal: null,
+    lost: null,
   };
   private stopped = false;
   /** The PIN typed on the page, sent with the next connection, then forgotten. */
@@ -104,6 +116,8 @@ export class FollowerClient {
   private pings = 0;
   private samples: PingSample[] = [];
   private offset = 0;
+  /** This device's time when the app was last heard from. */
+  private lastHeard = 0;
 
   constructor(private options: FollowerClientOptions) {}
 
@@ -180,6 +194,7 @@ export class FollowerClient {
   private receive(text: string): void {
     const message = parseServerMessage(text);
     if (!message) return;
+    this.heard();
     switch (message.type) {
       case "hello":
         return this.welcome(message.protocol, message.token, message.controlAllowed);
@@ -226,7 +241,7 @@ export class FollowerClient {
     this.retries = 0;
     this.pings = 0;
     this.samples = [];
-    this.setState({ phase: "live", message: "Following the performer.", controlAllowed, refusal: null });
+    this.setState({ phase: "live", message: "Following the performer.", controlAllowed, refusal: null, lost: null });
     this.ping();
   }
 
@@ -242,11 +257,12 @@ export class FollowerClient {
     if (reason === "pin-changed") {
       this.options.tokens.clear();
       this.clearTimers();
-      this.setState({ phase: "pin", message: "The PIN was changed. Enter the new PIN.", refusal: null, synced: false });
+      this.setState({ phase: "pin", message: "The PIN was changed. Enter the new PIN.", refusal: null, synced: false, model: null, clock: null, lost: null });
       return;
     }
     // The sync stopped: the server is gone, so this page waits and tries again. Its session is revoked, so it will ask for the PIN then.
-    this.setState({ phase: "reconnecting", message: "Band sync has stopped. Waiting for it to start again.", synced: false });
+    // The performer ended the session, so the song's words leave this screen with it.
+    this.setState({ phase: "reconnecting", message: "Band sync has stopped. Waiting for it to start again.", synced: false, model: null, clock: null, lost: null });
   }
 
   private closed(socket: SocketLike): void {
@@ -259,7 +275,7 @@ export class FollowerClient {
       return;
     }
     this.clearPings();
-    this.setState({ phase: "reconnecting", message: "Connection lost. Reconnecting…", synced: false });
+    this.setState({ phase: "reconnecting", message: "Connection lost. Reconnecting…", synced: false, lost: this.state.lost ?? this.lostNow() });
     this.retryTimer = this.options.setTimer(() => {
       this.retryTimer = null;
       this.retries += 1;
@@ -267,7 +283,21 @@ export class FollowerClient {
     }, reconnectDelay(this.retries));
   }
 
+  /** Where the song was when the app was last heard from, when there is a song to hold still. */
+  private lostNow(): { at: number } | null {
+    return this.state.model ? { at: this.lastHeard + this.offset } : null;
+  }
+
+  private heard(): void {
+    this.lastHeard = this.options.now();
+    if (this.state.lost && this.state.phase === "live") this.setState({ lost: null, message: "Following the performer." });
+  }
+
   private ping(): void {
+    if (this.state.phase === "live" && !this.state.lost && this.options.now() - this.lastHeard > LOST_AFTER_MS) {
+      const lost = this.lostNow();
+      if (lost) this.setState({ lost, message: "Lost the link to the performer. Waiting for it to come back." });
+    }
     this.send({ type: "ping", seq: this.pings, t0: this.options.now() });
     this.pings += 1;
     this.pingTimer = this.options.setTimer(() => this.ping(), this.pings < FAST_PINGS ? FAST_PING_MS : SLOW_PING_MS);

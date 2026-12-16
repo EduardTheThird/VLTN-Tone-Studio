@@ -30,6 +30,17 @@ body,
   color: rgb(255 255 255 / 0.6);
 }
 
+/* The link to the performer is lost (spec 235): the lyrics below are held where the song was, so say so plainly. */
+.follower-lost {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgb(245 158 11 / 0.2);
+  color: rgb(253 230 138);
+  font-size: 16px;
+  font-weight: 600;
+}
+
 .follower-title {
   font-weight: 600;
   color: #fff;

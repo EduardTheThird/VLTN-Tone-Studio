@@ -297,6 +297,7 @@ Band sync lets bandmates follow on phones or tablets. It is off until you start 
 - Bandmates open the address or scan the QR code, then type the six-digit PIN.
 - **Allow followers to play, pause and stop** is off by default. **Stop band sync** disconnects everyone.
 - The traffic is not encrypted. Use it on a network you trust.
+- If a follower's phone stops hearing your app for five seconds (a locked phone, a weak access point), its screen shows **Lost link · last seen** and the section, and the words stay there until the link is back. Stopping band sync clears the song from every follower's screen.
 
 ## Bluetooth
 
