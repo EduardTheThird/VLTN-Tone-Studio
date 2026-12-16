@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, FilePlus, RefreshCw } from "lucide-react";
 import { snapToneLabel } from "@shared/devices";
 import type { ToneRecord } from "@shared/host/tones";
@@ -28,6 +28,13 @@ import { requestPresetSwitch } from "@/app/preset-switch";
 import { notifyError, showToast } from "@/app/notify";
 import { irSlotLabel, openLinkChoice, openRename, openSheet, readSlots, unlink, useTones } from "./store";
 import { buildUsage, type PresetRef } from "./usage";
+import { buildSongUsage, songUsageText, type SongUsage } from "./song-usage";
+import { useSongLibrary } from "@/song/library";
+import { savedSongSettings } from "@/song/performance/settings";
+import { useMidiConfiguration } from "@/song/performance/midi-configuration";
+
+/** Which saved songs recall each preset (spec 243), or null until the library has been read. */
+const SongUsageContext = createContext<SongUsage | null>(null);
 import { ToneImage } from "./ToneImage";
 import { NamSlots } from "./NamSlots";
 
@@ -80,6 +87,23 @@ export function SlotPanel({ onAddNam }: { onAddNam: (file: OpenFile) => void }) 
     return buildUsage(list);
   }, [usage, preset]);
 
+  // The songs that recall each preset, read from the song library on this computer once it has been read (spec 243).
+  const songs = useSongLibrary((s) => s.index.songs);
+  const macros = useMidiConfiguration((s) => s.macros);
+  const [songsRead, setSongsRead] = useState(() => songs.length > 0);
+  useEffect(() => {
+    if (songsRead || !host.song?.library) return;
+    const library = useSongLibrary.getState();
+    if (library.index.songs.length) setSongsRead(true);
+    else if (!library.busy) void library.refresh().then(() => setSongsRead(true));
+  }, [songsRead]);
+  const songUsage = useMemo(
+    () => (songsRead || songs.length
+      ? buildSongUsage(songs.map((song) => ({ id: song.id, title: song.title, settings: savedSongSettings(song.id, song.settings) })), profile.key, macros)
+      : null),
+    [songsRead, songs, profile.key, macros],
+  );
+
   // Slot numbers mean something only on the pedal model the link was made on.
   const links = useMemo(() => {
     const snap = new Map<number, ToneRecord>();
@@ -123,6 +147,7 @@ export function SlotPanel({ onAddNam }: { onAddNam: (file: OpenFile) => void }) 
   const driverProblem = !connected && error?.code === "not-found" && host.platform === "win32";
 
   return (
+    <SongUsageContext.Provider value={songUsage}>
     <aside aria-label={`On your ${pedal}`} className="glass mt-5 flex min-h-0 flex-col gap-3.5 overflow-auto rounded-xl px-4 pt-3.5 pb-4">
       <div className="-mb-1 flex items-center gap-2">
         <h2 className="text-[12px] font-semibold text-silkscreen-2">On your {pedal}</h2>
@@ -201,6 +226,7 @@ export function SlotPanel({ onAddNam }: { onAddNam: (file: OpenFile) => void }) 
         </section>
       )}
     </aside>
+    </SongUsageContext.Provider>
   );
 }
 
@@ -264,6 +290,8 @@ function SlotCell({
   const linkable = Object.values(records).filter((r) => (kind === "snaptone" ? r.format === "nam" : r.format === "ir"));
   const canRename = useDevice((s) => s.features.includes("renameToneSlots"));
   const busy = useDevice((s) => s.busy);
+  const songUsage = useContext(SongUsageContext);
+  const songsLine = songUsageText(usedIn, songUsage, (slot) => profile.slotLabel(slot));
 
   const onClick = () => {
     if (link) openSheet(link.tone_id);
@@ -287,6 +315,7 @@ function SlotCell({
           slot.kind === "unknown" ? "The pedal didn't say what this slot holds; writing to it replaces whatever is there" : null,
           link ? `Linked to ${link.title} on TONE3000${stale ? ` (the pedal now calls it ${slot.name})` : ""}` : null,
           usedIn.length ? `Used in ${usedIn.map((p) => `${profile.slotLabel(p.slot)} ${p.name}`).join(", ")}` : "Not used by any preset",
+          songsLine,
           note,
         ]
           .filter(Boolean)
