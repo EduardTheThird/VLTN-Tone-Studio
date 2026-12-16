@@ -1,4 +1,4 @@
-import type { BusName } from "@/song/audio/outputs";
+import { separateClickPair, type BusName, type OutputConfig } from "@/song/audio/outputs";
 import type { RigCard } from "./my-rig";
 import { rigToggle } from "./my-rig";
 import { RHYTHM_PEDAL_ID, type RhythmControls } from "./rhythm-automation";
@@ -110,6 +110,39 @@ export function lineCheckState(record: LineCheckRecord | null): { faults: boolea
 export interface LineCheckRecord {
   at: string;
   results: Record<string, LineCheckResult>;
+  /** The output setup the check was run on (spec 209). Older records have none. */
+  route?: LineCheckRoute;
+}
+
+/** The output setup a line check proves: the Main device and pair, and where the click goes. */
+export interface LineCheckRoute {
+  /** Compared to tell one setup from another */
+  key: string;
+  /** For the performer, e.g. "Main: Onyx8 1/2, click: Onyx8 3/4" */
+  text: string;
+}
+
+const pairText = ([left, right]: [number, number]) => `${left + 1}/${right + 1}`;
+
+/**
+ * The output setup of `config`, by device label (a device's ID can change between sessions, its name rarely does) and channel pairs.
+ * A line check proves only the setup it ran on: moving the click to another pair or device, or Main to another interface, needs a new one.
+ */
+export function lineCheckRoute(config: OutputConfig): LineCheckRoute {
+  const main = config.label.trim() || (config.deviceId ? "the saved device" : "System default");
+  const mainPair = pairText(config.buses.main.channels);
+  const clickPair = pairText(config.buses.click.channels);
+  const clickDevice = config.clickDevice ? config.clickDevice.label.trim() || "its own device" : null;
+  const click = clickDevice ? `${clickDevice} ${clickPair}` : separateClickPair(config) ? `${main} ${clickPair}` : "shared with Main";
+  return {
+    key: JSON.stringify([config.label.trim() || config.deviceId, config.buses.main.channels, clickDevice, config.buses.click.channels]),
+    text: `Main: ${main} ${mainPair}, click: ${click}`,
+  };
+}
+
+/** Whether the record was run on another output setup than `route`. A record from before routes were kept counts as unknown, not other. */
+export function lineCheckOtherRoute(record: LineCheckRecord | null, route: LineCheckRoute | undefined): boolean {
+  return !!record?.route && !!route && record.route.key !== route.key;
 }
 
 /** What to say about the last line check: when it ran and what failed, or that it has not run. */
@@ -133,11 +166,21 @@ export const LINE_CHECK_FRESH_MS = 12 * 60 * 60 * 1000;
  * What Verify for show says about the last line check. A private click (its own device or pair) is only private once the performer
  * marked the PA silent for it: the desk decides where a return goes, not the app. The click heard on the PA is an error.
  */
-export function lineCheckShowIssues(record: LineCheckRecord | null, now: number, privateClick: boolean): { errors: string[]; warnings: string[] } {
+export function lineCheckShowIssues(
+  record: LineCheckRecord | null,
+  now: number,
+  privateClick: boolean,
+  /** The output setup now. With it, a check run on another setup proves nothing for this one (spec 209). */
+  route?: LineCheckRoute,
+): { errors: string[]; warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
   const state = lineCheckState(record);
   if (!record || now - Date.parse(record.at) > LINE_CHECK_FRESH_MS) warnings.push("No line check in the last 12 hours. Run it from My rig at soundcheck.");
+  else if (lineCheckOtherRoute(record, route))
+    warnings.push(`The last line check was for other outputs (${record.route!.text}). The outputs are now ${route!.text}, so run it again in My rig.`);
+  else if (privateClick && route && !record.route && !state.clickOnPa)
+    warnings.push("The last line check doesn't say which outputs it tested, so the click is not confirmed absent from both Main outputs. Run it again in My rig.");
   else if (state.clickOnPa) errors.push("The last line check heard the click on the PA. Fix the desk so the click strip stays out of the main mix, then run it again.");
   else if (state.faults) warnings.push("The last line check had steps you did not hear. Fix them and run it again.");
   else if (privateClick && !state.clickIsolated) warnings.push("The line check has not confirmed that the click is absent from both Main outputs. Run Click on the PA in My rig.");
@@ -148,11 +191,13 @@ export function readLineCheck(storage: Storage | null): LineCheckRecord | null {
   try {
     const saved: unknown = JSON.parse(storage?.getItem(LINE_CHECK_KEY) || "null");
     if (!saved || typeof saved !== "object") return null;
-    const { at, results } = saved as Partial<LineCheckRecord>;
+    const { at, results, route } = saved as Partial<LineCheckRecord>;
     if (typeof at !== "string" || !results || typeof results !== "object") return null;
     const clean: Record<string, LineCheckResult> = {};
     for (const [id, value] of Object.entries(results)) if (value === "heard" || value === "missing") clean[id] = value;
-    return { at, results: clean };
+    const keptRoute = route && typeof route.key === "string" && typeof route.text === "string" && route.key.length <= 2000 && route.text.length <= 400
+      ? { key: route.key, text: route.text } : undefined;
+    return keptRoute ? { at, results: clean, route: keptRoute } : { at, results: clean };
   } catch {
     return null;
   }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CLICK_ISOLATION_STEP, lineCheckShowIssues, lineCheckState, lineCheckSteps, lineCheckSummary, readLineCheck, saveLineCheck, LINE_CHECK_KEY } from "./line-check";
+import { DEFAULT_OUTPUTS, type OutputConfig } from "@/song/audio/outputs";
+import {
+  CLICK_ISOLATION_STEP, lineCheckOtherRoute, lineCheckRoute, lineCheckShowIssues, lineCheckState, lineCheckSteps, lineCheckSummary, readLineCheck, saveLineCheck,
+  LINE_CHECK_KEY,
+} from "./line-check";
 import { PEDAL_PROFILES } from "./pedal-profiles";
 
 const profile = (id: string) => PEDAL_PROFILES.find((p) => p.id === id)!;
@@ -95,5 +99,50 @@ describe("lineCheckShowIssues", () => {
 
   it("names steps that were not heard", () => {
     expect(lineCheckShowIssues({ at, results: { ...heard, "main-right": "missing" } }, now, false).warnings[0]).toContain("did not hear");
+  });
+});
+
+describe("line check route (spec 209)", () => {
+  const at = "2026-12-16T08:00:00.000Z";
+  const now = Date.parse(at) + 60_000;
+  const passed = { "main-left": "heard", "main-right": "heard", click: "heard", [CLICK_ISOLATION_STEP]: "missing" } as const;
+  const onyx: OutputConfig = { ...DEFAULT_OUTPUTS, deviceId: "id-1", label: "Onyx8", buses: { ...DEFAULT_OUTPUTS.buses, click: { channels: [2, 3], gain: 1 } } };
+
+  it("names the Main device and pair and where the click goes, by label rather than device ID", () => {
+    expect(lineCheckRoute(onyx).text).toBe("Main: Onyx8 1/2, click: Onyx8 3/4");
+    expect(lineCheckRoute({ ...onyx, deviceId: "id-2" }).key).toBe(lineCheckRoute(onyx).key);
+    expect(lineCheckRoute(DEFAULT_OUTPUTS).text).toBe("Main: System default 1/2, click: shared with Main");
+    const phones = { ...DEFAULT_OUTPUTS, clickDevice: { deviceId: "p", label: "Headphones" } };
+    expect(lineCheckRoute(phones).text).toBe("Main: System default 1/2, click: Headphones 1/2");
+    expect(lineCheckRoute(phones).key).not.toBe(lineCheckRoute(DEFAULT_OUTPUTS).key);
+    expect(lineCheckRoute({ ...onyx, buses: { ...onyx.buses, click: { channels: [4, 5], gain: 1 } } }).key).not.toBe(lineCheckRoute(onyx).key);
+    // A gain change is not a new route.
+    expect(lineCheckRoute({ ...onyx, buses: { ...onyx.buses, main: { channels: [0, 1], gain: 0.5 } } }).key).toBe(lineCheckRoute(onyx).key);
+  });
+
+  it("a check on other outputs proves nothing for these, including a private click it marked silent", () => {
+    const route = lineCheckRoute(onyx);
+    const record = { at, results: passed, route };
+    expect(lineCheckShowIssues(record, now, true, route)).toEqual({ errors: [], warnings: [] });
+    const moved = lineCheckRoute({ ...onyx, buses: { ...onyx.buses, click: { channels: [4, 5], gain: 1 } } });
+    expect(lineCheckOtherRoute(record, moved)).toBe(true);
+    expect(lineCheckShowIssues(record, now, true, moved).warnings).toEqual([
+      "The last line check was for other outputs (Main: Onyx8 1/2, click: Onyx8 3/4). The outputs are now Main: Onyx8 1/2, click: Onyx8 5/6, so run it again in My rig.",
+    ]);
+    // A click heard on the PA on another route is not an error on this one, but the check still has to be run again.
+    const leaked = { at, results: { ...passed, [CLICK_ISOLATION_STEP]: "heard" as const }, route };
+    expect(lineCheckShowIssues(leaked, now, true, moved).errors).toEqual([]);
+    expect(lineCheckShowIssues(leaked, now, true, route).errors[0]).toContain("heard the click on the PA");
+  });
+
+  it("an older check with no outputs recorded no longer confirms a private click, and storage keeps the route", () => {
+    const route = lineCheckRoute(onyx);
+    expect(lineCheckOtherRoute({ at, results: passed }, route)).toBe(false);
+    expect(lineCheckShowIssues({ at, results: passed }, now, true, route).warnings[0]).toContain("doesn't say which outputs it tested");
+    expect(lineCheckShowIssues({ at, results: passed }, now, false, route)).toEqual({ errors: [], warnings: [] });
+    saveLineCheck(localStorage, { at, results: passed, route });
+    expect(readLineCheck(localStorage)).toEqual({ at, results: passed, route });
+    localStorage.setItem(LINE_CHECK_KEY, JSON.stringify({ at, results: passed, route: { key: 5 } }));
+    expect(readLineCheck(localStorage)).toEqual({ at, results: passed });
   });
 });

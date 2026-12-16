@@ -70,3 +70,20 @@ it("asks separately whether a private click reached the PA", async () => {
   expect(screen.getByRole("button", { name: "Missing Click on the PA" }).textContent).toBe("PA silent");
   useOutputSettings.getState().update(DEFAULT_OUTPUTS);
 });
+
+it("keeps the outputs a check ran on and says when they have changed since (spec 209)", async () => {
+  const { useOutputSettings } = await import("@/song/audio/output-settings");
+  const { DEFAULT_OUTPUTS } = await import("@/song/audio/outputs");
+  const onyx = { ...DEFAULT_OUTPUTS, label: "Onyx8", deviceId: "onyx", buses: { ...DEFAULT_OUTPUTS.buses, click: { channels: [2, 3] as [number, number], gain: 1 } } };
+  useOutputSettings.getState().update(onyx);
+  fixture();
+  fireEvent.click(screen.getByRole("button", { name: "Start line check" }));
+  fireEvent.click(screen.getByRole("button", { name: "Missing Click on the PA" }));
+  expect(JSON.parse(localStorage.getItem("vltn.performance.line-check.v1")!).route.text).toBe("Main: Onyx8 1/2, click: Onyx8 3/4");
+  expect(screen.queryByText(/doesn't cover them/)).toBeNull();
+  act(() => useOutputSettings.getState().update({ ...onyx, buses: { ...onyx.buses, click: { channels: [4, 5], gain: 1 } } }));
+  expect(screen.getByRole("status").textContent).toBe(
+    "That check was for Main: Onyx8 1/2, click: Onyx8 3/4. The outputs are now Main: Onyx8 1/2, click: Onyx8 5/6, so it doesn't cover them. Run it again.",
+  );
+  useOutputSettings.getState().update(DEFAULT_OUTPUTS);
+});
