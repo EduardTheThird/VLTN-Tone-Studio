@@ -6,6 +6,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **Freeze for tonight** in a set or smart playlist records the show as it is, and from then on lists anything that changed: the running order, songs added or removed, and which parts of a song (audio, track mix, chart, tempo, lyrics, settings or entry settings) were saved differently. **Freeze again** takes the changes, **Unfreeze** stops the check.
 - **Plan if the playback stops** for each set entry keeps the last safe chord, a phrase to repeat, the patch to select by hand, the count and the ending. **Download emergency strip** in Download set sheet saves them as one line per song with its key, capo and track pitch, to print or keep on a spare device. The set sheet text and CSV show the plan too.
 - **About** and the diagnostics report show the commit a build was made from next to the version, so a build made from fork main can be told apart from the release with the same number.
 - The app has its own icon: a pedal knob with a lit green LED, on macOS, Windows and Linux and in the browser tab. Preset (`.prst`) and capture (`.nam`) files get matching file icons, and the macOS disk image and the Windows installer get their own artwork.

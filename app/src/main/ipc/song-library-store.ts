@@ -54,6 +54,7 @@ import { HISTORY_MAX, type HistoryEntry } from "@shared/song-library";
 import { appendPlay, withoutSong } from "@shared/library-history";
 import { removeEntry } from "@shared/playlist-sets";
 import { isStringList } from "@shared/library-filter";
+import { remapFrozen } from "@shared/show-freeze";
 import { validateAnnotations } from "@shared/chart-annotations";
 import { syncPath, writeJsonAtomic } from "./fs-atomic";
 
@@ -716,6 +717,7 @@ export class SongLibraryStore {
           id: randomUUID(),
           songs: playlist.songs.map((id) => ids.get(id)!),
           ...(playlist.smart ? { smart: remapFolderRules(playlist.smart, folderIds) } : {}),
+          ...(playlist.frozen ? { frozen: remapFrozen(playlist.frozen, ids) } : {}),
         }));
         if (mode === "skip") {
           const key = (p: Playlist) => JSON.stringify([p.name, p.songs, p.sets, p.overrides, p.smart]);

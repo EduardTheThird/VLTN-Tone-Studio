@@ -112,6 +112,8 @@ Select a saved playlist in **Songs & sets**. Save any newly split tracks or song
 - **Check playlist** quickly checks saved file sizes, charts, settings, cue preparation and MIDI command conflicts. It shows the estimated memory needed by each song and its next preload.
 - **Verify for show** also reads the saved audio and chart files to compare checksums, and reports current audio routes and MIDI connection state. Run it with the show rig plugged in and after changing a cable or output. Large libraries take longer to read.
 
+**Freeze for tonight**, under the checks, records the show as it is: its entries in order (for a smart playlist, the songs its rules pick now) and a fingerprint of each song's saved audio, track mix, chart, tempo, lyrics, settings and entry settings. From then on the playlist says **Nothing has changed since**, or lists each change: the running order, a song added or removed, a song that left the library, or which parts of a song were saved differently. Check the playlist again after a change, then **Freeze again** if the change is meant, or **Unfreeze**. The frozen copy is kept with the playlist in library backups and set exports, and a restore as a copy points it at the songs' new IDs. It records what the show is and does not keep older versions of songs, so playback always uses the saved songs; pedal presets and the rig are not part of it.
+
 Both checks work without playback or MIDI messages. The report is advisory. Rehearse the transitions and listen to the backing and click on the actual outputs before the show.
 
 ## Stage mode

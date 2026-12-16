@@ -7,6 +7,7 @@ import { evaluateSmart, validateSmartRules, type SmartRules } from "@shared/libr
 import type { Playlist } from "@shared/song-library";
 import { FilterBuilder } from "./FilterBuilder";
 import { PlaylistPreflight } from "./PlaylistPreflight";
+import { ShowFreeze } from "./ShowFreeze";
 import { SetSheet } from "./SetSheet";
 
 /**
@@ -74,6 +75,7 @@ export function SmartPlaylistEditor({ playlist }: { playlist: Playlist }) {
       {preview.songs.length > 200 && <p className="text-sm text-silkscreen-3">Showing the first 200 of {preview.songs.length}.</p>}
       {!failed && <SetSheet playlist={{ ...playlist, songs: ids }} songs={preview.songs} />}
       {!dirty && !failed && <PlaylistPreflight ids={ids} disabled={library.busy} revision={library.index} songs={library.index.songs} />}
+      {!dirty && !failed && <ShowFreeze playlist={playlist} ids={ids} songs={library.index.songs} disabled={library.busy} />}
     </div>
   );
 }
