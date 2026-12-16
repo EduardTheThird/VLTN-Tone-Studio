@@ -1,6 +1,6 @@
 import { parseBandSettings, planSections } from "../band/arrangement";
 import { parseBeatGrid } from "../band/beat-grid";
-import { marksByBar } from "../band/marks";
+import { marksByBar, restsWholeBar } from "../band/marks";
 import { parseBandNotes } from "../band/stored-notes";
 import { barSpans } from "../band/timing";
 import type { BandVariant } from "../band/live-variants";
@@ -27,10 +27,12 @@ export function rhythmBreaks(options: Record<string, unknown>, start: number, ba
     const marked = marksByBar(grid, marks).byBar;
     barSpans(grid).forEach(({ start, beats }, index) => {
       const timesInBar = grid.beats.slice(start, start + beats);
-      if (marked.has(index) || (timesInBar.length === beats && timesInBar.every((at) => stops.has(at)))) times.push(grid.beats[start]);
+      // The pedal's break takes a whole bar, so a Drums out for some beats of a bar (spec 250) sends none, and the pedal plays through it.
+      const breaks = marked.get(index)?.some((mark) => mark.kind === "stop" || restsWholeBar(mark, beats)) ?? false;
+      if (breaks || (timesInBar.length === beats && timesInBar.every((at) => stops.has(at)))) times.push(grid.beats[start]);
     });
   } else {
-    times.push(...marks.map((mark) => mark.time));
+    times.push(...marks.filter((mark) => mark.kind === "stop" || mark.beats === undefined).map((mark) => mark.time));
   }
   const bars = new Set(times.map((time) => Math.round((time - start) / barSeconds)));
   return [...bars].sort((a, b) => a - b).flatMap((id) => {

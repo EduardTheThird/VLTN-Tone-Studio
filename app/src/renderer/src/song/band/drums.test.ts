@@ -653,6 +653,22 @@ describe("generateDrums with marks", () => {
     expect(outside(marked, [2])).toEqual(outside(plain, [2]));
   });
 
+  it("drums-out for the last two beats rests them only, a fill there included", () => {
+    // Bar 4 (6 s to 8 s) ends the first section with its fill; its last two beats start at 7 s.
+    const marked = generate([{ time: 6, kind: "drums-out", beats: 2 }]);
+    expect(barOf(plain, 3).some((note) => note.time >= 7)).toBe(true);
+    expect(barOf(marked, 3).filter((note) => note.time >= 7)).toEqual([]);
+    expect(barOf(marked, 3).filter((note) => note.time < 7)).toEqual(barOf(plain, 3).filter((note) => note.time < 7));
+    expect(outside(marked, [3, 4]).filter((note) => note.time < 6)).toEqual(outside(plain, [3, 4]).filter((note) => note.time < 6));
+  });
+
+  it("drums-out for the first beats rests them, and the drums come back after them", () => {
+    const marked = generate([{ time: 4, kind: "drums-out", beats: 1, side: "start" }]);
+    expect(barOf(marked, 2).filter((note) => note.time < 4.5)).toEqual([]);
+    expect(barOf(marked, 2).filter((note) => note.time >= 4.5)).toEqual(barOf(plain, 2).filter((note) => note.time >= 4.5));
+    expect(outside(marked, [2])).toEqual(outside(plain, [2]));
+  });
+
   it("hit plays a kick and a crash on the downbeat only", () => {
     const marked = generate([{ time: 4, kind: "hit" }]);
     expect(

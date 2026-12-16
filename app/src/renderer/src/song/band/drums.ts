@@ -12,7 +12,7 @@ import type { BeatGrid } from "./beat-grid";
 import { accentPushes, hitSteps, isAccented, rankGrooves, type AccentProfile, type Feel } from "./feel";
 import { CLOSED_HAT, CRASH, DRUM_DURATION, KICK, OPEN_HAT, SNARE, type NoteEvent } from "./note";
 import { endingBar, endingShape, type EndingShape } from "./ending";
-import { markBeats, marksByBar, markOf, withMarkStops } from "./marks";
+import { markBeats, marksByBar, markOf, restSpan, withMarkStops } from "./marks";
 import { variationSeed } from "./bass-phrases";
 import { createRandom, type Random } from "./random";
 import { findStyle, type Style } from "./styles";
@@ -543,8 +543,12 @@ export function generateDrums(grid: BeatGrid, plans: readonly SectionPlan[], set
     if (plan.hatOpen === 2) hits = hits.map((hit) => hit.pitch === CLOSED_HAT
       ? { ...hit, pitch: OPEN_HAT, velocity: Math.max(1, hit.velocity - 8) } : hit);
     // A bar the drums rest in is still drawn from the same random numbers, so the bars after it keep their notes.
-    const resting = markOf(marked, k, "drums-out") !== undefined;
-    if (resting) filled = false;
+    // A rest can take only some beats of the bar (spec 250): the hits in them are left out, a fill included, so a confirmed gap stays silent.
+    const restMark = markOf(marked, k, "drums-out");
+    const rest = restMark ? restSpan(restMark, spans[k].beats) : null;
+    const restFrom = rest ? (beats[start + rest[0]] ?? Infinity) : Infinity;
+    const restTo = rest ? (rest[1] >= spans[k].beats ? barEnd(beats, start, spans[k].beats) : (beats[start + rest[1]] ?? Infinity)) : -Infinity;
+    if (rest && rest[1] >= spans[k].beats) filled = false;
     // Under the drum phrases a bar plays what its own tempo allows, so a song that speeds up thins out.
     const bpm = (60 * spans[k].beats) / Math.max(1e-6, barEnd(beats, start, spans[k].beats) - beats[start]);
     const complexity = Math.max(0, Math.min(1, settings.complexity + densityOffset));
@@ -558,12 +562,13 @@ export function generateDrums(grid: BeatGrid, plans: readonly SectionPlan[], set
     afterFill = filled;
     if (k === ending) endingPlan = plan;
 
-    for (const hit of resting ? [] : hits) {
+    for (const hit of hits) {
       if (hit.ghost && !settings.ghostNotes) continue;
       if (!playsAt(hit, hit.pitch === KICK ? kickPlays : barComplexity)) continue;
 
       const at = stepAt(beats, style, start, hit.step, perBar, plan.drumSwing ?? settings.swing);
       if (at.beat >= beats.length || quiet(at.beat)) continue;
+      if (at.time >= restFrom - 1e-6 && at.time < restTo - 1e-6) continue;
       let velocity = hit.velocity * LOUD_DRUM_SCALE[barLoud];
       if (hit.ghost) velocity = Math.min(velocity, GHOST_CEILING);
       emit(at.time, hit.pitch, velocity, hit.rim, hit.stroke);

@@ -6,6 +6,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **Rest for part of a bar.** **Drums out** and **Bass out** can rest the first or last 1 to 4 beats of a bar, so a part can drop out under a lyric and come back mid-bar. The rest silences a generated fill or lead-in on those beats, and song maps carry it as `2` or `first 2` in the Beats column.
 - **One fill at a time.** Generated drums and bass no longer fill together at every phrase end inside a section: they take turns, and neither fills under a sung pickup read from the chart's lyric lines. A marked **Fill** still plays on both. Saved songs keep their parts until **Update…**.
 - **Songs that use a slot.** On the GP-150 and GP-180, a SnapTone or User IR slot's tip in Tones now names the saved songs whose cues recall the presets that play it, and the songs it could not check.
 - **Next song needs a start.** When the next song in a set cannot be prepared while the current one plays, the current song finishes, the next one loads once more and then waits for Play with **Next song needs a start**, instead of the set stopping or the song starting after an unplanned gap.

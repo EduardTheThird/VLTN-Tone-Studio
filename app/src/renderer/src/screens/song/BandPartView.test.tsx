@@ -118,6 +118,27 @@ describe("BandPartView", () => {
     expect(onMarks).toHaveBeenLastCalledWith([]);
   });
 
+  it("rests a part for the whole bar, or for the first or last beats chosen", () => {
+    const onMarks = vi.fn();
+    view({ selected: 1, onMarks });
+    fireEvent.click(screen.getAllByRole("button", { name: /^Bar 2/ })[0]);
+    const menu = screen.getByRole("group", { name: "Marks for Bar 2" });
+    fireEvent.click(within(menu).getByRole("button", { name: "Bass out" }));
+    expect(onMarks).toHaveBeenLastCalledWith([{ time: 6, kind: "bass-out" }]);
+    fireEvent.click(within(menu).getByRole("button", { name: "First beats" }));
+    fireEvent.click(within(menu).getByRole("button", { name: "1" }));
+    fireEvent.click(within(menu).getByRole("button", { name: "Bass out" }));
+    expect(onMarks).toHaveBeenLastCalledWith([{ time: 6, kind: "bass-out", beats: 1, side: "start" }]);
+    fireEvent.click(within(menu).getByRole("button", { name: "Last beats" }));
+    fireEvent.click(within(menu).getByRole("button", { name: "Drums out" }));
+    expect(onMarks).toHaveBeenLastCalledWith([{ time: 6, kind: "drums-out", beats: 1 }]);
+  });
+
+  it("names a rest for some beats in the bar's label", () => {
+    view({ selected: 1, marks: [{ time: 6, kind: "bass-out", beats: 2, side: "start" }] });
+    expect(screen.getByRole("button", { name: /^Bar 2.*Marked: Bass out, first 2 beats$/ })).toBeTruthy();
+  });
+
   it("marks a bar by its time even when the mark was saved a little off the bar line, and moves it onto the line when it changes", () => {
     const onMarks = vi.fn();
     view({ selected: 1, onMarks, marks: [{ time: 6.1, kind: "crash" }] });

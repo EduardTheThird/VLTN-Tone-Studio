@@ -5,7 +5,7 @@
 import { SECTION_SHAPES, type FillSize, type SectionShape } from "@/song/band/arrangement";
 import { BASS_PART_CHOICES, type BassPartChoice } from "@/song/band/bass-parts";
 import { MAX_BASS_OVERRIDES, type OverrideOctave } from "@/song/band/bass-overrides";
-import { BAR_MARK_KINDS, FILL_BEATS, MAX_BAR_MARKS, STOP_BEATS, hasBeats, type BarMarkKind } from "@/song/band/marks";
+import { BAR_MARK_KINDS, FILL_BEATS, MAX_BAR_MARKS, STOP_BEATS, hasBeats, isOut, type BarMarkKind } from "@/song/band/marks";
 import { parseChordName } from "@/song/band/harmony";
 import { ENERGIES, STYLE_IDS, type Energy, type StyleId } from "@/song/band/styles/types";
 import { NOTE_NAMES } from "@/song/analysis/chord-templates";
@@ -75,8 +75,10 @@ export interface SongMapBassNote {
  */
 export interface SongMapMark {
   kind: BarMarkKind;
-  /** For a fill (1, 2 or 4) and a stop (1 to 4). */
+  /** For a fill (1, 2 or 4) and a stop (1 to 4), and for drums-out and bass-out the beats they rest for (1 to 4, none for the whole bar). */
   beats?: number;
+  /** For drums-out and bass-out with beats: the rest takes the first beats of the bar, written `first 2` in the Beats column. */
+  side?: "start";
   time?: number;
   bar?: { section: string; number: number };
 }
@@ -715,15 +717,23 @@ function readMarksBlock(lines: SourceLine[], sections: readonly SongMapSection[]
       continue;
     }
     const beatsText = cell(row, table, "beats").trim();
-    const beats = beatsText === "" ? undefined : Number(beatsText);
+    // A rest for part of a bar is `2` for its last two beats, or `first 2` for its first two.
+    const first = isOut(kind) ? /^first\s+/i.exec(beatsText) : null;
+    const countText = first ? beatsText.slice(first[0].length) : beatsText;
+    const beats = countText === "" ? undefined : Number(countText);
     if (hasBeats(kind) && beats !== undefined && !(kind === "fill" ? FILL_BEATS : STOP_BEATS).includes(beats)) {
       fail(`${beatsText} beats is not allowed for a ${kind}. A fill is 1, 2 or 4 beats and a stop is 1 to 4.`);
+      continue;
+    }
+    if (isOut(kind) && beatsText !== "" && (beats === undefined || !STOP_BEATS.includes(beats))) {
+      fail(`${beatsText} is not allowed for a ${kind}. Leave Beats empty for the whole bar, or write 1 to 4 for the last beats, or first 1 to first 4.`);
       continue;
     }
     marks.push(
       withoutUndefined({
         kind,
-        beats: hasBeats(kind) ? beats : undefined,
+        beats: hasBeats(kind) || isOut(kind) ? beats : undefined,
+        side: first ? ("start" as const) : undefined,
         bar: named ? { section: named[1].trim(), number: Number(named[2]) } : undefined,
         time: named ? undefined : time.value,
       }),
@@ -888,7 +898,7 @@ function marksBlock(marks: SongMapMark[]): string {
     mark.bar ? cellText(`${mark.bar.section}:${mark.bar.number}`) : "",
     mark.time === undefined ? "" : formatTime(mark.time),
     mark.kind,
-    mark.beats === undefined ? "" : String(mark.beats),
+    mark.beats === undefined ? "" : `${mark.side === "start" ? "first " : ""}${mark.beats}`,
   ]);
   return tableBlock("Marks", ["Bar", "Time", "Mark", "Beats"], rows);
 }

@@ -240,8 +240,8 @@ export function BandPartView({
                 const label = onBar.length > 0 ? `${bar.label}. Marked: ${onBar.map(markText).join(", ")}` : bar.label;
                 // The marks that landed on this bar are moved to its start when one is added or taken off, so a bar keeps one time.
                 const rebased = marks.map((mark) => (onBar.includes(mark) ? { ...mark, time: bar.start } : mark));
-                const choose = (kind: BarMarkKind, beats: number | undefined) =>
-                  onMarks?.(onBar.some((mark) => mark.kind === kind) ? withoutMark(rebased, bar.start, kind) : withMark(rebased, bar.start, kind, beats));
+                const choose = (kind: BarMarkKind, beats: number | undefined, side?: "start") =>
+                  onMarks?.(onBar.some((mark) => mark.kind === kind) ? withoutMark(rebased, bar.start, kind) : withMark(rebased, bar.start, kind, beats, side));
                 return (
                   <Popover key={bar.barIndex} open={editing === bar.barIndex} onOpenChange={(open) => setEditing(open ? bar.barIndex : null)}>
                     <PopoverTrigger asChild>

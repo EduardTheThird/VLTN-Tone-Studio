@@ -236,6 +236,12 @@ it("sends one non-chased RC-10R break just before each marked bar", () => {
   expect(skipped.events.filter((cue) => cue.label.endsWith("Rhythm break")).map(({ time }) => time)).toEqual([5.85, 13.85]);
 });
 
+it("sends no RC-10R break for drums-out on some beats of a bar, since the pedal's break takes the whole bar", () => {
+  const input = song({ band: { marks: [{ kind: "drums-out", time: 6, beats: 2 }, { kind: "drums-out", time: 12, beats: 1, side: "start" }, { kind: "drums-out", time: 14 }] } });
+  const breaks = buildRhythmAutomation(input, setup(input), controls).events.filter((cue) => cue.label.endsWith("Rhythm break"));
+  expect(breaks.map(({ time }) => time)).toEqual([13.85]);
+});
+
 it("does not add dynamics to saved plans until enabled, and sends a level at the song start and changes", () => {
   const input = song({ band: {
     marks: [{ kind: "stop", time: 6 }],

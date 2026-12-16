@@ -49,7 +49,8 @@ const INTRO = [
   "- `## Bass notes`: a table with the columns Start, End, Note (C, C#, D … B) and Octave (up, down or empty).",
   "- `## Marks`: a table with the columns Bar, Time, Mark and Beats. Put a mark on one bar: Bar is the section and the bar counted from the section's " +
     "start, such as `Chorus 2:8`, or leave it empty and give the bar's Time. Mark is fill, no-fill, stop, crash, no-crash, drums-out, bass-out or hit. " +
-    "Beats is 1, 2 or 4 for a fill and 1 to 4 for a stop. Leave the table out when the band plays straight through.",
+    "Beats is 1, 2 or 4 for a fill and 1 to 4 for a stop. For drums-out and bass-out, leave Beats empty to rest the whole bar, write 1 to 4 to rest the last beats, " +
+    "or first 1 to first 4 to rest the first beats and come back after them. Leave the table out when the band plays straight through.",
   "- `## Chart`: a ```chart fence of lines such as `[1:02.50] [Am]Lyric line`. Chords go in square brackets.",
   "- `## Notes`: free text, for the performer.",
 ].join("\n");
@@ -221,7 +222,7 @@ export function draftSongMap(input: BriefInput): SongMap {
     bassNotes: band.bassOverrides.map((note): SongMapBassNote =>
       note.octave === undefined ? { start: note.start, end: note.end, pc: note.pc } : { ...note, octave: note.octave },
     ),
-    ...(band.marks.length > 0 ? { marks: band.marks.map((mark): SongMapMark => (mark.beats === undefined ? { time: mark.time, kind: mark.kind } : { time: mark.time, kind: mark.kind, beats: mark.beats })) } : {}),
+    ...(band.marks.length > 0 ? { marks: band.marks.map((mark): SongMapMark => ({ time: mark.time, kind: mark.kind, ...(mark.beats === undefined ? {} : { beats: mark.beats }), ...(mark.side ? { side: mark.side } : {}) })) } : {}),
     style: band.style,
     chart,
     notes: notes || undefined,
