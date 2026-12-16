@@ -41,7 +41,7 @@ export function SpareComputerKit({ session }: { session: PerformanceSession }) {
       setKit(parseSpareKit(JSON.parse(await file.text())));
       setStatus("");
     } catch (error) {
-      setStatus(error instanceof SyntaxError ? "Choose a spare computer kit saved from Tone Studio." : error instanceof Error ? error.message : String(error));
+      setStatus(error instanceof SyntaxError ? "Choose a spare computer kit file." : error instanceof Error ? error.message : String(error));
     }
   }
   const rows = kit ? spareCheck(kit, { audio: devices, midiOutputs: [...(access?.outputs.values() ?? [])], midiInputs: [...(access?.inputs.values() ?? [])] }) : [];
