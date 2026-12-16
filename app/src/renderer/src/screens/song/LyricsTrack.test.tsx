@@ -218,3 +218,35 @@ it("marks a line the recording seems to leave out, and counts it as one to check
   fireEvent.click(screen.getByRole("button", { name: "Mark “Left out” checked" }));
   expect(screen.queryByText("not sung")).toBeNull();
 });
+
+it("marks one occurrence of a repeated line skipped on this take, shows the stage the rest, and keeps the line in the lyrics (spec 240)", async () => {
+  const chart = "[00:30.00] Hold me now\n[00:40.00] Once only\n[01:30.00] Hold me now";
+  setSetting("song", ":lyrics", chart);
+  setSetting("song", ":options", JSON.stringify({ chartSource: "aligned" }));
+  const onShown = vi.fn();
+  render(<LyricsTrack audio={audio} storageKey="song" onShownChange={onShown} />);
+  await waitFor(() => expect(onShown).toHaveBeenLastCalledWith(chart, chart));
+  // Only the repeated line asks, once for each place it is sung.
+  expect(screen.getAllByRole("button", { name: "“Hold me now” is skipped on this take" })).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: "“Once only” is skipped on this take" })).toBeNull();
+
+  fireEvent.click(screen.getAllByRole("button", { name: "“Hold me now” is skipped on this take" })[1]);
+  await waitFor(() => expect(onShown).toHaveBeenLastCalledWith("[00:30.00] Hold me now\n[00:40.00] Once only", chart));
+  expect(screen.getByText("skipped on this take")).toBeTruthy();
+  expect((screen.getByLabelText("Lyrics text track editor", { selector: "textarea" }) as HTMLTextAreaElement).value).toBe(chart);
+
+  fireEvent.click(screen.getByRole("button", { name: "“Hold me now” is sung here" }));
+  await waitFor(() => expect(onShown).toHaveBeenLastCalledWith(chart, chart));
+  expect(screen.getByText("sung here")).toBeTruthy();
+  expect(JSON.parse(localStorage.getItem("song:options") ?? "{}").lyricTakes).toEqual({ "[01:30.00] Hold me now": "sung" });
+});
+
+it("offers to mark a line the recording seems to leave out as skipped on this take", () => {
+  setSetting("song", ":lyrics", "[00:01.00] First line\n[00:04.00] Left out\n[00:06.00] Last line");
+  setSetting("song", ":options", JSON.stringify({ chartSource: "aligned", lyricTimings: { "[00:04.00] Left out": "not-sung" } }));
+  render(<LyricsTrack audio={audio} storageKey="song" />);
+  fireEvent.click(screen.getByRole("button", { name: "“Left out” is skipped on this take" }));
+  expect(screen.queryByText("not sung")).toBeNull();
+  expect(screen.getByText("skipped on this take")).toBeTruthy();
+  expect(screen.queryByText(/to check/)).toBeNull();
+});

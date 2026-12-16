@@ -174,3 +174,12 @@ it("opens the solo scale dialog from the header, and not in stage mode", () => {
   render(<PerformanceReader {...props} stage />);
   expect(screen.queryByRole("button", { name: "Solo scale" })).toBeNull();
 });
+
+it("shows the lyrics without the lines skipped on this take, while the editor keeps every line (spec 240)", () => {
+  const lyrics = "[00:01.00] Kept line\n[00:05.00] Skipped line";
+  render(<PerformanceReader title="Song" chart="" lyrics={lyrics} shownLyrics="[00:01.00] Kept line" chords={[]} shift={0} onSaveChart={vi.fn()} />);
+  expect(screen.getByText("Kept line")).toBeTruthy();
+  expect(screen.queryByText("Skipped line")).toBeNull();
+  fireEvent.click(screen.getByText("Edit chords, lyrics & MIDI"));
+  expect((screen.getByLabelText("Line 2 lyrics") as HTMLInputElement).value).toBe("Skipped line");
+});

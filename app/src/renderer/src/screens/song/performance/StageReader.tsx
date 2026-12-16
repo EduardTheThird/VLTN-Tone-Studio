@@ -35,7 +35,7 @@ export function StageReader({
   pdf: ComponentProps<typeof StageView>["pdf"];
 }) {
   const { key, grid, cueOptions } = song;
-  const { bpm, beats, firstBeat, chart, lyrics, capo, spellingKey, saveChart, applyImportedMetadata, setSoloVersion, sectionList } = values;
+  const { bpm, beats, firstBeat, chart, lyrics, shownLyrics, capo, spellingKey, saveChart, applyImportedMetadata, setSoloVersion, sectionList } = values;
   const { session, chords, shapeShift, speed } = live;
   return (
     <ScreenBoundary name="Performance stage">
@@ -46,6 +46,7 @@ export function StageReader({
         onExitStage={() => setStage(false)}
         chart={chart}
         lyrics={lyrics}
+        shownLyrics={shownLyrics}
         chords={chords}
         shift={shapeShift}
         songKey={spellingKey}

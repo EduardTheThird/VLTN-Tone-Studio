@@ -124,6 +124,7 @@ export function PerformanceAnalysis({
   capo,
   onCapo,
   onLyrics,
+  onShownLyrics,
   chords,
   analysing,
   chordChoice,
@@ -144,6 +145,8 @@ export function PerformanceAnalysis({
   capo: number;
   onCapo: (value: number) => void;
   onLyrics: (text: string) => void;
+  /** The lyrics the stage and audience show: the chart without the lines skipped on this take. */
+  onShownLyrics?: (shown: string, from: string) => void;
   chords: Chord[];
   analysing: boolean;
   chordChoice: StemName | "";
@@ -209,7 +212,7 @@ export function PerformanceAnalysis({
       {/* Lyrics from the vocals, with the model choice, are on show rather than folded away, as the stem split's choices are. */}
       <section aria-label="Lyrics from vocals" className="flex flex-col gap-2 rounded border border-seam p-3">
         <h3 className="font-semibold">Lyrics from vocals</h3>
-        <LyricsTrack audio={stems?.vocals} storageKey={storageKey} onTextChange={onLyrics} follow={false} />
+        <LyricsTrack audio={stems?.vocals} storageKey={storageKey} onTextChange={onLyrics} onShownChange={onShownLyrics} follow={false} />
       </section>
       <details>
         <summary className="cursor-pointer font-semibold">Chart editor</summary>

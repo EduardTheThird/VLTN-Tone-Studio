@@ -5,7 +5,13 @@ import {
   lyricsMadeOf,
   lyricTimings,
   lyricTimingsOf,
+  lyricTakesOf,
   markLyricLineChecked,
+  repeatedLyricWords,
+  setLyricTake,
+  shownLyricsFor,
+  takeLyrics,
+  withLyricsChart,
   lyricsSaveValues,
   markLyricsEdited,
   previousChartOf,
@@ -135,5 +141,54 @@ describe("lyric line timings (spec 189)", () => {
     markLyricLineChecked("song", " [00:05.50] Second line ");
     expect(lyricTimingsOf(readOptions("song", {}))).toEqual({ "[00:01.00] First line": "aligned", "[00:09.00] Third line": "heard" });
     expect(getSetting("song", ":lyrics")).toBe(chart);
+  });
+});
+
+describe("lyrics by occurrence (spec 240)", () => {
+  it("reads only sung and skipped marks", () => {
+    expect(lyricTakesOf({ lyricTakes: { a: "sung", b: "skipped", c: "maybe" } })).toEqual({ a: "sung", b: "skipped" });
+    expect(lyricTakesOf({ lyricTakes: ["skipped"] })).toEqual({});
+    expect(lyricTakesOf({})).toEqual({});
+  });
+
+  it("marks one occurrence of a repeated line, clears its timing mark, and leaves the chart and the other occurrence alone", () => {
+    const chart = "[00:30.00] Hold me now\n[01:30.00] Hold me now";
+    setSetting("song", ":lyrics", chart);
+    setSetting("song", ":options", JSON.stringify({ lyricTimings: { "[01:30.00] Hold me now": "not-sung", "[00:30.00] Hold me now": "aligned" } }));
+    setLyricTake("song", " [01:30.00] Hold me now ", "skipped");
+    const options = readOptions<Record<string, unknown>>("song", {});
+    expect(lyricTakesOf(options)).toEqual({ "[01:30.00] Hold me now": "skipped" });
+    expect(lyricTimingsOf(options)).toEqual({ "[00:30.00] Hold me now": "aligned" });
+    expect(getSetting("song", ":lyrics")).toBe(chart);
+    expect(takeLyrics(chart, lyricTakesOf(options))).toBe("[00:30.00] Hold me now");
+
+    setLyricTake("song", "[01:30.00] Hold me now", null);
+    expect(readOptions<Record<string, unknown>>("song", {}).lyricTakes).toBeUndefined();
+  });
+
+  it("keeps every line, breaks and untimed text when nothing is skipped or a line is only sung", () => {
+    const chart = "[00:01.00] One\n[00:02.00] \nnot timed\n[00:03.00] Two";
+    expect(takeLyrics(chart, {})).toBe(chart);
+    expect(takeLyrics(chart, { "[00:03.00] Two": "sung" })).toBe(chart);
+    expect(takeLyrics(chart, { "[00:03.00] Two": "skipped" })).toBe("[00:01.00] One\n[00:02.00] \nnot timed");
+  });
+
+  it("shows the whole chart when the report is for an older chart", () => {
+    expect(shownLyricsFor("[00:01.00] A\n[00:02.00] B", { from: "[00:01.00] A\n[00:02.00] B", shown: "[00:01.00] A" })).toBe("[00:01.00] A");
+    expect(shownLyricsFor("[00:01.00] A\n[00:02.00] C", { from: "[00:01.00] A\n[00:02.00] B", shown: "[00:01.00] A" })).toBe("[00:01.00] A\n[00:02.00] C");
+    expect(shownLyricsFor("[00:01.00] A", null)).toBe("[00:01.00] A");
+  });
+
+  it("finds the lines the chart sings more than once, whatever their case or punctuation", () => {
+    const repeated = repeatedLyricWords([{ text: "Hold me, now!" }, { text: "hold me now" }, { text: "Once only" }, { text: "" }, { text: "" }]);
+    expect([...repeated]).toEqual(["hold me now"]);
+  });
+
+  it("drops the marks when a new chart is saved or the old one restored, since they belong to the old lines", () => {
+    expect(withLyricsChart({ lyricTakes: { a: "skipped" } }, null, { source: "transcribed" }).lyricTakes).toBeUndefined();
+    setSetting("song", ":lyrics", "[00:01.00] New");
+    setSetting("song", ":options", JSON.stringify({ previousChart: { text: "[00:01.00] Old", source: "user" }, lyricTakes: { "[00:01.00] New": "skipped" } }));
+    expect(restoreLyricsChart("song")).toBe(true);
+    expect(readOptions<Record<string, unknown>>("song", {}).lyricTakes).toBeUndefined();
   });
 });

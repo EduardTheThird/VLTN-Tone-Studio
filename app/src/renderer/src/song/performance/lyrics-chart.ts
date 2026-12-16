@@ -81,6 +81,71 @@ export function markLyricLineChecked(songKey: string, line: string): void {
   setSetting(songKey, ":options", JSON.stringify({ ...options, lyricTimings: timings }));
 }
 
+/**
+ * What the performer heard at one place in the chart (spec 240): `sung` when the line is sung there, `skipped` when this take leaves it out.
+ * Keyed like the timings, by the line as the chart writes it with its time, so each occurrence of a repeated line has its own mark. The
+ * chart text is never changed: a skipped line stays in the lyrics and only leaves the stage and audience views.
+ */
+export type LyricTake = "sung" | "skipped";
+export type LyricTakes = Record<string, LyricTake>;
+
+export function lyricTakesOf(options: Record<string, unknown>): LyricTakes {
+  const value = options.lyricTakes;
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([, take]) => take === "sung" || take === "skipped")) as LyricTakes;
+}
+
+/**
+ * Records what the performer heard at one line, or clears it with null. Either answer means the line was listened to, so its timing mark
+ * goes too. The chart text is not touched.
+ */
+export function setLyricTake(songKey: string, line: string, take: LyricTake | null): void {
+  const options = readOptions<Record<string, unknown>>(songKey, {});
+  const key = lyricLineKey(line);
+  const takes = lyricTakesOf(options);
+  const timings = lyricTimingsOf(options);
+  if (take) takes[key] = take;
+  else delete takes[key];
+  delete timings[key];
+  const next: Record<string, unknown> = { ...options, lyricTakes: takes, lyricTimings: timings };
+  if (!Object.keys(takes).length) delete next.lyricTakes;
+  setSetting(songKey, ":options", JSON.stringify(next));
+}
+
+/** The chart as the stage and audience show it: every line but the ones marked skipped on this take. Breaks and untimed text stay. */
+export function takeLyrics(lrc: string, takes: LyricTakes): string {
+  if (!Object.values(takes).includes("skipped")) return lrc;
+  return lrc
+    .split(/\r?\n/)
+    .filter((line) => takes[lyricLineKey(line)] !== "skipped")
+    .join("\n");
+}
+
+/**
+ * The lyrics the stage shows: what the lyrics track last reported for this chart, or the whole chart when the chart has changed since,
+ * so a stale report never hides a line of new lyrics.
+ */
+export function shownLyricsFor(lyrics: string, report: { from: string; shown: string } | null): string {
+  return report && report.from === lyrics ? report.shown : lyrics;
+}
+
+/** The words of each sung line that the chart writes more than once, in lower case without punctuation: the lines whose place is worth a check. */
+export function repeatedLyricWords(lines: readonly { text: string }[]): Set<string> {
+  const counts = new Map<string, number>();
+  for (const line of lines) {
+    const words = repeatKey(line.text);
+    if (words) counts.set(words, (counts.get(words) ?? 0) + 1);
+  }
+  return new Set([...counts].filter(([, count]) => count > 1).map(([words]) => words));
+}
+
+export const repeatKey = (text: string): string =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s']/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
 export function lyricsMadeRecord(options: LyricsOptions, at: string): LyricsMade {
   return { model: options.model, quality: options.quality, language: options.language, at };
 }
@@ -112,6 +177,8 @@ export function withLyricsChart(
   // A new chart has new lines, so marks for the old ones go.
   if (chart.timings && Object.keys(chart.timings).length) next.lyricTimings = chart.timings;
   else delete next.lyricTimings;
+  // What the performer heard on the old chart's lines says nothing about the new one.
+  delete next.lyricTakes;
   if (previous && previous.text.trim()) next.previousChart = previous;
   return next;
 }
@@ -149,6 +216,7 @@ export function restoreLyricsChart(songKey: string): boolean {
   delete next.previousChart;
   delete next.lyricsMade;
   delete next.lyricTimings;
+  delete next.lyricTakes;
   setSetting(songKey, ":lyrics", previous.text);
   setSetting(songKey, ":options", JSON.stringify(next));
   return true;
