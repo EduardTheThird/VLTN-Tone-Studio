@@ -4,6 +4,7 @@ import { downloadText } from "@/lib/download-text";
 import { plural } from "@/lib/plural";
 import { ALL_FIELDS, showReport, type ReportFields } from "@/song/performance/show-log";
 import { clearShowLog, showLogData, useShowLog } from "@/song/performance/show-log-store";
+import { RunSheet } from "./RunSheet";
 
 const FIELD_LABELS: [keyof ReportFields, string][] = [
   ["songs", "Song aliases"],
@@ -88,6 +89,7 @@ export function ShowReport() {
                 </Button>
               )}
             </div>
+            <RunSheet />
           </>
         )}
       </div>
