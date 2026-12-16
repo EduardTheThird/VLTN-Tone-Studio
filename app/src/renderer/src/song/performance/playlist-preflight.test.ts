@@ -462,3 +462,19 @@ it("counts the Before song commands a join has to wait for", () => {
   expect(result.joinSide!.preparation).toEqual({ groups: 2, waitMs: result.preparation!.totalWaitMs });
   expect(result.joinSide!.opening).toEqual([{ channel: 1, program: 4 }, { channel: 2, program: 5 }]);
 });
+
+it("adds a saved speed render to the memory estimate and keeps the parts for the heaviest join (spec 220)", () => {
+  const duration = 300;
+  const audio = ["source", "vocals", "guitar", "drums", "bass", "piano", "other"].map((name) => ({
+    name, sampleRate: 48000, frames: duration * 48000, channels: 2,
+  }));
+  const plain = { ...saved, id: "plain", song: { ...saved.song!, id: "plain", duration, audio } };
+  const options = JSON.stringify({ ...JSON.parse(saved.song!.settings[":options"] || "{}"), speed: 0.8 });
+  const slow = { ...saved, id: "slow", song: { ...plain.song, id: "slow", settings: { ...saved.song!.settings, ":options": options } } };
+  const [first, second] = playlistPreflight(["plain", "slow"], [plain, slow], config);
+  const tracks = 6 * 2 * duration * 48000 * 4;
+  expect(second.memory?.parts.render).toBe(Math.round(tracks / 0.8));
+  expect(first.memory).toMatchObject({ entry: 1, next: 2, parts: { audio: 2 * 7 * 2 * duration * 48000 * 4, render: Math.round(tracks / 0.8) } });
+  expect(first.warnings.join(" ")).toMatch(/of speed or pitch renders\), over the 1\.5 GiB audio memory budget\./);
+  expect(second.memory?.next).toBeNull();
+});

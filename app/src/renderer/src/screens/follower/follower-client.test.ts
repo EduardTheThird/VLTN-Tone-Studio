@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AudienceModel } from "@shared/audience";
-import { FollowerClient, reconnectDelay, sessionTokens, SESSION_KEY, type FollowerState, type SocketLike, type TokenStore } from "./follower-client";
+import { FollowerClient, LOST_AFTER_MS, reconnectDelay, sessionTokens, SESSION_KEY, type FollowerState, type SocketLike, type TokenStore } from "./follower-client";
 
 /** A socket the test drives: it opens, receives and drops when told to. */
 class FakeSocket implements SocketLike {
@@ -323,6 +323,54 @@ describe("FollowerClient song and clock", () => {
     const denied = live(false);
     denied.client.control("transport.stop");
     expect(denied.sockets[0].sent.some((m) => m.type === "control")).toBe(false);
+  });
+
+  it("marks the link lost when the app goes quiet for five seconds, and clears it when the app is heard again", () => {
+    const { sockets, fire, setNow, state } = live(false);
+    sockets[0].receive({ type: "song", model: MODEL });
+    sockets[0].receive({ type: "state", clock: CLOCK });
+    setNow(1000 + LOST_AFTER_MS);
+    fire();
+    expect(state().lost).toBeNull();
+    setNow(1001 + LOST_AFTER_MS);
+    fire();
+    expect(state().lost).toEqual({ at: 1000 });
+    expect(state().message).toMatch(/Lost the link/);
+    expect(state().phase).toBe("live");
+    sockets[0].receive({ type: "state", clock: CLOCK });
+    expect(state().lost).toBeNull();
+    expect(state().message).toBe("Following the performer.");
+  });
+
+  it("does not mark a quiet link lost when there is no song on screen to hold", () => {
+    const { fire, setNow, state } = live(false);
+    setNow(1001 + LOST_AFTER_MS);
+    fire();
+    expect(state().lost).toBeNull();
+  });
+
+  it("holds the song where it was last heard when the connection drops, and lets it follow again after the welcome", () => {
+    const { sockets, fire, setNow, state } = live(false);
+    sockets[0].receive({ type: "song", model: MODEL });
+    setNow(4000);
+    sockets[0].receive({ type: "state", clock: CLOCK });
+    setNow(9000);
+    sockets[0].drop();
+    expect(state()).toMatchObject({ phase: "reconnecting", lost: { at: 4000 } });
+    expect(state().model?.title).toBe("Song");
+    fire();
+    sockets[1].open();
+    sockets[1].receive({ type: "hello", protocol: 1, token: "session-token-abcdefghijkl", controlAllowed: false });
+    expect(state()).toMatchObject({ phase: "live", lost: null });
+  });
+
+  it("takes the song's words off the screen when the performer stops band sync", () => {
+    const { sockets, state } = live(false);
+    sockets[0].receive({ type: "song", model: MODEL });
+    sockets[0].receive({ type: "state", clock: CLOCK });
+    sockets[0].receive({ type: "closing", reason: "stopped" });
+    sockets[0].drop();
+    expect(state()).toMatchObject({ phase: "reconnecting", model: null, clock: null, lost: null });
   });
 
   it("pings quickly at first, and then slowly", () => {
