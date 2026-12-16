@@ -36,6 +36,20 @@ describe("SoloScales", () => {
     expect(screen.getByText("F# minor pentatonic: the same notes as A major pentatonic, the song's key.")).toBeTruthy();
   });
 
+  it("starts a song with no clear third on the suspended pentatonic from its tonic, not the relative minor", () => {
+    setSetting(KEY, ":options", JSON.stringify({ keyThird: "none" }));
+    show({ songKey: "A major" });
+    expect((screen.getByLabelText("Scale") as HTMLSelectElement).value).toBe("suspendedPentatonic");
+    expect(screen.getByText("A suspended pentatonic: no third, as the song has no clear third.")).toBeTruthy();
+    select("Scale", "minorPentatonic");
+    expect(screen.getByText("A minor pentatonic.")).toBeTruthy();
+  });
+
+  it("follows the key panel's no-third choice when it is given", () => {
+    show({ songKey: "A major", noThird: true });
+    expect((screen.getByLabelText("Scale") as HTMLSelectElement).value).toBe("suspendedPentatonic");
+  });
+
   it("saves the scale and root with the other options", () => {
     setSetting(KEY, ":options", JSON.stringify({ beats: 3 }));
     show();

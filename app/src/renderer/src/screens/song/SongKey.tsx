@@ -1,7 +1,7 @@
 import { startKeyReading, type HarmonyJob } from "@/song/analysis/harmony-client";
 import { useEffect, useMemo, useState } from "react";
 import type { PcmAudio, Stems } from "@/song/types";
-import { KEY_NAMES, SONG_KEYS, effectiveSongKey, keyAudio, type KeyEstimate, type KeyReading } from "@/song/performance/key";
+import { KEY_NAMES, SONG_KEYS, effectiveSongKey, keyAudio, keyWithoutThird, readNoThird, thirdUnclear, type KeyEstimate, type KeyReading } from "@/song/performance/key";
 import { readOptions, setSetting } from "@/song/performance/settings";
 import { generatedTrackKeysIn, isCurrent, songAudioId, type SongAnalysis } from "@/song/analysis/song-analysis";
 import type { Section } from "@/song/performance/sections";
@@ -13,6 +13,7 @@ interface KeySettings {
   songKey: string;
   detectedKey: KeyEstimate | null;
   keyAudioSource: string;
+  keyThird?: unknown;
 }
 /** The id the song's analysis is saved under: the audio without the generated parts, which the analysis never reads. */
 function savedAudioId(songKey: string, mix: PcmAudio, stems: Stems | null): string {
@@ -65,6 +66,7 @@ export function SongKey({
   shift = 0,
   libraryKey,
   onSpellingKey,
+  onNoThird,
   sections = [],
 }: {
   stems: Stems | null;
@@ -74,6 +76,8 @@ export function SongKey({
   /** The key saved on the song's library entry, used when there is no override and no strong estimate */
   libraryKey?: string;
   onSpellingKey?: (key: string | undefined) => void;
+  /** Called when the performer marks the song as having no clear third, or takes the mark off */
+  onNoThird?: (none: boolean) => void;
   /** The song's own sections, which name the keys of the detected ones */
   sections?: readonly Section[];
 }) {
@@ -81,6 +85,7 @@ export function SongKey({
   const [override, setOverride] = useState(SONG_KEYS.includes(saved.songKey) ? saved.songKey : "");
   const [estimate, setEstimate] = useState<KeyEstimate | null>(saved.detectedKey && SONG_KEYS.includes(saved.detectedKey.name) ? saved.detectedKey : null);
   const [analysisSource, setAnalysisSource] = useState(saved.keyAudioSource);
+  const [noThird, setNoThird] = useState(() => readNoThird(saved as unknown as Record<string, unknown>));
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const input = useMemo(() => keyAudio(stems, original), [stems, original]);
@@ -132,12 +137,19 @@ export function SongKey({
       setSetting(
         storageKey,
         ":options",
-        JSON.stringify({ ...readOptions(storageKey, {}), songKey: override, detectedKey: estimate, keyAudioSource: analysisSource }),
+        JSON.stringify({
+          ...readOptions(storageKey, {}),
+          songKey: override,
+          detectedKey: estimate,
+          keyAudioSource: analysisSource,
+          keyThird: noThird ? "none" : undefined,
+        }),
       );
     } catch {
       setError("Could not save the song key.");
     }
-  }, [storageKey, override, estimate, analysisSource]);
+  }, [storageKey, override, estimate, analysisSource, noThird]);
+  useEffect(() => onNoThird?.(noThird), [noThird, onNoThird]);
   const spellingKey = effectiveSongKey(override, libraryKey, estimate);
   useEffect(() => onSpellingKey?.(spellingKey), [spellingKey, onSpellingKey]);
   const name = override || estimate?.name;
@@ -146,12 +158,15 @@ export function SongKey({
     [storageKey, original, stems, sections, name],
   );
   // A modal flavour is named after the key, such as "G major (Mixolydian)". The key itself, and the transposition, stay the major or minor key.
-  const flavour = !override && estimate?.flavour ? ` (${FLAVOUR_NAMES[estimate.flavour]})` : "";
+  // With no clear third the key is named by its tonic alone, and the major or minor flavour is not claimed.
+  const flavour = !override && !noThird && estimate?.flavour ? ` (${FLAVOUR_NAMES[estimate.flavour]})` : "";
   const root = name ? KEY_NAMES.indexOf(name.split(" ")[0]) : -1;
-  const displayed = root < 0 ? "" : `${KEY_NAMES[(((root + shift) % 12) + 12) % 12]} ${name!.split(" ")[1]}`;
+  const shown = root < 0 ? "" : `${KEY_NAMES[(((root + shift) % 12) + 12) % 12]} ${name!.split(" ")[1]}`;
+  const displayed = noThird && shown ? keyWithoutThird(shown) : shown;
+  const named = name ? (noThird ? keyWithoutThird(name) : `${name}${flavour}`) : "";
   return (
     <section aria-label="Song key" className="flex flex-wrap items-center gap-3 rounded-lg border border-seam px-3 py-2 text-sm">
-      <strong>Song key: {name ? `${name}${flavour}` : busy ? "Analysing…" : "Unknown"}</strong>
+      <strong>Song key: {named || (busy ? "Analysing…" : "Unknown")}</strong>
       <label>
         Key override{" "}
         <select
@@ -179,6 +194,15 @@ export function SongKey({
             Use it
           </Button>
         </span>
+      )}
+      {name && (
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={noThird} onChange={(e) => setNoThird(e.target.checked)} />
+          No clear third
+        </label>
+      )}
+      {!noThird && thirdUnclear(estimate) && (
+        <span>The analysis could not tell whether the third is major or minor. If you hear only the root and fifth, tick No clear third.</span>
       )}
       {name && shift !== 0 && (
         <span>

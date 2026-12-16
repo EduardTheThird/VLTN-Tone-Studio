@@ -6,6 +6,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **No clear third.** The song key panel can mark a song that has only a root and fifth. The key is named by its tonic alone, the panel says when the analysis could not tell major from minor, and the solo scale starts on the new **Suspended pentatonic** on the tonic.
 - **Section calls.** Metronome settings can load your own spoken word for each kind of section and play it on the click output one bar before each section with that name. The switch is saved for each song and is off until you turn it on. A seek or a jump past the call's beat skips it.
 - **Take a request.** The queue panel can find a song by title, artist or key and play it next, then carry on with the set. It shows which song the set returns to and offers one **Undo request** until the request starts or the queue changes. Searching never loads a song or sends cues.
 - **Bass and kick.** Each section can choose how its generated bass meets the kick: **Land together**, **Hold through** (only on the bar's first beat and chord changes), **Answer** (a step after the other kicks) or **Keep my timing**. A note pulled onto the kick no longer moves across a chord change. Saved songs keep their parts until **Update…**.

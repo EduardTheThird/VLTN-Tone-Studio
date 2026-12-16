@@ -191,3 +191,15 @@ describe("parseSoloScale", () => {
     expect(parseSoloScale("blues")).toEqual({});
   });
 });
+
+describe("no clear third", () => {
+  it("offers a suspended pentatonic with no third, on the tonic, in five positions", () => {
+    expect(defaultSoloScale("A major", true)).toEqual({ scale: "suspendedPentatonic", root: A });
+    expect(scaleDef("suspendedPentatonic").intervals).toEqual([0, 2, 5, 7, 10]);
+    expect(parseSoloScale({ scale: "suspendedPentatonic" })).toEqual({ scale: "suspendedPentatonic" });
+    const positions = scalePositions(A, "suspendedPentatonic");
+    expect(positions).toHaveLength(5);
+    const pcs = new Set(positions.flatMap((p) => p.notes.map((n) => n.pc)));
+    expect(pcs.has((A + 3) % 12) || pcs.has((A + 4) % 12)).toBe(false);
+  });
+});

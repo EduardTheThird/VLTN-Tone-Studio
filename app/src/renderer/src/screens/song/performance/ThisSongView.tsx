@@ -1,7 +1,7 @@
 // The This song view: the song's analysis, speed, shape, key, solo scale, imports, loudness, band and sections.
 // Memoised: its handlers keep their identity (see use-stable-callback.ts), so it re-renders only when what it shows changes, not on every
 // change elsewhere on the Performance screen.
-import { memo } from "react";
+import { memo, useState } from "react";
 import type { LibrarySong } from "@shared/song-library";
 import { pcmMemoryShape } from "@/song/audio/playback-pcm";
 import type { PartChoices } from "@/song/band/part-choice";
@@ -118,6 +118,8 @@ export const ThisSongView = memo(function ThisSongView({
   onView,
 }: ThisSongViewProps) {
   const analysis = useSongAnalysis();
+  // Whether the song has no clear third; the key panel owns the saved choice and reports it, so the solo scale follows at once.
+  const [noThird, setNoThird] = useState<boolean | undefined>(undefined);
   return (
     <ScreenBoundary name="Performance this song">
       <AnalysisCard
@@ -144,10 +146,11 @@ export const ThisSongView = memo(function ThisSongView({
         shift={shift}
         libraryKey={savedSong?.key ?? undefined}
         onSpellingKey={onSpellingKey}
+        onNoThird={setNoThird}
         sections={sectionList}
       />
       <h3 className="text-sm font-semibold">Solo scale</h3>
-      <SoloScales key={`${key}:${soloVersion}`} songKey={spellingKey} shift={shapeShift} capo={capo} storageKey={key} />
+      <SoloScales key={`${key}:${soloVersion}`} songKey={spellingKey} shift={shapeShift} capo={capo} storageKey={key} noThird={noThird} />
       <SongMapImport
         songKey={key}
         libraryId={source?.libraryId}
