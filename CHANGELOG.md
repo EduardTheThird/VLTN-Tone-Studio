@@ -6,6 +6,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **Fairer rhythm matches.** Match a rhythm in the Band panel's Styles tab now compares every style on the same number of its own patterns, so a style with extra measured grooves no longer wins by having more tries. It leaves out styles in another meter, and triplet styles when the accents are straight, and says which feel it heard and what it left out. **Include other meters and feels** keeps them all (spec 251 phase 1).
 - **Where the parts came from.** After **Generate**, the Band part view says for the section shown which bars of the drums and bass played like the take, used a pattern or beat from it, played the style, were kept by you or rest.
 - **Length of bar.** The Timing tab can give one bar its own length, for a recording with a short or long bar. Every later bar line moves with it, so the later bars keep their length and no beat time moves. A preview says what moves before you apply it, and **Undo bar length** puts the bars back.
 - **Skipped on this take.** A lyric line that the chart sings more than once, or that the recording seems to leave out, can be marked **Skipped on this take** at that one place. The line stays in your lyrics and the editor, and leaves the stage and audience views. **Sung here** brings it back. A new or restored chart starts without these marks.

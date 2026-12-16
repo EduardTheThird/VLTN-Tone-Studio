@@ -179,7 +179,9 @@ export function useBandPreview(band: BandState & BandEdits & BandGeneration) {
     if (input.kind === "guitar" && !guitar) return null;
     const accents = input.kind === "taps" ? input.accents : guitarAccents(sliceAudio(guitar!, passage), passage.start);
     const plan = rows.find((row) => row.plan.sectionId === passage.sectionId)?.plan;
-    return matchRhythm(grid, passage, accents, plan?.energy ?? 3, plan?.busy ?? 3, settings.complexity, settings.engine);
+    return matchRhythm(grid, passage, accents, plan?.energy ?? 3, plan?.busy ?? 3, settings.complexity, settings.engine, {
+      reinterpret: input.reinterpret === true,
+    });
   };
 
   const styleMix = async (passage: StylePassage, choices: AuditionStyles, signal: AbortSignal, sectionId?: string) => {
