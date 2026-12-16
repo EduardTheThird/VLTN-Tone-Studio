@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { host } from "@/host";
 import { downloadText } from "@/lib/download-text";
-import { EVIDENCE_LABEL, runEntries, runSheet, runVerdict, type RunEvidence, type RunObservation } from "@/song/performance/run-sheet";
+import { EVIDENCE_LABEL, loadRunDraft, runEntries, runKey, runSheet, runVerdict, saveRunDraft, type RunEvidence, type RunObservation } from "@/song/performance/run-sheet";
 import { showLogData, useShowLog } from "@/song/performance/show-log-store";
 
 const EVIDENCE: RunEvidence[] = ["simulator", "audio", "pedal"];
@@ -14,11 +14,24 @@ const RESULT = { pass: "Pass", fail: "Fail", incomplete: "Incomplete" } as const
  */
 export function RunSheet() {
   const version = useShowLog((s) => s.version);
-  const [evidence, setEvidence] = useState<RunEvidence | null>(null);
-  const [expectedSongs, setExpectedSongs] = useState(6);
-  const [observations, setObservations] = useState<Partial<Record<number, RunObservation>>>({});
   // The log is one object that grows in place, so the entries follow its version, not its identity.
   const data = showLogData();
+  // What the performer chose is kept for this run, so closing the report and opening it again keeps the marks. A new run starts empty.
+  const key = runKey(data);
+  const [draftKey, setDraftKey] = useState(key);
+  const [evidence, setEvidence] = useState<RunEvidence | null>(() => loadRunDraft(key)?.evidence ?? null);
+  const [expectedSongs, setExpectedSongs] = useState(() => loadRunDraft(key)?.expectedSongs ?? 6);
+  const [observations, setObservations] = useState<Partial<Record<number, RunObservation>>>(() => loadRunDraft(key)?.observations ?? {});
+  if (draftKey !== key) {
+    const draft = loadRunDraft(key);
+    setDraftKey(key);
+    setEvidence(draft?.evidence ?? null);
+    setExpectedSongs(draft?.expectedSongs ?? 6);
+    setObservations(draft?.observations ?? {});
+  }
+  useEffect(() => {
+    if (draftKey === key) saveRunDraft(key, { evidence, expectedSongs, observations });
+  }, [key, draftKey, evidence, expectedSongs, observations]);
   const entries = useMemo(() => runEntries(data), [data, version]);
   const input = { evidence, expectedSongs, observations, platform: host.platform };
   const verdict = runVerdict(data, input);

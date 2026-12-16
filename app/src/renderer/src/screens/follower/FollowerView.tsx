@@ -33,7 +33,7 @@ export function FollowerView({ client, state }: { client: FollowerClient; state:
       </header>
       {state.lost && model && (
         <p role="alert" className="follower-lost">
-          Lost link · last seen {lastSeen(model, index)}
+          {lostLabel(model, index)}
         </p>
       )}
       <section className="follower-stage" aria-label="Song">
@@ -95,6 +95,21 @@ export function lastSeen(model: AudienceModel, index: number): string {
   return model.title || "the start of the song";
 }
 
+/** The next section heading after the line, or null when the song has no more sections (spec 235). */
+export function nextSection(model: AudienceModel, index: number): string | null {
+  for (let i = Math.max(index + 1, 0); i < model.lines.length; i++) {
+    const heading = model.lines[i].heading;
+    if (heading) return heading;
+  }
+  return null;
+}
+
+/** "Lost link · last seen Verse 2 · next Chorus": where the song was, and what comes after it, so the band can carry on from memory. */
+export function lostLabel(model: AudienceModel, index: number): string {
+  const next = nextSection(model, index);
+  return `Lost link · last seen ${lastSeen(model, index)}${next ? ` · next ${next}` : ""}`;
+}
+
 /**
  * The line on screen, read from the performer's clock once per frame. Only a change of line re-renders the page. While the link is
  * lost (`frozenAt`), the line stays where the song was when the app was last heard, so the page never shows a guess as if it followed.
@@ -142,6 +157,11 @@ function Timed({ model, index, size, shift, chords }: { model: AudienceModel; in
       <p className="follower-current" style={{ fontSize: text }}>
         {current ? formatted(current.text) : null}
       </p>
+      {next?.heading && (
+        <p className="follower-next-heading" style={{ fontSize: `calc(${text} * 0.25)` }}>
+          Next: {next.heading}
+        </p>
+      )}
       {next && (
         <p className="follower-next" style={{ fontSize: `calc(${text} * 0.6)` }}>
           {formatted(next.text || next.heading || "")}
