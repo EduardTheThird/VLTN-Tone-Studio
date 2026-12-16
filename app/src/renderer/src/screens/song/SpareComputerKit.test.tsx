@@ -46,5 +46,5 @@ it("checks a kit against this computer and adds its layout and controls only whe
 it("says why a file cannot be read", async () => {
   render(<SpareComputerKit session={session()} />);
   fireEvent.change(screen.getByLabelText("Spare computer kit file"), { target: { files: [new File(["{"], "kit.json")] } });
-  expect(await screen.findByText("Choose a spare computer kit saved from Tone Studio.")).toBeTruthy();
+  expect(await screen.findByText("Choose a spare computer kit file.")).toBeTruthy();
 });

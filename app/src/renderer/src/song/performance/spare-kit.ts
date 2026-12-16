@@ -54,9 +54,9 @@ function parsePort(raw: unknown): SparePort | null {
 export function parseSpareKit(raw: unknown): SpareKit {
   const kit = (raw ?? {}) as Partial<SpareKit>;
   if (typeof kit.format === "string" && /^vltn-spare-kit-v\d+$/.test(kit.format) && kit.format !== SPARE_KIT_FORMAT) {
-    throw new Error("This kit was made by a newer version. Update Tone Studio on this computer, then import it again.");
+    throw new Error("This kit was made by a newer version. Update the app on this computer, then import it again.");
   }
-  if (kit.format !== SPARE_KIT_FORMAT) throw new Error("Choose a spare computer kit saved from Tone Studio.");
+  if (kit.format !== SPARE_KIT_FORMAT) throw new Error("Choose a spare computer kit file.");
   const name = typeof kit.name === "string" ? kit.name.trim() : "";
   if (!name || name.length > NAME_LIMIT) throw new Error(`The kit needs a name of 1 to ${NAME_LIMIT} characters.`);
   if (typeof kit.created !== "string" || Number.isNaN(Date.parse(kit.created))) throw new Error("The kit has no valid date.");
