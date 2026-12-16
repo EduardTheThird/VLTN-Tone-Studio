@@ -30,6 +30,7 @@ const KINDS = [
   "main-lost",
   "main-back",
   "slept",
+  "audio-stopped",
   "reconnected",
   "midi-late",
   "midi-dropped",
@@ -256,6 +257,8 @@ function describe(e: ShowEvent, fields: ReportFields, occurrence: number): strin
       return "Main output back";
     case "slept":
       return "The computer slept during the song";
+    case "audio-stopped":
+      return "The audio stopped during the song";
     case "reconnected":
       return "The cue output came back";
     case "midi-late":

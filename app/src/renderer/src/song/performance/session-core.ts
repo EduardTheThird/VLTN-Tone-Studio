@@ -141,6 +141,8 @@ export interface SleepRecovery {
   cuesWereOn: boolean;
   /** The song asks the RC-10R for its drums, whose place after the sleep is unknown, so only the top is offered */
   pedalDrums: boolean;
+  /** "audio": the computer stayed awake but its audio stopped mid-song (spec 213). Absent for a sleep. */
+  cause?: "audio";
 }
 
 /** The output that came back mid-song, and whether the song asks the RC-10R for its drums (arming then pauses for a restart). */

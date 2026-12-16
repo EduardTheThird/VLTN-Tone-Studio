@@ -37,6 +37,8 @@ const mocks = vi.hoisted(() => ({
   song: { source: null as unknown },
   position: 0,
   audioNow: 0,
+  /** False to stand for an audio context the system holds (spec 213) */
+  audioRunning: true,
   jumps: [] as { to: number; at: number }[],
   cancelOk: true,
   plans: [] as { cap: number | null; jump: { at: number; position: number } | null }[],
@@ -165,6 +167,9 @@ vi.mock("@/song/stems/player", () => ({
     behaviour = "next";
     disposed = false;
     isPlaying = false;
+    get audioRunning() {
+      return mocks.audioRunning;
+    }
     onEnded?: () => void;
     onLoopScheduled: ((loop: { to: number; at: number; when: number }) => void) | null = null;
     onOutputWarning: ((message: string) => void) | null = null;
@@ -558,6 +563,51 @@ describe("sleep (spec 217)", () => {
       expect(session.state.slept).not.toBeNull();
       session.dispose();
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("pauses once, with cues off, when the audio stops for two seconds while the computer stays awake (spec 213)", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      useMidiConfiguration.setState({ sendCues: { on: true, outputId: "usb" } });
+      const { session } = armedSession();
+      await session.play();
+      mocks.position = 37;
+      mocks.audioRunning = false;
+      vi.advanceTimersByTime(1000);
+      expect(session.state.playing).toBe(true);
+      vi.advanceTimersByTime(1000);
+      expect(session.state.playing).toBe(false);
+      expect(selectArmed(session.state)).toBe(false);
+      expect(session.state.slept).toEqual({ position: 37, cuesWereOn: true, pedalDrums: false, cause: "audio" });
+      vi.advanceTimersByTime(5000);
+      expect(session.state.slept?.cause).toBe("audio");
+      session.dispose();
+    } finally {
+      mocks.audioRunning = true;
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves a song alone when the audio is held for only a moment, or while it is stopped", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      const { session } = armedSession();
+      mocks.audioRunning = false;
+      vi.advanceTimersByTime(3000);
+      expect(session.state.slept).toBeNull();
+      mocks.audioRunning = true;
+      await session.play();
+      mocks.audioRunning = false;
+      vi.advanceTimersByTime(1000);
+      mocks.audioRunning = true;
+      vi.advanceTimersByTime(3000);
+      expect(session.state.playing).toBe(true);
+      expect(session.state.slept).toBeNull();
+      session.dispose();
+    } finally {
+      mocks.audioRunning = true;
       vi.useRealTimers();
     }
   });

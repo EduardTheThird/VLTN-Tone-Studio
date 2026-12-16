@@ -117,7 +117,7 @@ export function observeShowSession(store: Pick<StoreApi<Transitions>, "subscribe
     if (s.playing !== p.playing) recordShow(s.playing ? "play" : "stop");
     if (!!s.armedOutput !== !!p.armedOutput) recordShow(s.armedOutput ? "armed" : "disarmed");
     if (s.mainLost !== p.mainLost) recordShow(s.mainLost ? "main-lost" : "main-back");
-    if (s.slept && !p.slept) recordShow("slept");
+    if (s.slept && !p.slept) recordShow(s.slept.cause === "audio" ? "audio-stopped" : "slept");
     if (s.reconnected && !p.reconnected) recordShow("reconnected");
   });
 }

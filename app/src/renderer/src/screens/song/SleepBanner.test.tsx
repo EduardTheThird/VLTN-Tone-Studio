@@ -46,3 +46,13 @@ it("can stay paused", () => {
   fireEvent.click(screen.getByRole("button", { name: "Stay paused" }));
   expect(dismissSleep).toHaveBeenCalledTimes(1);
 });
+
+it("says the audio stopped, and what to check, when the computer stayed awake (spec 213)", () => {
+  const { session } = fakeSession({ position: 37, cuesWereOn: false, pedalDrums: false, cause: "audio" });
+  render(<SleepBanner session={session} />);
+  const alert = screen.getByRole("alert", { name: "Audio stopped" });
+  expect(alert.textContent).toContain("The audio output stopped, so playback paused at 0:37.");
+  expect(alert.textContent).toContain("Check the audio interface and its cable");
+  expect(alert.textContent).not.toContain("slept");
+  expect(screen.getByRole("button", { name: "Continue from 0:37" })).toBeTruthy();
+});

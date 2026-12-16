@@ -421,6 +421,15 @@ export class StemPlayer {
     return this.playing;
   }
 
+  /**
+   * False when the audio context is held (suspended, interrupted or closed) by the system or a device change, so nothing reaches the
+   * outputs and the audio clock stands still (spec 213). A context that reports no state counts as running.
+   */
+  get audioRunning(): boolean {
+    const state = this.ctx.state as string | undefined;
+    return state !== "suspended" && state !== "interrupted" && state !== "closed";
+  }
+
   /** Playback position in seconds. Negative during a count-in. */
   get position(): number {
     if (!this.playing) return this.offset;

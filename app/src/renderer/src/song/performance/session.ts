@@ -78,6 +78,8 @@ const PLAYED_CHECK_MS = 1000;
 
 /** A once-a-second timer that fires this much late means the computer slept (spec 217). */
 export const SLEEP_GAP_MS = 5000;
+/** Seconds of held audio, while a song plays, that count as the audio having stopped (spec 213). */
+export const AUDIO_HELD_TICKS = 2;
 
 const NOT_ON_SCREEN = (): Hint => "This control is not on screen.";
 /** The view actions before the performance screen has supplied its own. */
@@ -826,7 +828,16 @@ export class PerformanceSession {
    * The computer is about to sleep (spec 217). A song that plays or is about to start pauses now, so the wake finds it paused and
    * silent; the performer then continues or starts from the top. A stopped song only remembers nothing: waking it changes nothing.
    */
-  systemSuspended = () => {
+  systemSuspended = () => this.pauseForRecovery();
+
+  /**
+   * The computer stayed awake but its audio stopped mid-song (spec 213): the audio context was held by the system, a device change or a
+   * driver reset, so the song went silent and its clock stood still. It is handled like a sleep: the song pauses where it was, cues go
+   * off, and the performer chooses how to go on. Nothing resumes the audio by itself.
+   */
+  audioStopped = () => this.pauseForRecovery("audio");
+
+  private pauseForRecovery(cause?: "audio") {
     if (this.state.slept) return;
     if (!this.state.playing && !this.state.starting && !this.playPending) return;
     const cuesWereOn = !!this.state.armedOutput;
@@ -836,7 +847,7 @@ export class PerformanceSession {
     this.batch(() => {
       // Cues go off with the sleep: the ports from before are stale, and a wake must not send a recall or a start unasked.
       if (cuesWereOn) this.outputPart.setArmed(false);
-      this.set({ slept: { position, cuesWereOn, pedalDrums } });
+      this.set({ slept: { position, cuesWereOn, pedalDrums, ...(cause ? { cause } : {}) } });
     });
   };
 
@@ -852,11 +863,22 @@ export class PerformanceSession {
   private watchForSleep() {
     clearInterval(this.sleepWatch);
     let last = Date.now();
+    let heldTicks = 0;
     this.sleepWatch = setInterval(() => {
       const now = Date.now();
       const gap = now - last;
       last = now;
-      if (gap < SLEEP_GAP_MS) return;
+      // Audio held while the song plays: two ticks in a row, so the moment Play waits for the context to start is never taken for it.
+      const held = this.state.playing && !this.state.slept && this.state.player?.isPlaying && this.state.player.audioRunning === false;
+      heldTicks = held ? heldTicks + 1 : 0;
+      if (gap < SLEEP_GAP_MS) {
+        if (heldTicks >= AUDIO_HELD_TICKS) {
+          heldTicks = 0;
+          this.audioStopped();
+        }
+        return;
+      }
+      heldTicks = 0;
       if (!this.state.playing && !this.state.starting && !this.playPending) return;
       this.systemSuspended();
       this.systemResumed();

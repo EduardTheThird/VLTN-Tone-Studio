@@ -6,6 +6,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **Audio that stops mid-song** while the computer stays awake (a driver reset, the interface dropping off, the system holding the audio) now pauses the song after two seconds, turns Send cues off and offers **Continue from**, **Back to the top** or **Stay paused**, the same as after a sleep. Before, the song went silent and its cues stood still while the app still showed it playing. The show report and the release run sheet record it as a fault.
 - **Band sync** followers see the coming section: **Lost link · last seen Verse 2 · next Chorus** when the link drops, and **Next: Chorus** above the next line while following, when the next line starts a new section.
 - **Release run sheet** keeps your choices for the run (what the run used, the number of songs and what you heard in each), so closing the show report no longer clears them. A new run starts with an empty sheet.
 - **Mark that moment** now also keeps where the mark fell in the song. After the show, the song's **Rehearsal ranges** lists its marks, and **Save as range** saves a range from two bars before the mark to two bars after it, on the song's beat grid or tempo. The range is only saved and selected: you enter it and press Play yourself, so nothing loops on its own. The marks stay on this computer, up to 12 a song.
