@@ -244,7 +244,7 @@ A program change or Song Select on the selected input can load a saved song.
 
 ## Playlists
 
-Make playlists under **Songs & sets**. Sets, smart playlists, the queue and history are in the [song library guide](SONG-LIBRARY.md#playlist-sets-and-smart-playlists).
+Make playlists under **Songs & sets**. Sets, smart playlists, the queue and history are in the [song library guide](SONG-LIBRARY.md#playlist-sets-and-smart-playlists). To play a request next and then carry on with the set, use **Take a request** in the queue panel ([Queue](SONG-LIBRARY.md#queue)).
 
 - After saving, run **Check playlist** for file sizes and cue preparation, then **Verify for show** for checksums and current routes. **Freeze for tonight** then lists any later change to the show's songs, order or rules.
 - **Load set paused** prepares the set. **Play playlist** or **Play from here** starts it.

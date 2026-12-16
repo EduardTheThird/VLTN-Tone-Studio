@@ -97,3 +97,14 @@ export function moveToTop(state: QueueState, index: number): QueueEdit {
 export function moveToBottom(state: QueueState, index: number): QueueEdit {
   return moveInQueue(state, index, state.queue.length - 1);
 }
+
+/**
+ * Takes back a request played next (spec 233): the queue goes back to `before`, the queue as it was before the request went in. Allowed only
+ * while the queue is still exactly `after`, the queue the request made, with the same song playing, so nothing done since is lost and the
+ * request has not started.
+ */
+export function undoRequest(state: QueueState, before: QueueState, after: QueueState): QueueEdit {
+  const same = state.position === after.position && state.queue.length === after.queue.length && state.queue.every((id, i) => id === after.queue[i]);
+  if (!same || before.position !== after.position) return { ok: false, reason: "The queue has changed since the request, so it can no longer be undone." };
+  return ok([...before.queue], state.position, overridesFor(before.queue.length, before.overrides));
+}

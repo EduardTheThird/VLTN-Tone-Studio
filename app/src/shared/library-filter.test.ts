@@ -5,6 +5,7 @@ import {
   folderScope,
   letterIndex,
   ruleProblem,
+  requestSongs,
   searchSongs,
   sortSongs,
   validateSmartRules,
@@ -240,5 +241,29 @@ describe("sorting, search and the A to Z index", () => {
     const many = Array.from({ length: 22 }, (_, i) => make({ title: i === 0 ? "1 Intro" : i < 12 ? `Alpha ${i}` : `Zeta ${i}` }));
     const sorted = sortSongs(many, "title");
     expect(letterIndex(sorted).map((entry) => entry.letter)).toEqual(["#", "A", "Z"]);
+  });
+});
+
+describe("requestSongs", () => {
+  const songs = [
+    make({ title: "Wonderwall", artist: "Oasis", key: "F sharp minor" }),
+    make({ title: "Hey Jude", artist: "The Beatles", key: "F major" }),
+    make({ title: "Jude's Song", artist: "Other" }),
+    make({ title: "Encore Tune", artist: "Band", keywords: ["encore"] }),
+  ];
+
+  it("finds nothing until something is typed", () => {
+    expect(requestSongs(songs, "  ")).toEqual([]);
+  });
+
+  it("matches title, artist, key and keywords, with titles that start with the words first", () => {
+    expect(requestSongs(songs, "jude").map((song) => song.title)).toEqual(["Jude's Song", "Hey Jude"]);
+    expect(requestSongs(songs, "oasis").map((song) => song.title)).toEqual(["Wonderwall"]);
+    expect(requestSongs(songs, "f major").map((song) => song.title)).toEqual(["Hey Jude"]);
+    expect(requestSongs(songs, "encore").map((song) => song.title)).toEqual(["Encore Tune"]);
+  });
+
+  it("returns at most the limit", () => {
+    expect(requestSongs(songs, "e", 2)).toHaveLength(2);
   });
 });

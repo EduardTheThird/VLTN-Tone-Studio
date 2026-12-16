@@ -39,7 +39,9 @@ import {
   removeFromQueue as queueRemove,
   moveInQueue as queueMove,
   setEntryOverride as queueOverride,
+  undoRequest as queueUndoRequest,
   type QueueEdit,
+  type QueueState,
 } from "./queue";
 import { overridesFor, type EntryOverride } from "@shared/entry-overrides";
 import { decodeTrack, encodeTrack } from "./codec/flac-client";
@@ -147,6 +149,8 @@ export interface LibraryState {
   holdChain(hold: LibraryState["chainHold"]): void;
   /** Puts `id` straight after the playing song. Returns the reason when the queue did not change. */
   playNextSong(id: string): string | null;
+  /** Takes back a request played next: the queue goes back to `before` while it is still exactly `after` (spec 233). */
+  undoRequest(before: QueueState, after: QueueState): string | null;
   /** Adds songs to the end of the queue. A single song loaded on its own starts a queue that then plays on. */
   addToQueue(ids: string[], overrides?: (EntryOverride | null)[]): string | null;
   /** Removes an upcoming entry. The playing song and the songs before it cannot be removed. */
@@ -1072,6 +1076,7 @@ export const useSongLibrary = create<LibraryState>((set, get) => {
       if (get().position < 0) return "Load a song first.";
       return queueEdit(playNext(queueState(), id));
     },
+    undoRequest: (before, after) => queueEdit(queueUndoRequest(queueState(), before, after)),
     addToQueue: (ids, overrides) => {
       const { queue, position, playlistPlaying } = get();
       if (position < 0) return "Load a song first.";
