@@ -25,6 +25,8 @@ export interface ReportInput {
   lastError: RequestError | null;
   /** Monitor lines, only when the monitor is on */
   monitor: MidiLogEntry[] | null;
+  /** The MIDI endpoints section (spec 247, midi-endpoints.ts), when the caller read it */
+  endpoints?: string[];
   /** Folder of the session log files; null when the log lives in this browser tab */
   logFolder: string | null;
   now?: number;
@@ -67,6 +69,7 @@ export function buildReport(r: ReportInput): string {
     `Pedal model: ${r.device ? pedalName(r.device) : "unknown"}`,
     `MIDI port: ${r.portName ?? "none"}`,
     `Visible MIDI ports: ${r.connectionError?.ports ? r.connectionError.ports.join(", ") || "none" : "not listed"}`,
+    ...(r.endpoints ?? []),
     ...hostLines(h),
     `Session log: ${r.logFolder ? `${r.logFolder} (Save log in Diagnostics)` : "kept in this browser tab (Save log in Diagnostics)"}`,
     `Last connection error: ${r.connectionError ? `${r.connectionError.code}: ${r.connectionError.message}` : "none"}`,

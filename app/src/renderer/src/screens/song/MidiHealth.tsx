@@ -15,6 +15,7 @@ import { useBluetooth, resetBluetoothTiming } from "@/bluetooth/connection";
 import { HelpNote } from "@/components/ui/help-note";
 import { PedalSettings } from "./PedalSettings";
 import { MemoryUse } from "./MemoryUse";
+import { MidiPorts } from "./MidiPorts";
 
 /** How often the counters on screen may refresh. The scheduler and Bluetooth writes update their stores far more often than that. */
 const REFRESH_MS = 500;
@@ -197,6 +198,7 @@ export function MidiHealth({
         >
           Reset timing counters
         </button>
+        {open && <MidiPorts />}
         <div className="max-h-40 overflow-auto">
           <table className="w-full text-left" aria-label="Recent MIDI dispatch">
             <thead>
