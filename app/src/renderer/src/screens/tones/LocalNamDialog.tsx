@@ -16,6 +16,7 @@ import { useDevice, usePedalName } from "@/state/device";
 import { DEFAULT_DEVICE, pedalName } from "@/state/device-model";
 import type { OpenFile } from "@/state/ui";
 import { CabIrPicker, noCabIrReason } from "./CabIrPicker";
+import { CaptureFit } from "./CaptureFit";
 import { SnapToneSlotPicker, TestSignalNotice } from "./SnapToneSteps";
 import { readSlots, type CabIrChoice } from "./store";
 
@@ -28,6 +29,7 @@ interface LocalNam {
   check: NamCheck;
   title: string;
   gearType: string | null;
+  levels: { input: number | null; output: number | null };
 }
 
 async function readNam(file: OpenFile): Promise<string> {
@@ -48,11 +50,19 @@ function metaString(model: unknown, key: "name" | "gear_type"): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
+/** A calibrated level in the capture's `metadata`, in dBu, or null. */
+function metaLevel(model: unknown, key: "input_level_dbu" | "output_level_dbu"): number | null {
+  if (!model || typeof model !== "object" || !("metadata" in model)) return null;
+  const meta = model.metadata;
+  const value: unknown = meta && typeof meta === "object" ? Reflect.get(meta, key) : null;
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 /** Check the capture (A1 is reshaped to the 0.5.x layout, A2 kept) and read its name and gear type. */
 function examine(fileName: string, text: string): LocalNam {
   const { json, check } = prepareNam(text);
   const model: unknown = JSON.parse(text);
-  return { json, check, title: metaString(model, "name") ?? fileName.replace(/\.nam$/i, ""), gearType: metaString(model, "gear_type") };
+  return { json, check, title: metaString(model, "name") ?? fileName.replace(/\.nam$/i, ""), gearType: metaString(model, "gear_type"), levels: { input: metaLevel(model, "input_level_dbu"), output: metaLevel(model, "output_level_dbu") } };
 }
 
 /** "NAM A2, standard size, file version 0.7.0" */
@@ -172,6 +182,7 @@ export function LocalNamDialog({ file, onClose }: { file: OpenFile | null; onClo
             <SnapToneSlotPicker value={slot} onChange={setSlot} disabled={working} />
           </div>
           {nam && (noCabIr === null ? <CabIrPicker value={cabIr} onChange={setCabIr} disabled={working} /> : <p className="text-pretty text-silkscreen-3">{noCabIr}</p>)}
+          {nam && <CaptureFit format="nam" gear={nam.gearType} device={device} cabIr={noCabIr === null ? cabIr : null} levels={nam.levels} />}
           {replacing && !working && <p className="text-pretty text-silkscreen-2">Replaces {replacing}. A SnapTone can't be read back from the pedal.</p>}
           {working && <Progress value={progress * 100} className="w-56" aria-label={phase === "converting" ? "SnapTone conversion progress" : "SnapTone write progress"} />}
           {working && <p className="text-silkscreen-3">{phase === "converting" ? "Making the SnapTone…" : `Writing ${slotText}…`}</p>}
