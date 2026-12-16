@@ -15,6 +15,26 @@ export function effectiveSongKey(override: string, libraryKey: string | undefine
   if (libraryKey) return libraryKey;
   return estimate?.confidence === "strong" ? estimate.name : undefined;
 }
+/**
+ * No clear third (spec 238): the performer hears the tonic and the fifth but no major or minor third, as in a song built on power chords.
+ * Saved in the song options as `keyThird: "none"`. The key's name still sets the spelling and the transposition; only the third is left open.
+ */
+export function readNoThird(options: Record<string, unknown>): boolean {
+  return options.keyThird === "none";
+}
+
+/** A key's name with its third left open: "F# minor" reads "F#, no clear third". */
+export function keyWithoutThird(name: string): string {
+  return `${name.split(" ")[0]}, no clear third`;
+}
+
+/** True when the estimate's alternatives hold the same tonic with the other third, so the analysis could not tell major from minor. */
+export function thirdUnclear(estimate: KeyEstimate | null): boolean {
+  if (!estimate) return false;
+  const [root, mode] = estimate.name.split(" ");
+  return estimate.alternatives.includes(`${root} ${mode === "major" ? "minor" : "major"}`);
+}
+
 export interface KeyEstimate {
   name: string;
   tonic: number;

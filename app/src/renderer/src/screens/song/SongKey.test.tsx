@@ -156,3 +156,40 @@ it("keeps a confirmed estimate and reports a different later reading instead of 
   fireEvent.click(screen.getByRole("button", { name: "Use it" }));
   expect(screen.getByText("Song key: F# minor")).toBeTruthy();
 });
+
+it("marks the song as having no clear third, names the key by its tonic, saves the mark and reports it", async () => {
+  const onNoThird = vi.fn();
+  const view = render(<SongKey stems={{ guitar: audio }} original={audio} storageKey="song" shift={2} onNoThird={onNoThird} />);
+  await act(async () => workers[0].done());
+  expect(onNoThird).toHaveBeenLastCalledWith(false);
+  fireEvent.click(screen.getByRole("checkbox", { name: "No clear third" }));
+  expect(screen.getByText("Song key: C, no clear third")).toBeTruthy();
+  expect(screen.getByText(/Displayed chords: D, no clear third/)).toBeTruthy();
+  expect(onNoThird).toHaveBeenLastCalledWith(true);
+  expect(JSON.parse(localStorage.getItem("song:options") ?? "{}").keyThird).toBe("none");
+  view.unmount();
+  render(<SongKey stems={{ guitar: audio }} original={audio} storageKey="song" />);
+  expect((screen.getByRole("checkbox", { name: "No clear third" }) as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox", { name: "No clear third" }));
+  expect(JSON.parse(localStorage.getItem("song:options") ?? "{}").keyThird).toBeUndefined();
+});
+
+it("says when the analysis could not tell a major third from a minor one", async () => {
+  render(<SongKey stems={{ guitar: audio }} original={audio} storageKey="song" />);
+  await act(async () => {
+    const worker = workers[0];
+    worker.onmessage?.({
+      data: {
+        id: worker.postMessage.mock.calls.find(([message]) => message.kind === "key")![0].id,
+        result: {
+          estimate: { name: "F# minor", tonic: 6, mode: "minor", confidence: "tentative", correlation: 0.6, margin: 0.02, alternatives: ["F# major", "A major"] },
+          keySections: [],
+        },
+      },
+    } as MessageEvent);
+  });
+  expect(screen.getByText(/could not tell whether the third is major or minor/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox", { name: "No clear third" }));
+  expect(screen.queryByText(/could not tell whether the third/)).toBeNull();
+  expect(screen.getByText("Song key: F#, no clear third")).toBeTruthy();
+});

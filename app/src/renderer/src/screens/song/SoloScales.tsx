@@ -4,6 +4,7 @@ import { KEY_NAMES } from "@/song/performance/key";
 import { octaveUp, noteName, parseSoloScale, scaleDef, scaleNotesOnNeck, scalePositions, SCALES } from "@/song/performance/scales";
 import type { ScaleId, SoloScaleChoice } from "@/song/performance/scales";
 import { readOptions, setSetting } from "@/song/performance/settings";
+import { readNoThird } from "@/song/performance/key";
 import { keyParts, keySpelling } from "@/song/performance/speed";
 import { NeckDiagram } from "./NeckDiagram";
 
@@ -41,6 +42,7 @@ export function SoloScales({
   capo,
   storageKey,
   onChange,
+  noThird: noThirdProp,
 }: {
   /** The key the chord names are spelled by */
   songKey?: string;
@@ -51,19 +53,25 @@ export function SoloScales({
   storageKey: string;
   /** Called after the choice is saved, so another view of the same panel can read it again */
   onChange?: () => void;
+  /** The song has no clear third (spec 238). Read from the song's options when not given. */
+  noThird?: boolean;
 }) {
+  const [savedNoThird] = useState(() => readNoThird(readOptions<Record<string, unknown>>(storageKey, {})));
+  const noThird = noThirdProp ?? savedNoThird;
   const [choice, setChoice] = useState<SoloScaleChoice>(() => parseSoloScale(readOptions<Record<string, unknown>>(storageKey, {}).soloScale));
   const [position, setPosition] = useState(WHOLE_NECK);
   const [labels, setLabels] = useState<Labels>(readLabels);
   const [note, setNote] = useState("");
   const parts = keyParts(songKey ?? "");
   const flats = keySpelling(songKey, shift) ?? false;
-  const scale: ScaleId = choice.scale ?? "minorPentatonic";
+  // A song with no clear third starts on a scale with no third, so the diagram does not take a major or minor side the song does not take.
+  const scale: ScaleId = choice.scale ?? (noThird ? "suspendedPentatonic" : "minorPentatonic");
   const def = scaleDef(scale);
   const mod12 = (value: number) => ((value % 12) + 12) % 12;
 
   // "From the song key" is the key's own note. The one exception is the minor pentatonic in a major key, which starts on the relative minor.
-  const relative = !!parts && !parts.minor && scale === "minorPentatonic" && choice.root === undefined;
+  // With no clear third the key's major or minor name is not a choice the performer made, so the scale starts on the tonic.
+  const relative = !noThird && !!parts && !parts.minor && scale === "minorPentatonic" && choice.root === undefined;
   const soundingRoot = choice.root ?? (parts ? (relative ? mod12(parts.pitch + 9) : parts.pitch) : 0);
   const shownRoot = mod12(soundingRoot + shift);
 
@@ -108,6 +116,7 @@ export function SoloScales({
   if (relative) {
     caption = `${name}: the same notes as ${noteName(parts.pitch + shift, flats)} major pentatonic, the song's key.`;
   }
+  if (noThird && choice.scale === undefined) caption = `${name}: no third, as the song has no clear third.`;
   if (capo > 0) caption += ` Frets are counted from the capo (capo ${capo}).`;
   const title = `${name}, ${chosen ? `position ${chosen.number}` : "whole neck"}`;
 

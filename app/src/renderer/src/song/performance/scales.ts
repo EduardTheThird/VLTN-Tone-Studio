@@ -4,7 +4,7 @@ import { KEY_NAMES } from "./key";
 import { keyParts } from "./speed";
 
 /** The scales a player can pick. */
-export type ScaleId = "minorPentatonic" | "majorPentatonic" | "blues" | "naturalMinor" | "major" | "dorian" | "mixolydian" | "harmonicMinor";
+export type ScaleId = "minorPentatonic" | "majorPentatonic" | "blues" | "naturalMinor" | "major" | "dorian" | "mixolydian" | "harmonicMinor" | "suspendedPentatonic";
 
 /** A scale: its name, the semitones of each note above the root, and a degree label (R, b3, 5 …) for each of them. */
 export interface ScaleDef {
@@ -14,7 +14,7 @@ export interface ScaleDef {
   degrees: string[];
 }
 
-/** The eight scales, in the order the picker lists them. */
+/** The nine scales, in the order the picker lists them. */
 export const SCALES: ScaleDef[] = [
   { id: "minorPentatonic", name: "Minor pentatonic", intervals: [0, 3, 5, 7, 10], degrees: ["R", "b3", "4", "5", "b7"] },
   { id: "majorPentatonic", name: "Major pentatonic", intervals: [0, 2, 4, 7, 9], degrees: ["R", "2", "3", "5", "6"] },
@@ -24,6 +24,8 @@ export const SCALES: ScaleDef[] = [
   { id: "dorian", name: "Dorian", intervals: [0, 2, 3, 5, 7, 9, 10], degrees: ["R", "2", "b3", "4", "5", "6", "b7"] },
   { id: "mixolydian", name: "Mixolydian", intervals: [0, 2, 4, 5, 7, 9, 10], degrees: ["R", "2", "3", "4", "5", "6", "b7"] },
   { id: "harmonicMinor", name: "Harmonic minor", intervals: [0, 2, 3, 5, 7, 8, 11], degrees: ["R", "2", "b3", "4", "5", "b6", "7"] },
+  // No third at all, so it fits a song whose third is not clear (spec 238).
+  { id: "suspendedPentatonic", name: "Suspended pentatonic", intervals: [0, 2, 5, 7, 10], degrees: ["R", "2", "4", "5", "b7"] },
 ];
 
 /** The definition of a scale. */
@@ -171,11 +173,14 @@ export interface DefaultSoloScale {
 
 /**
  * The default solo scale for a song key: the minor pentatonic. A minor key uses its own tonic. A major key uses its relative minor (the
- * 6th degree), which has the same notes as the major key's major pentatonic, so nothing clashes. Null when no key is known.
+ * 6th degree), which has the same notes as the major key's major pentatonic, so nothing clashes. A song with no clear third gets the
+ * suspended pentatonic on its tonic. Null when no key is known.
  */
-export function defaultSoloScale(songKey: string | undefined): DefaultSoloScale | null {
+export function defaultSoloScale(songKey: string | undefined, noThird = false): DefaultSoloScale | null {
   const parts = keyParts(songKey ?? "");
   if (!parts) return null;
+  // A song with no clear third (spec 238) takes a scale with no third, on its own tonic.
+  if (noThird) return { scale: "suspendedPentatonic", root: parts.pitch };
   if (parts.minor) return { scale: "minorPentatonic", root: parts.pitch };
   return { scale: "minorPentatonic", root: mod12(parts.pitch + 9), relativeOf: `${KEY_NAMES[parts.pitch]} major` };
 }

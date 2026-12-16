@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectKey, detectKeyFrom, effectiveSongKey, keyAudio, keyFromChroma, keyOfSong, KEY_NAMES, readKey, type KeyEstimate } from "./key";
+import { detectKey, detectKeyFrom, effectiveSongKey, keyAudio, keyFromChroma, keyOfSong, keyWithoutThird, KEY_NAMES, readKey, readNoThird, thirdUnclear, type KeyEstimate } from "./key";
 import { evidenceIn, keyFramesOf, type KeyEvidence } from "../analysis/key-evidence";
 import type { PcmAudio } from "../types";
 const major = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88];
@@ -303,5 +303,20 @@ describe("power chords and the third (spec 181)", () => {
     ];
     expect(detectKeyFrom(evidence(tie))?.name).toBe("A major");
     expect(detectKeyFrom(evidence(tie, { runs }))?.name).toBe("F# minor");
+  });
+});
+
+describe("no clear third", () => {
+  it("reads the saved mark, names a key by its tonic, and sees when the runner-up has the other third", () => {
+    expect(readNoThird({ keyThird: "none" })).toBe(true);
+    expect(readNoThird({ keyThird: "major" })).toBe(false);
+    expect(readNoThird({})).toBe(false);
+    expect(keyWithoutThird("F# minor")).toBe("F#, no clear third");
+    const estimate = (name: string, alternatives: string[]): KeyEstimate =>
+      ({ name, tonic: 6, mode: "minor", correlation: 0.6, margin: 0.02, confidence: "tentative", alternatives }) as KeyEstimate;
+    expect(thirdUnclear(estimate("F# minor", ["A major", "F# major"]))).toBe(true);
+    expect(thirdUnclear(estimate("A major", ["A minor"]))).toBe(true);
+    expect(thirdUnclear(estimate("F# minor", ["A major"]))).toBe(false);
+    expect(thirdUnclear(null)).toBe(false);
   });
 });
