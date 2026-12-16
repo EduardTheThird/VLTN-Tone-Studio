@@ -6,6 +6,7 @@ import {
   assembleRhythm,
   assembleRhythmPart,
   parseRhythmSetup,
+  pedalDifferences,
   RHYTHM_ROLES,
   rhythmExportFiles,
   rhythmPreview,
@@ -211,5 +212,29 @@ describe("rhythm passage export", () => {
     choices.parts.fill1.bars = 1;
     choices.bpm = 39;
     expect(() => rhythmExportFiles(source, choices)).toThrow("40–350");
+  });
+
+  it("lists what the pedal file changes and keeps the pedal result untested (spec 258)", () => {
+    const exact = assembleRhythm(snapshot(), setup());
+    expect(pedalDifferences(exact)).toEqual([]);
+    const notes = [
+      { tick: 0, duration: 10, pitch: 36, velocity: 100 },
+      { tick: 3, duration: 10, pitch: 36, velocity: 80 },
+      { tick: 482, duration: 10, pitch: 45, velocity: 90 },
+      { tick: 960, duration: 10, pitch: 47, velocity: 90 },
+    ];
+    const lines = pedalDifferences({ notes, quarterBpm: 117.5 });
+    expect(lines).toEqual([
+      "The pedal file stores a whole tempo, so it plays at 118 quarter-note BPM in place of 117.5.",
+      "2 hits move up to 3 ms earlier, onto the pedal file's grid of 96 steps a beat.",
+      "1 hit lands on the same step as another hit of the same drum, so the pedal may play them once.",
+      "The low and mid toms both play here, and the pedal may play them as the same tom.",
+    ]);
+    expect(pedalDifferences({ notes: [{ tick: 1, duration: 1, pitch: 38, velocity: 90 }], quarterBpm: 300 })).toEqual([
+      "1 hit moves up to under 1 ms earlier, onto the pedal file's grid of 96 steps a beat.",
+    ]);
+    const guide = new TextDecoder().decode(rhythmExportFiles(snapshot(), setup()).find((file) => file.name.endsWith("Import.txt"))!.bytes);
+    expect(guide).toContain("Heard on the pedal: untested.");
+    expect(guide).not.toContain("On the pedal:");
   });
 });

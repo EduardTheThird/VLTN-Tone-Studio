@@ -101,6 +101,21 @@ describe("rhythm export dialog", () => {
     expect(options.rhythmTransfer.confirmed).toBeUndefined();
     expect(mocks.save).not.toHaveBeenCalled();
   });
+  it("keeps what plays here apart from the untested pedal, and lists what the pedal file changes (spec 258)", () => {
+    completeSetup();
+    const view = open();
+    const pedal = screen.getByRole("region", { name: "On the pedal" });
+    expect(pedal.textContent).toContain("Plays on this computer: the previews above, at the export tempo.");
+    expect(pedal.textContent).toContain("The pedal file keeps every hit's place and the tempo.");
+    expect(pedal.textContent).toContain("Heard on the pedal: untested.");
+    view.unmount();
+    const toms = { ...snapshot, notes: snapshot.notes.map((note, i) => ({ ...note, pitch: i % 2 ? 47 : 45 })) };
+    render(<RhythmExportDialog snapshot={toms} songKey={key} disabled={false} onClose={vi.fn()} />);
+    expect(screen.getByRole("region", { name: "On the pedal" }).textContent).toContain(
+      "The low and mid toms both play here, and the pedal may play them as the same tom.",
+    );
+  });
+
   it("requires all six passages before exporting and surfaces deleted sources", () => {
     const choices = completeSetup();
     choices.parts.fill1.source = "deleted";

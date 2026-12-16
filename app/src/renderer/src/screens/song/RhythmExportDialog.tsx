@@ -7,7 +7,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { host } from "@/host";
 import { readOptions, setSetting } from "@/song/performance/settings";
 import {
+  assembleRhythm,
   assembleRhythmPart,
+  pedalDifferences,
   parseRhythmSetup,
   RHYTHM_LABELS,
   RHYTHM_METERS,
@@ -86,6 +88,14 @@ export function RhythmExportDialog({ snapshot, songKey, disabled, onClose }: Rhy
     }
   });
   const blocked = disabled || saving || native !== null;
+  let onPedal: string[] | null = null;
+  if (rows.every((row) => row.part)) {
+    try {
+      onPedal = pedalDifferences(assembleRhythm(snapshot, setup));
+    } catch {
+      /* The export buttons report why the whole rhythm cannot be built. */
+    }
+  }
 
   const update = (next: RhythmSetup) => {
     stopCurrentPreview();
@@ -284,6 +294,21 @@ export function RhythmExportDialog({ snapshot, songKey, disabled, onClose }: Rhy
               </tbody>
             </table>
           </div>
+          {onPedal && (
+            <section aria-label="On the pedal" className="space-y-1">
+              <p>Plays on this computer: the previews above, at the export tempo.</p>
+              {onPedal.length ? (
+                <ul className="list-disc pl-5 text-muted-foreground">
+                  {onPedal.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-muted-foreground">The pedal file keeps every hit's place and the tempo.</p>
+              )}
+              <p>Heard on the pedal: untested. Listen to each part on the pedal before the show.</p>
+            </section>
+          )}
           <p className="text-muted-foreground">
             The preview uses VLTN’s clean drum kit. The pedal uses its selected kit; tone effects are not included. Start with Studio. Check the converter’s
             part-length limits before your first transfer.
