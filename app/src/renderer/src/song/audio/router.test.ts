@@ -282,3 +282,98 @@ it("does not report a loss for a saved device that was never in use, or for the 
   expect(lost).not.toHaveBeenCalled();
   router.dispose();
 });
+
+it("reports a Main that is still listed but cannot be selected as lost, before the system default is selected (spec 213)", async () => {
+  const stub = devicesStub([{ deviceId: "usb-4", label: "Interface" }]);
+  vi.stubGlobal("AudioContext", FakeContext);
+  const ctx = new FakeContext();
+  const lost: Array<{ device: string; sinks: string[] }> = [];
+  const router = new OutputRouter(ctx as unknown as AudioContext, vi.fn(), undefined, (device) => lost.push({ device, sinks: [...ctx.sinkIds] }));
+  await router.apply(outputs());
+  // The interface comes back under a new ID after a wake, and the system refuses to open it.
+  FakeContext.rejectSinks.add("usb-4b");
+  stub.devices = [{ deviceId: "usb-4b", label: "Interface" }];
+  stub.listeners[0]();
+  await vi.waitFor(() => expect(router.activeRoute).toMatchObject({ mainFallback: true, mainLost: "Interface" }));
+  expect(lost).toEqual([{ device: "Interface", sinks: ["usb-4", "usb-4b"] }]);
+  expect(ctx.sinkIds).toEqual(["usb-4", "usb-4b", ""]);
+  // Another failed try does not pause the set a second time.
+  stub.listeners[0]();
+  await settle();
+  await settle();
+  expect(lost).toHaveLength(1);
+  router.dispose();
+});
+
+it("treats a Main device that loses the channels Main plays on as lost, once, and clears it when they come back (spec 213)", async () => {
+  const stub = devicesStub([{ deviceId: "usb-4", label: "Interface" }]);
+  vi.stubGlobal("AudioContext", FakeContext);
+  const ctx = new FakeContext();
+  ctx.destination.maxChannelCount = 4;
+  const lost: Array<{ device: string; merged: boolean }> = [];
+  const router = new OutputRouter(ctx as unknown as AudioContext, vi.fn(), undefined, (device) => lost.push({ device, merged: ctx.merger !== null }));
+  const config = outputs({ buses: { ...DEFAULT_OUTPUTS.buses, main: { channels: [2, 3], gain: 1 }, click: { channels: [0, 1], gain: 1 } } });
+  await router.apply(config);
+  expect(router.activeRoute).toMatchObject({ main: "Interface · 3/4" });
+  ctx.destination.maxChannelCount = 2;
+  stub.listeners[0]();
+  await vi.waitFor(() => expect(router.activeRoute).toMatchObject({ mainFallback: true, mainLost: "Interface outputs 3/4" }));
+  // Told while the old four-channel wiring was still in place, so the song pauses before Main moves.
+  expect(lost).toEqual([{ device: "Interface outputs 3/4", merged: true }]);
+  stub.listeners[0]();
+  await settle();
+  await settle();
+  expect(lost).toHaveLength(1);
+  ctx.destination.maxChannelCount = 4;
+  stub.listeners[0]();
+  await vi.waitFor(() => expect(router.activeRoute).toMatchObject({ main: "Interface · 3/4", mainFallback: false }));
+  expect(router.activeRoute?.mainLost).toBeUndefined();
+  router.dispose();
+});
+
+it("keeps the buses silent while the main sink changes, and opens them only once the new route is wired (spec 213)", async () => {
+  const stub = devicesStub([
+    { deviceId: "usb-4", label: "Interface" },
+    { deviceId: "spk", label: "Speakers" },
+  ]);
+  vi.stubGlobal("AudioContext", FakeContext);
+  const ctx = new FakeContext();
+  const router = new OutputRouter(ctx as unknown as AudioContext, vi.fn());
+  await router.apply(outputs());
+  const main = ctx.gains[0];
+  const events: string[] = [];
+  main.gain.setValueAtTime.mockImplementation((value: number) => {
+    events.push(`gain ${value}`);
+  });
+  const select = ctx.setSinkId.bind(ctx);
+  ctx.setSinkId = async (id: string) => {
+    events.push(`sink ${id}`);
+    await select(id);
+  };
+  await router.apply(outputs({ deviceId: "spk", label: "Speakers" }));
+  expect(events).toEqual(["gain 0", "sink spk", "gain 1"]);
+  // A gain change on the same route does not close it.
+  events.length = 0;
+  await router.apply(outputs({ deviceId: "spk", label: "Speakers", buses: { ...DEFAULT_OUTPUTS.buses, main: { channels: [0, 1], gain: 0.5 } } }));
+  expect(events).toEqual(["gain 0.5"]);
+  expect(stub.enumerate).toHaveBeenCalled();
+  router.dispose();
+});
+
+it("leaves the buses silent and the route unverified when routing fails (spec 213)", async () => {
+  const stub = devicesStub([{ deviceId: "usb-4", label: "Interface" }]);
+  vi.stubGlobal("AudioContext", FakeContext);
+  const ctx = new FakeContext();
+  const router = new OutputRouter(ctx as unknown as AudioContext, vi.fn());
+  await router.apply(outputs());
+  ctx.gains[0].gain.setValueAtTime.mockClear();
+  ctx.createChannelMerger = () => {
+    throw new Error("graph failed");
+  };
+  stub.devices = [{ deviceId: "usb-4", label: "Interface" }, { deviceId: "x", label: "X" }];
+  await router.apply(outputs({ deviceId: "x", label: "X", buses: { ...DEFAULT_OUTPUTS.buses, main: { channels: [2, 3], gain: 1 } } }));
+  expect(ctx.gains[0].gain.setValueAtTime).toHaveBeenCalledWith(0, expect.anything());
+  expect(router.activeRoute).toMatchObject({ main: "Unverified" });
+  expect(ctx.gains[0].gain.setValueAtTime).not.toHaveBeenCalledWith(1, expect.anything());
+  router.dispose();
+});
