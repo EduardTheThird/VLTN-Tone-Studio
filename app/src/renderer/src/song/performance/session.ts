@@ -60,6 +60,7 @@ import { SessionSections } from "./session-sections";
 import { SessionPlaylist } from "./session-playlist";
 import { SessionStart } from "./session-start";
 import { SessionEffects } from "./session-effects";
+import { observeShowSession, recordShowSong } from "./show-log-store";
 export { BLUETOOTH_PORT_ID, NO_TIMING, carriedInto, selectArmed, selectOutput } from "./session-core";
 export type { CarriedMidi, LateNotice, MidiOutput, SessionHost, SessionInputs, SessionOptions, SessionState, Timing } from "./session-core";
 
@@ -147,6 +148,7 @@ export class PerformanceSession {
   private unsubscribeSuspend: (() => void) | null = null;
   private sleepWatch: ReturnType<typeof setInterval> | undefined;
   private unsubscribeMainBack: (() => void) | null = null;
+  private unsubscribeShow: (() => void) | null = null;
   /** Set when the remembered system port was lost while armed. Its return re-acquires it, since the object from before is not trusted. */
   portLost = false;
   /**
@@ -316,6 +318,7 @@ export class PerformanceSession {
     this.preparationHistory = preparationHistoryFor(source.audio);
     this.set({ preparationOnceUsed: this.preparationHistory.size });
     this.loadedSongId = source.libraryId;
+    recordShowSong(source.libraryId);
     this.playedRecorded = false;
     this.autoplayPending = useSongLibrary.getState().takeAutoplay(source.libraryId);
     const options = getSetting(performanceKey(source), ":options");
@@ -479,6 +482,7 @@ export class PerformanceSession {
   bind() {
     this.bound = true;
     this.unsubscribe = this.store.subscribe(() => this.flush());
+    this.unsubscribeShow = observeShowSession(this.store);
     this.unsubscribeResume = host.song.onSystemResume?.(this.systemResumed) ?? null;
     this.unsubscribeSuspend = host.song.onSystemSuspend?.(this.systemSuspended) ?? null;
     this.watchForSleep();
@@ -511,6 +515,8 @@ export class PerformanceSession {
     this.unsubscribeMainLost = null;
     this.unsubscribeMainBack?.();
     this.unsubscribeMainBack = null;
+    this.unsubscribeShow?.();
+    this.unsubscribeShow = null;
     for (const effect of this.effects) {
       effect.cleanup?.();
       effect.cleanup = undefined;

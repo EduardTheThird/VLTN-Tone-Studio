@@ -11,6 +11,7 @@ import { dialogOpen, isTypingTarget, RemoteRouter, type Binding, type Route } fr
 import { rememberedPort, useMidiConfiguration } from "@/song/performance/midi-configuration";
 import { indexOfSlot, stepIndex, type Setlist } from "./setlist";
 import { useSetlists } from "./store";
+import { markShowMoment, recordShowAction } from "@/song/performance/show-log-store";
 
 /** The open setlist when it can switch the pedal now, or the hint that says why not. */
 function playable(): { list: Setlist; at: number } | { hint: string } {
@@ -44,10 +45,13 @@ export function selectPreset(n: number): Hint {
 /** Whether a binding runs a preset setlist action. */
 export const isSetlistBinding = (binding: Binding): boolean => isActionId(binding.action) && ACTIONS[binding.action].group === "Preset setlists";
 
-// Away from Songs & sets only the preset setlist actions run, so every other method of the host is a hint.
+/** Whether a binding runs on every screen: the preset setlist actions, and marking a moment for the show report (spec 223). */
+export const runsAway = (binding: Binding): boolean => isSetlistBinding(binding) || binding.action === "show.mark";
+
+// Away from Songs & sets only the preset setlist actions and the mark run, so every other method of the host is a hint.
 const away = "Open Songs & sets to use this action.";
 const AWAY_HOST = new Proxy({} as ActionHost, {
-  get: (_, name) => (name === "setlistStep" ? stepPreset : name === "setlistSelect" ? selectPreset : name === "pdfOnScreen" ? () => false : () => away),
+  get: (_, name) => (name === "setlistStep" ? stepPreset : name === "setlistSelect" ? selectPreset : name === "markMoment" ? markShowMoment : name === "pdfOnScreen" ? () => false : () => away),
 });
 
 function run(routes: Route[]): void {
@@ -57,6 +61,7 @@ function run(routes: Route[]): void {
       continue;
     }
     const hint = runAction(route.binding, AWAY_HOST);
+    recordShowAction(route.binding.action, hint);
     if (hint) showToast({ tone: "info", title: hint });
   }
 }
@@ -71,7 +76,7 @@ export function useSetlistRemote(): void {
   const input = useMidiConfiguration((s) => s.input);
   useEffect(() => {
     if (!away) return;
-    const ours = bindings.filter(isSetlistBinding);
+    const ours = bindings.filter(runsAway);
     if (!ours.length) return;
     const router = new RemoteRouter();
     const onKey = (e: KeyboardEvent) => {

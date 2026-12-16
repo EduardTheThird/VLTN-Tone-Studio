@@ -26,9 +26,10 @@ import {
 import { bindingClaiming, describeTrigger, songEntries, type SongEntry, songForEvent, songLearnStep, songsInScope, triggerClashes } from "./song-triggers";
 import type { SessionCore, SessionHost } from "./session-core";
 import { selectPreset, stepPreset } from "@/screens/setlist/remote";
+import { markShowMoment, recordShowAction } from "./show-log-store";
 
 /** The action groups a key may run while the performance screen is hidden by another Song tab. */
-const HIDDEN_KEY_GROUPS = new Set<string>(["Transport", "Songs", "Practice", "Preset setlists"]);
+const HIDDEN_KEY_GROUPS = new Set<string>(["Transport", "Songs", "Practice", "Preset setlists", "Show"]);
 
 /** Whether a binding's action is a transport or song action, which still runs while the screen is hidden. */
 const runsWhileHidden = (action: string): boolean => isActionId(action) && HIDDEN_KEY_GROUPS.has(ACTIONS[action].group);
@@ -125,6 +126,7 @@ export class SessionRemote {
     },
     setlistStep: (dir) => stepPreset(dir),
     setlistSelect: (n) => selectPreset(n),
+    markMoment: () => markShowMoment(),
   };
 
   /** Supplies the performance screen's view actions (stage, click, mixer, tap, lyrics). Called again whenever they change. */
@@ -263,6 +265,7 @@ export class SessionRemote {
     }
     showToast({ tone: "info", title: `A bandmate asked: ${actionLabel(step.action)}` });
     const hint = runAction({ action: step.action }, this.actionHost());
+    recordShowAction(step.action, hint);
     if (hint) showToast({ tone: "info", title: hint });
   }
 
@@ -275,6 +278,7 @@ export class SessionRemote {
         continue;
       }
       const hint = runAction(route.binding, this.actionHost());
+      recordShowAction(route.binding.action, hint);
       if (hint) showToast({ tone: "info", title: hint });
     }
   }

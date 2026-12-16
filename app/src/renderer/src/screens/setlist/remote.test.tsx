@@ -7,6 +7,7 @@ import { useMidiConfiguration } from "@/song/performance/midi-configuration";
 import type { Binding } from "@/song/performance/bindings";
 import { selectPreset, stepPreset, useSetlistRemote } from "./remote";
 import { useSetlists } from "./store";
+import { resetShowLogForTests, showLogData } from "@/song/performance/show-log-store";
 
 const switched = vi.hoisted(() => [] as number[]);
 vi.mock("@/app/preset-switch", () => ({ requestPresetSwitch: async (slot: number) => void switched.push(slot) }));
@@ -100,4 +101,18 @@ it("shows the hint when a setlist key can't switch", () => {
   renderHook(() => useSetlistRemote());
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", cancelable: true }));
   expect(toasts).toEqual(["Open a preset setlist first."]);
+});
+
+it("marks a moment for the show report from any screen, and notes the setlist action it ran", () => {
+  resetShowLogForTests();
+  useMidiConfiguration.setState({ bindings: [...keys, { action: "show.mark", source: "key", match: { key: "m" } }], input: null });
+  useNav.setState({ screen: "rig" });
+  renderHook(() => useSetlistRemote());
+  const m = new KeyboardEvent("keydown", { key: "m", cancelable: true });
+  window.dispatchEvent(m);
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "n", cancelable: true }));
+  expect(m.defaultPrevented).toBe(true);
+  expect(toasts).toEqual(["Moment marked"]);
+  expect(showLogData().events.map(({ kind, action }) => (action ? `${kind} ${action}` : kind))).toEqual(["mark", "action setlist.next"]);
+  resetShowLogForTests();
 });

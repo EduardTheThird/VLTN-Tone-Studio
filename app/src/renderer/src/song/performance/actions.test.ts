@@ -37,6 +37,7 @@ function recordingHost(pdf = false): ActionHost & { calls: [string, ...unknown[]
     "speed",
     "practiceToggle",
     "practiceClear",
+    "markMoment",
   ];
   const host = { calls } as unknown as ActionHost & { calls: [string, ...unknown[]][] };
   for (const name of names) {
@@ -51,6 +52,16 @@ function recordingHost(pdf = false): ActionHost & { calls: [string, ...unknown[]
   };
   return host;
 }
+
+describe("marking a moment (spec 223)", () => {
+  it("runs the host's mark and nothing else", () => {
+    const host = recordingHost();
+    expect(runAction({ action: "show.mark" }, host)).toBeUndefined();
+    expect(host.calls).toEqual([["markMoment"]]);
+    expect(actionLabel("show.mark")).toBe("Mark that moment");
+    expect(ACTIONS["show.mark"].group).toBe("Show");
+  });
+});
 
 describe("the action registry", () => {
   it("names every action and gives each a group", () => {

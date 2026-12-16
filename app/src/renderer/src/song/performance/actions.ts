@@ -56,6 +56,8 @@ export interface ActionHost {
   setlistStep(dir: 1 | -1): Hint;
   /** Switches the pedal to item n (from 1) of the open preset setlist. */
   setlistSelect(n: number): Hint;
+  /** Notes the moment in the show log, to find it in the show report later. Changes nothing on stage. */
+  markMoment(): Hint;
 }
 
 /** The part of `ActionHost` that the performance screen supplies. */
@@ -147,6 +149,7 @@ const DEFINITIONS = {
   "setlist.select": { label: "Go to setlist preset", group: "Preset setlists", number: { min: 1, max: 99, noun: "Setlist preset" }, run: (h, n) => h.setlistSelect(n) },
   "midi.arm": { label: "Arm MIDI cues", group: "MIDI", run: (h) => h.arm() },
   "midi.disarm": { label: "Disarm MIDI cues", group: "MIDI", run: (h) => h.disarm() },
+  "show.mark": { label: "Mark that moment", group: "Show", run: (h) => h.markMoment() },
 } satisfies Record<string, ActionDef>;
 
 export type ActionId = keyof typeof DEFINITIONS;

@@ -29,6 +29,7 @@ import { HelpNote } from "@/components/ui/help-note";
 import { ControlSetups } from "./ControlSetups";
 import { MidiDeviceCheck } from "./MidiDeviceCheck";
 import { MidiCuePreview } from "./MidiCuePreview";
+import { ShowReport } from "./ShowReport";
 import { channelLabel, gpName, useMyRigMode } from "@/state/my-rig-mode";
 
 const field = "rounded border border-seam bg-transparent p-2";
@@ -105,28 +106,31 @@ export function SessionMidiHealth({
     [player?.start, player?.duration, player?.length],
   );
   return (
-    <MidiHealth
-      songKey={session.songSettingsKey}
-      rigAudio={<PedalAudioCheck player={player} clickEnabled={clickEnabled} />}
-      myRig={<MyRig session={session} />}
-      rigChannelWarnings={rigWarnings}
-      cues={cues}
-      sections={sections}
-      duration={player?.length ?? 0}
-      range={range}
-      clock={clock}
-      rigTempo={rigTempo}
-      preparation={preparation ?? undefined}
-      playbackStart={player ? preRollStart(player.start, timing.preRollBeats, bpm) : undefined}
-      bpm={bpm}
-      beats={timing.beatsPerBar}
-      firstBeat={firstBeat}
-      tempoChannel={tempoOnStart ? rigTempo?.gpChannel ?? midiConfig.tempoChannel : undefined}
-      timecode={timecode}
-      outputName={portId === BLUETOOTH_PORT_ID ? `Bluetooth ${output?.name || ""}` : output?.name || undefined}
-      parseError={parseError}
-      pedalDrums={{ chosen: pedalDrumsChosen, armed }}
-    />
+    <>
+      <MidiHealth
+        songKey={session.songSettingsKey}
+        rigAudio={<PedalAudioCheck player={player} clickEnabled={clickEnabled} />}
+        myRig={<MyRig session={session} />}
+        rigChannelWarnings={rigWarnings}
+        cues={cues}
+        sections={sections}
+        duration={player?.length ?? 0}
+        range={range}
+        clock={clock}
+        rigTempo={rigTempo}
+        preparation={preparation ?? undefined}
+        playbackStart={player ? preRollStart(player.start, timing.preRollBeats, bpm) : undefined}
+        bpm={bpm}
+        beats={timing.beatsPerBar}
+        firstBeat={firstBeat}
+        tempoChannel={tempoOnStart ? rigTempo?.gpChannel ?? midiConfig.tempoChannel : undefined}
+        timecode={timecode}
+        outputName={portId === BLUETOOTH_PORT_ID ? `Bluetooth ${output?.name || ""}` : output?.name || undefined}
+        parseError={parseError}
+        pedalDrums={{ chosen: pedalDrumsChosen, armed }}
+      />
+      <ShowReport />
+    </>
   );
 }
 

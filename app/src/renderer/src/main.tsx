@@ -9,6 +9,9 @@ import { watchMemory } from "./song/audio/memory-usage";
 import { usePedalLibrary } from "./song/performance/pedal-library";
 import { watchSongs } from "./song/analysis/song-runner-app";
 import { watchSystemTheme } from "./state/theme";
+import { watchShowLog } from "./song/performance/show-log-store";
+import { host } from "./host";
+import { versionLabel } from "@shared/build-info";
 
 logUncaughtErrors();
 // A split or an import, and a song that opens without a current analysis, are analysed here, whichever screen is showing (spec 80).
@@ -16,6 +19,11 @@ if (window.location.search.indexOf("view=audience") === -1) {
   watchSongs();
   watchMemory();
   watchSystemTheme();
+  // The local show log (spec 223) starts with the app. The build is noted once it is known, without holding up the start.
+  void host.app.version().then(
+    (version) => watchShowLog(versionLabel(version)),
+    () => watchShowLog(),
+  );
   void usePedalLibrary.getState().load().catch(() => {});
 }
 

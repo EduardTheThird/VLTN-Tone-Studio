@@ -210,6 +210,11 @@ Every live action can run from a MIDI message, a key or a Bluetooth page-turner.
 - Tick **Double press** for risky actions such as Stop or Panic.
 - Keys do nothing while you type in a field.
 - **Preset setlists** has **Next preset in setlist**, **Previous preset in setlist** and **Go to setlist preset**. They switch the pedal through the open preset setlist and work on every screen, not only in Songs & sets, so a page-turner can step through presets from the setlist's stage view. Away from Songs & sets they answer keys and the saved USB MIDI input; a Bluetooth MIDI input is read only in Songs & sets. Learn the bindings here.
+- **Show** has **Mark that moment**, which only notes the moment in the show report. It works on every screen.
+
+### Show report
+
+**Show report**, under the MIDI check, is a log of each show kept on this computer: songs loading, play and stop, the actions you ran and whether they applied, your marks, MIDI commands that were late, dropped or failed, outputs lost and back, and sleep. Songs are shown by aliases that only this computer can match to titles, and the log holds no titles, lyrics, file paths, port names or SysEx. Open it to see the report with times from the start of the log, untick what to leave out, then **Save report**. Nothing is sent anywhere. The log keeps the last 2,000 events, writes a gap line when too many come at once, and carries on after a crash. **Clear log** asks once more before it starts a new one.
 
 ### Load songs from MIDI
 
