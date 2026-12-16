@@ -6,6 +6,11 @@ Instructions for coding assistants working in this repository. People should rea
 
 This is Eduard's fork (EduardTheThird/VLTN-Tone-Studio). Fork work lands on `main`, and releases are cut by hand with the Fork release workflow (`.github/workflows/fork-release.yml`); upstream's Release workflow is turned off here. The branch, commit and pull request rules below apply to branches meant for a pull request to the original project (grzmol/VLTN-Tone-Studio).
 
+- **Fork only.** Push only to `origin` (EduardTheThird/VLTN-Tone-Studio) and open pull requests only against this fork's `main`. Never push to, open pull requests on, or target the original project (grzmol/VLTN-Tone-Studio), even if a branch or remote named `upstream` exists. Check `git remote -v` before every push. The owner stopped sending work upstream in December 2026.
+- **Fork pull requests.** One pull request per change into `main` (fork PRs #14 to #29 are the pattern), with a conventional subject and the reason in the body. The Slop check also runs on fork pull requests; it fails on an assistant author, a `Co-authored-by` trailer or a tool footer. `main` has no branch protection, so a red Slop check does not block a merge, but say in the PR why it is red.
+- **Fork CI.** CI (three operating systems), CodeQL and the Slop check run on pull requests here. A release is cut only when the owner asks.
+- **Where the work stands:** [HANDOFF.md](HANDOFF.md). **What is planned:** [specs/README.md](specs/README.md) (public summary; the detailed specs and hardware test plans are kept privately by the owner, and nothing private goes into this repository).
+
 ## What this is
 
 VLTN Tone Studio: an editor and librarian for Valeton GP-5, GP-50, GP-150, GP-180 and GP-200 pedals, plus a song player with stems, MIDI cues and a generated band. Electron 43, React 19, TypeScript, Tailwind v4, zustand, Vitest. License GPL-3.0-only. All code is in `app/`; the root `package.json` forwards scripts to it.
