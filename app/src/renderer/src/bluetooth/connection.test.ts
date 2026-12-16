@@ -104,6 +104,38 @@ describe("Bluetooth connection lifecycle", () => {
     expect(connection.state).toBe("connected");
     expect(useBluetooth.getState().diagnostics).toMatchObject({ dropped: 1, writes: 1 });
   });
+  it("still sends a note-off and the release of a press already on the air after a 300 ms stall (spec 216)", async () => {
+    const f = fixture(),
+      connection = await BleMidiConnection.open(f.device);
+    f.characteristic.writeValueWithoutResponse.mockImplementationOnce(() => new Promise<void>((resolve) => setTimeout(resolve, 300)));
+    connection.send([0x90, 60, 100]);
+    connection.send([0xb1, 80, 127]);
+    await flush(10);
+    // Queued behind the slow first packet: by the time the radio is free they are 300 ms late.
+    connection.send([0x80, 60, 0]);
+    connection.send([0xb1, 80, 0]);
+    connection.send([0x90, 62, 100]);
+    await flush(350);
+    expect(decodeWrites(f.characteristic.writeValueWithoutResponse)).toEqual([
+      [0x90, 60, 100],
+      [0xb1, 80, 127],
+      [0x80, 60, 0],
+      [0xb1, 80, 0],
+    ]);
+    expect(useBluetooth.getState().diagnostics?.dropped).toBe(1);
+    expect(connection.state).toBe("connected");
+  });
+  it("keeps the release of a press it dropped off the air, even when the release is on time (spec 216)", async () => {
+    const f = fixture(),
+      connection = await BleMidiConnection.open(f.device);
+    connection.send([0xb1, 80, 127], performance.now() - 300);
+    await flush();
+    connection.send([0xb1, 80, 0]);
+    connection.send([0xc0, 5]);
+    await flush();
+    expect(decodeWrites(f.characteristic.writeValueWithoutResponse)).toEqual([[0xc0, 5]]);
+    expect(useBluetooth.getState().diagnostics?.dropped).toBe(1);
+  });
   it("measures late clock dispatch and slow serialized GATT writes", async () => {
     const f = fixture(),
       connection = await BleMidiConnection.open(f.device);

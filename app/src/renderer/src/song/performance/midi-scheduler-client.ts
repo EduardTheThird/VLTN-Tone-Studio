@@ -1,5 +1,5 @@
+import { ReleaseLedger } from "./release-ledger";
 import {
-  lateAction,
   STALE_MS,
   type TimedMessage,
   type ScheduledMessage,
@@ -90,6 +90,8 @@ export function startMidiScheduler(
   const pending: SchedulerRequest[] = [];
   // The quarter-frame stream as the worker last reported it, so a hand-over can carry it on after this schedule stops.
   let latestTimecode: TimecodeStream | null = null;
+  // A press sent here keeps its release however late it comes, and a press dropped here takes its release with it (spec 216).
+  const releases = new ReleaseLedger(STALE_MS);
   const stop = () => {
     active = false;
     clearInterval(watchdog);
@@ -173,11 +175,9 @@ export function startMidiScheduler(
     try {
       for (const message of reply.messages) {
         if (!active) return;
-        if (midiNow() - message.due > STALE_MS) {
-          const action = lateAction(message.bytes);
-          if (action === "drop") dropped.push(message);
-          if (action !== "send") continue;
-        }
+        const action = releases.judge(message.bytes, midiNow() - message.due);
+        if (action === "drop") dropped.push(message);
+        if (action !== "send") continue;
         onSend(message);
       }
     } catch (error) {

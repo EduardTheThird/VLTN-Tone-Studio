@@ -27,6 +27,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Fixed
 
+- **A late release never leaves a switch held.** After a stall of more than 250 ms, a note-off, all notes off, or the release of a pressed trigger switch still goes out, over USB and Bluetooth. If the press itself was too late and dropped, its release is held back too, so the pedal never gets a release on its own.
 - Waking the computer never starts playback. A song that was playing pauses before the computer sleeps (or as soon as it wakes, when the system gave no notice), Send cues stays off, and a notice offers **Continue from** the paused time, **Back to the top** or **Stay paused**. A song whose drums come from the RC-10R offers only the top. The drill's **Sleep and wake** does the same.
 - The show-day drill says what Panic really does (playback pauses and Send cues turns off; a pedal keeps any command it already received) and that a Bluetooth pedal re-arms by itself on reconnect when Send cues is remembered for it. The RC-10R card says a confirmed transfer is one you marked, not one the app heard.
 - In stage mode, **Pause** needs a 0.6 s hold or a second press while a song plays, like **Stop playback**. A single brush used to pause the song, which runs the same stop as Stop: stop cues go out, a join is cancelled and pedal drums need a restart.

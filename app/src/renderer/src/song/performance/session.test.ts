@@ -284,7 +284,8 @@ vi.mock("@/song/library", () => ({
   useSongLibrary: { getState: () => mocks.library, setState: (patch: object) => Object.assign(mocks.library, patch) },
 }));
 vi.mock("@/song/performance/midi-scheduler-client", async () => {
-  const { MidiSchedule, lateAction, STALE_MS } = await vi.importActual<typeof import("./midi-scheduler")>("./midi-scheduler");
+  const { MidiSchedule, STALE_MS } = await vi.importActual<typeof import("./midi-scheduler")>("./midi-scheduler");
+  const { lateAction } = await vi.importActual<typeof import("./release-ledger")>("./release-ledger");
   const midiNow = () => performance.timeOrigin + performance.now();
   return {
     midiNow,

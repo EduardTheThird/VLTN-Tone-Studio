@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { lateAction, MidiSchedule, type SchedulerConfig, type SchedulerReply } from "./midi-scheduler";
+import { MidiSchedule, type SchedulerConfig, type SchedulerReply } from "./midi-scheduler";
+import { lateAction } from "./release-ledger";
 import { cycleFrames, fullFrame, quarterFrame } from "./timecode";
 
 /** A schedule with no cues, so only timecode (and clock, when asked) is in the output. Origin 1000 ms is song position zero. */
