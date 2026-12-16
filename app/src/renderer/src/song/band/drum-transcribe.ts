@@ -15,6 +15,17 @@ const MIN_VARIANT_DISTANCE = 0.02;
 const BASIC_QUARTER_SHARE = 0.95;
 const BASIC_LEARNED_SHARE = 0.7;
 const BASIC_VELOCITY_SPREAD = 28;
+/** A hi-hat step is steady when the take plays it in at least this share of the section's bars. */
+const STEADY_HAT_SHARE = 0.6;
+/** The velocity of a hi-hat placed on the beat when the take has no steady hi-hat. */
+const BEAT_HAT_VELOCITY = 80;
+
+/** How well each voice repeats on its own, from 0 to 1: the kick, the backbeat (snare and side-stick) and the hi-hat. */
+export interface VoiceRepeats {
+  kick: number;
+  backbeat: number;
+  hats: number;
+}
 
 export interface LearnedSection {
   confidence: number;
@@ -23,12 +34,21 @@ export interface LearnedSection {
   alternate?: DrumHit[];
   fills: DrumHit[][];
   turnarounds: { bar: number; hits: DrumHit[] }[];
+  /** How well each voice repeated (spec 252). Absent when the section had too few bars to compare. */
+  voices?: VoiceRepeats;
+  /**
+   * Set when the hi-hat did not repeat but the kick and backbeat did: the groove keeps the take's kick and backbeat, and the hi-hat is
+   * inferred. "steady" keeps only the hi-hat steps the take plays in most bars; "beats" puts one on each beat, as the take had none.
+   */
+  hats?: "steady" | "beats";
 }
 
 export interface LearnedDrumsReport {
   start: number;
   confidence: number;
   learned: boolean;
+  /** As LearnedSection.hats: the hi-hat here was inferred, not learned. */
+  hats?: "steady" | "beats";
 }
 
 interface Step {
@@ -100,9 +120,50 @@ function representative(shapes: Set<number>[], bars: number[]): number {
   return best;
 }
 
-function learn(bars: Quantised[][]): LearnedSection {
+function learn(bars: Quantised[][], style?: Style): LearnedSection {
   const unavailable: LearnedSection = { confidence: 0, groove: null, fills: [], turnarounds: [] };
   if (bars.length < 2) return unavailable;
+  const full = learnFrom(bars, () => true);
+  const voices = full.voices!;
+  const backboneHolds = voices.kick >= LEARN_MIN_CONFIDENCE && voices.backbeat >= LEARN_MIN_CONFIDENCE;
+  // A busy or leaky hi-hat can sink a groove whose kick and backbeat repeat. Keep those two and infer a sparse hi-hat (spec 252).
+  const heardHats = bars.some((bar) => bar.some((hit) => hit.band === "high"));
+  if (!style || !backboneHolds || !heardHats || voices.hats >= LEARN_MIN_CONFIDENCE) return full;
+  const backbone = learnFrom(bars, (hit) => hit.band !== "high");
+  if (!backbone.groove) return full;
+  const hats = steadyHats(bars, style);
+  const withHats = (hits: DrumHit[]) => [...hits, ...hats.hits].sort((a, b) => a.step - b.step || a.pitch - b.pitch);
+  return {
+    ...backbone,
+    groove: withHats(backbone.groove),
+    ...(backbone.alternate ? { alternate: withHats(backbone.alternate) } : {}),
+    voices,
+    hats: hats.kind,
+  };
+}
+
+/** The hi-hat steps the take plays in most bars, at their median level, or one on each beat when there are none. */
+function steadyHats(bars: Quantised[][], style: Style): { hits: DrumHit[]; kind: "steady" | "beats" } {
+  const levels = new Map<number, number[]>();
+  for (const bar of bars) for (const hit of bar) if (hit.band === "high") levels.set(hit.step, [...(levels.get(hit.step) ?? []), hit.peak]);
+  const peak = Math.max(0, ...[...levels.values()].flat());
+  const steady = [...levels]
+    .filter(([, peaks]) => peaks.length >= STEADY_HAT_SHARE * bars.length)
+    .map(([step, peaks]): DrumHit => {
+      const sorted = [...peaks].sort((a, b) => a - b);
+      const dB = Math.max(-18, Math.min(0, 20 * Math.log10(sorted[Math.floor(sorted.length / 2)] / peak)));
+      return { step, pitch: CLOSED_HAT, velocity: Math.round(115 + (75 * dB) / 18) };
+    });
+  if (steady.length) return { hits: steady, kind: "steady" };
+  const steps = stepsForBar(style, style.meter.beatsPerBar);
+  const beats: DrumHit[] = [];
+  for (let step = 0; step < steps; step += style.meter.stepsPerBeat) beats.push({ step, pitch: CLOSED_HAT, velocity: BEAT_HAT_VELOCITY });
+  return { hits: beats, kind: "beats" };
+}
+
+function learnFrom(all: Quantised[][], keep: (hit: Quantised) => boolean): LearnedSection {
+  const unavailable: LearnedSection = { confidence: 0, groove: null, fills: [], turnarounds: [] };
+  const bars = all.map((bar) => bar.filter(keep));
   const voiced = bars.map(pieces);
   const peak = new Map<number, number>();
   for (const bar of voiced) for (const hit of bar) peak.set(hit.pitch, Math.max(peak.get(hit.pitch) ?? 0, hit.peak));
@@ -134,8 +195,14 @@ function learn(bars: Quantised[][]): LearnedSection {
       confidence = pairScore;
     }
   }
-  if (confidence < LEARN_MIN_CONFIDENCE) return { ...unavailable, confidence };
-  const result: LearnedSection = { groove: notes[repeats[0]], confidence, fills: [], turnarounds: [] };
+  const voice = (pitches: readonly number[]) => {
+    const voiced = notes.map((bar) => new Set(bar.filter((hit) => pitches.includes(hit.pitch)).map((hit) => hit.step * 128 + hit.pitch)));
+    return voiced.every((shape) => !shape.size) ? 0 : voiced.reduce((total, shape, i) => total + (shape.size || voiced[repeats[i % repeats.length]].size
+      ? similarity(shape, voiced[repeats[i % repeats.length]]) : 1), 0) / bars.length;
+  };
+  const voices: VoiceRepeats = { kick: voice([KICK]), backbeat: voice([SNARE, SIDE_STICK]), hats: voice([CLOSED_HAT]) };
+  if (confidence < LEARN_MIN_CONFIDENCE) return { ...unavailable, confidence, voices };
+  const result: LearnedSection = { groove: notes[repeats[0]], confidence, fills: [], turnarounds: [], voices };
   if (repeats.length === 2) result.alternate = notes[repeats[1]];
   for (const role of barRoles(bars.length)) {
     const expected = shapes[repeats[role.bar % repeats.length]];
@@ -164,7 +231,8 @@ export function transcribeDrums(onsets: DrumHits, grid: BeatGrid, plans: readonl
       if (hit.peak > (previous?.peak ?? 0)) hits[point.bar].set(key, { ...hit, step: point.step, band });
     }
   }
-  return plans.map((_, plan) => learn(hits.flatMap((bar, i) => (membership[i] === plan ? [[...bar.values()]] : []))));
+  return plans.map((section, plan) =>
+    learn(hits.flatMap((bar, i) => (membership[i] === plan ? [[...bar.values()]] : [])), findStyle(section.style ?? "rock")));
 }
 
 /** A click or kick can show up in several filter bands on the same step. Count that as one attack. */

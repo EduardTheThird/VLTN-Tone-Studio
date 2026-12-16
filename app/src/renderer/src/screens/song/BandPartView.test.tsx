@@ -211,6 +211,15 @@ it.each([true, false])("shows whether the visible section's original groove was 
   expect(screen.getByText(learned ? "Learned original drums" : /drums here did not repeat clearly enough/)).toBeTruthy();
 });
 
+it.each([
+  ["steady", "Learned the kick and snare from the take. The hi-hat did not repeat, so it keeps only the steps the take plays in most bars."],
+  ["beats", "Learned the kick and snare from the take. The hi-hat did not repeat, so it plays once on each beat."],
+] as const)("says when the hi-hat was inferred and the kick and snare learned (spec 252, %s)", (hats, line) => {
+  render(<BandPartView notes={{ ...bandNotesOf({ drums: [], bass: [] }, 3, 1), learnedDrums: [{ start: 0, confidence: 0.4, learned: true, hats }] }}
+    grid={fixedBeatGrid(120, 0, 4, 10)} harmony={[]} sections={[{ name: "Verse", start: 0, end: 10 }]} selected={0} onSelect={vi.fn()} marks={[]} />);
+  expect(screen.getByText(line)).toBeTruthy();
+});
+
 it("says what played each part in the visible section (spec 249)", () => {
   const sources = { drums: [{ start: 0, end: 4, source: "take" as const }, { start: 4, end: 12, source: "style" as const }], bass: [{ start: 0, end: 12, source: "kept" as const }] };
   render(<BandPartView notes={{ ...bandNotesOf({ drums: [], bass: [] }, 3, 1), sources }}

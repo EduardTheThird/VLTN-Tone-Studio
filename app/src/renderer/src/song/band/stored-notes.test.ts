@@ -64,6 +64,10 @@ it("keeps learned-drum results across a bass-only render and clears them when dr
   expect(bassOnly.learnedDrums).toEqual(learnedDrums);
   const removed = updatedBandNotes(saved, notes, { drums: false, bass: true }, { drums: false, bass: true }, 3, 20);
   expect(removed.learnedDrums).toBeUndefined();
+  const inferred = [{ start: 0, confidence: 0.4, learned: true, hats: "steady" as const }, { start: 8, confidence: 0.5, learned: true, hats: "beats" as const }];
+  expect(parseBandNotes(JSON.parse(JSON.stringify(updatedBandNotes(null, notes, { drums: true, bass: true }, { drums: true, bass: true }, 3, 19, inferred))))?.learnedDrums)
+    .toEqual(inferred);
+  expect(parseBandNotes({ ...JSON.parse(JSON.stringify(saved)), learnedDrums: [{ start: 0, confidence: 0.4, learned: true, hats: "loud" }] })?.learnedDrums).toBeUndefined();
 });
 
 
