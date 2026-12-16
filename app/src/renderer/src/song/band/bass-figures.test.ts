@@ -130,6 +130,14 @@ describe("degreePitchClass", () => {
     expect(degreePitchClass("7", chord("D"), aMajor)).toBe(1);
     expect(degreePitchClass("app", chord("D"), aMajor)).toBeNull();
   });
+
+  it("plays a power chord's fifth for a third in a key with no clear third", () => {
+    const fSharp = { tonic: 6, mode: "minor" as const, noThird: true as const };
+    expect(degreePitchClass("3", chord("F#5"), fSharp)).toBe(1);
+    expect(degreePitchClass("3", chord("B5"), fSharp)).toBe(6);
+    // A chord that names its own third keeps it.
+    expect(degreePitchClass("3", chord("Bm"), fSharp)).toBe(2);
+  });
 });
 
 describe("the kick modes (spec 253)", () => {

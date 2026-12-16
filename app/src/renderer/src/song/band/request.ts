@@ -18,7 +18,7 @@ import { FOLLOW_STEMS, resolveFollowSource } from "./feel";
 import { chartChordEvents, harmonyForSong, type ChordAtBeat } from "./harmony";
 import { findStyle } from "./styles";
 import { barBeats, barStarts } from "./timing";
-import { KEY_NAMES } from "../performance/key";
+import { KEY_NAMES, readNoThird } from "../performance/key";
 
 /**
  * The audio the beat tracker reads. The drums stem when there is one. Otherwise the pitched stems (everything but drums and vocals,
@@ -83,6 +83,12 @@ export interface BandInputs {
   songKey?: string;
   /** Spans of the song in another key than `songKey`, in seconds, with the key as a name. */
   keySections?: readonly { start: number; end: number; key: string }[];
+  /**
+   * The performer marked the song as having no clear third (spec 238). A detected major or minor triad then plays as a power chord in the
+   * generated parts, and the song key's scale leaves its third out, so the bass and keys never add a third the performer cannot hear. A chord
+   * written in the chart keeps its third.
+   */
+  noThird?: boolean;
   /** The bass note the song's bass stem plays on each beat (analysis/bass-line.ts), when the song has a bass stem and it was read. */
   bassLine?: readonly BassLineBeat[] | null;
   /** What the song's own band does in each detected section (where its drums or bass stop, and how loud), as defaults for the plans. */
@@ -121,9 +127,24 @@ export function followFor(settings: BandSettings, stems: Stems | null, mix: PcmA
  * original bass and the song has a reading for it (spec 86). The Band panel shows this same harmony, so the strip matches the bass.
  */
 export function bandHarmony(
-  input: Pick<BandInputs, "grid" | "cues" | "chords" | "songEnd" | "settings" | "bassLine">,
+  input: Pick<BandInputs, "grid" | "cues" | "chords" | "songEnd" | "settings" | "bassLine" | "noThird">,
   plans: readonly SectionPlan[] = [],
 ): ChordAtBeat[] {
+  const harmony = withChosenBass(input, plans);
+  return input.noThird ? harmony.map(withoutSpeculativeThird) : harmony;
+}
+
+/**
+ * A detected major or minor triad as a power chord: root and fifth, the name kept. A chord from the chart, a chord with a seventh or another
+ * quality, and an empty beat stay as they are (spec 254: under an unresolved third, the root or fifth rather than a guessed third).
+ */
+export function withoutSpeculativeThird(entry: ChordAtBeat): ChordAtBeat {
+  const chord = entry.chord;
+  if (!chord || entry.authored || chord.seventh !== "none" || chord.fifth !== undefined || (chord.quality !== "major" && chord.quality !== "minor")) return entry;
+  return { ...entry, chord: { ...chord, quality: "power" } };
+}
+
+function withChosenBass(input: Pick<BandInputs, "grid" | "cues" | "chords" | "songEnd" | "settings" | "bassLine">, plans: readonly SectionPlan[]): ChordAtBeat[] {
   const original = (input.settings.bassFrom === "original" || input.settings.bassFrom === "performance") ? (input.bassLine ?? null) : null;
   const read = (bass: typeof original) => harmonyForSong(
     input.grid, [...input.cues], [...input.chords], input.songEnd, bass, input.settings.bassOverrides,
@@ -139,8 +160,10 @@ export function bandHarmony(
  * The song's keys for the bass, in song seconds. The song's key covers the song, and each section in another key covers its own span.
  * Where no key is known the span has no entry, and with none known at all the list is empty.
  */
-export function bandKeys(songKey: string | undefined, keySections: BandInputs["keySections"], songEnd: number): BandKey[] {
-  const song = parseKey(songKey);
+export function bandKeys(songKey: string | undefined, keySections: BandInputs["keySections"], songEnd: number, noThird = false): BandKey[] {
+  // The performer's no-clear-third mark is for the song's own key; a section the analysis read in another key keeps its scale.
+  const parsed = parseKey(songKey);
+  const song = parsed && noThird ? { ...parsed, noThird: true as const } : parsed;
   const own = (keySections ?? [])
     .flatMap((span): BandKey[] => {
       const key = parseKey(span.key);
@@ -165,7 +188,7 @@ export function bandKeys(songKey: string | undefined, keySections: BandInputs["k
  * key the chord names are spelled by, SongKey.tsx), then the key on the song's library entry, and the sections of the song analysis that
  * read as another key. With none of them the song has no key.
  */
-export function keysFromOptions(options: Record<string, unknown>, libraryKey?: string | null): Pick<BandInputs, "songKey" | "keySections"> {
+export function keysFromOptions(options: Record<string, unknown>, libraryKey?: string | null): Pick<BandInputs, "songKey" | "keySections" | "noThird"> {
   const override = typeof options.songKey === "string" && options.songKey ? options.songKey : undefined;
   const estimate = options.detectedKey as { name?: unknown; confidence?: unknown } | null | undefined;
   const detected = estimate?.confidence === "strong" && typeof estimate.name === "string" ? estimate.name : undefined;
@@ -176,7 +199,7 @@ export function keysFromOptions(options: Record<string, unknown>, libraryKey?: s
   });
   // The key saved on the library entry (an import or the song details) is the last resort, read as a key name such as "F#m" or "Bb".
   const fromLibrary = libraryKey ? parseSongKey(libraryKey)?.name : undefined;
-  return { songKey: override ?? detected ?? fromLibrary, keySections };
+  return { songKey: override ?? detected ?? fromLibrary, keySections, ...(readNoThird(options) ? { noThird: true } : {}) };
 }
 
 /**
@@ -277,7 +300,7 @@ export function bandRequest(input: BandInputs): BandRequest {
   const request: BandRequest = {
     grid,
     harmony,
-    keys: bandKeys(input.songKey, input.keySections, songEnd),
+    keys: bandKeys(input.songKey, input.keySections, songEnd, input.noThird === true),
     plans,
     settings: input.settings,
     seed: input.settings.seed,

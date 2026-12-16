@@ -42,6 +42,22 @@ describe("bandHarmony", () => {
     expect(harmony[0].chord).toMatchObject({ name: "Am", bass: 9 });
   });
 
+  it("plays detected triads as power chords in a song with no clear third, and keeps the chart's own chords", () => {
+    const settings = { ...DEFAULT_BAND_SETTINGS, bassFrom: "chords" as const };
+    const chords = [
+      { time: 0, name: "F#m", confidence: 0.9 },
+      { time: 2, name: "A", confidence: 0.9 },
+      { time: 4, name: "E7", confidence: 0.9 },
+    ];
+    const detected = bandHarmony({ grid, cues: [], chords, songEnd: 8, settings, noThird: true });
+    expect(detected[0].chord).toMatchObject({ name: "F#m", quality: "power", root: 6 });
+    expect(detected[4].chord).toMatchObject({ name: "A", quality: "power" });
+    expect(detected[8].chord).toMatchObject({ name: "E7", quality: "major", seventh: "dom7" });
+    expect(bandHarmony({ grid, cues: [], chords, songEnd: 8, settings })[0].chord?.quality).toBe("minor");
+    const written = bandHarmony({ grid, cues, chords: [], songEnd: 8, settings, noThird: true });
+    expect(written[0].chord).toMatchObject({ name: "Am", quality: "minor" });
+  });
+
   it("is the same as the request's harmony", () => {
     const request = bandRequest({
       grid,
@@ -257,6 +273,11 @@ describe("keysFromOptions", () => {
     expect(keysFromOptions({ songKey: "C major", detectedKey: estimate }).songKey).toBe("C major");
     expect(keysFromOptions({ detectedKey: estimate }).songKey).toBe("E major");
     expect(keysFromOptions({ detectedKey: { ...estimate, confidence: "tentative" } }).songKey).toBeUndefined();
+  });
+
+  it("carries the song's no-clear-third mark to the band request", () => {
+    expect(keysFromOptions({ keyThird: "none" }).noThird).toBe(true);
+    expect(keysFromOptions({}).noThird).toBeUndefined();
   });
 });
 

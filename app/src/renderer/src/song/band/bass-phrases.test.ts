@@ -278,3 +278,14 @@ describe("a section's second time round", () => {
     expect(JSON.stringify(second(3))).not.toBe(JSON.stringify(first(3)));
   });
 });
+
+describe("a key with no clear third (spec 238)", () => {
+  const fSharp = { tonic: 6, mode: "minor" as const, noThird: true as const };
+  it("leaves the third out of the key's scale and of a power chord's own scale", () => {
+    expect(fillScale(66, "power", fSharp).sort((a, b) => a - b)).toEqual([1, 2, 4, 6, 8, 11]);
+    expect(fillScale(66, "power", { tonic: 6, mode: "minor" }).includes(9)).toBe(true);
+    // A note outside the key walks its chord's scale, without the third for a power chord.
+    expect(fillScale(65, "power", fSharp).includes(9)).toBe(false);
+    expect(fillScale(65, "major", fSharp).includes(9)).toBe(true);
+  });
+});

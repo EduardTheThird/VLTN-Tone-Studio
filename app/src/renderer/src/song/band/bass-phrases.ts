@@ -100,13 +100,16 @@ export interface BandKey {
   end: number;
   tonic: number;
   mode: "major" | "minor";
+  /** The performer hears no clear third in this key (spec 238), so its scale leaves the third out and no part guesses one from the key. */
+  noThird?: true;
 }
 
 const pitchClassOf = (note: number): number => ((note % 12) + 12) % 12;
 
-/** The pitch classes of a key's scale: the major scale, or the natural minor. */
-export function keyScale(key: Pick<BandKey, "tonic" | "mode">): number[] {
-  return (key.mode === "minor" ? MINOR : MAJOR).map((step) => pitchClassOf(key.tonic + step));
+/** The pitch classes of a key's scale: the major scale, or the natural minor. A key with no clear third has six notes, without the third. */
+export function keyScale(key: Pick<BandKey, "tonic" | "mode" | "noThird">): number[] {
+  const steps = key.mode === "minor" ? MINOR : MAJOR;
+  return (key.noThird ? steps.filter((step) => step !== 3 && step !== 4) : steps).map((step) => pitchClassOf(key.tonic + step));
 }
 
 /** The pitch classes of the scale a chord's quality suggests, counted from the chord's root as the tonic: minor for a minor or diminished chord. */
@@ -118,12 +121,15 @@ export function chordScale(root: number, quality: ChordQuality): number[] {
  * The scale a fill into a note walks: the song's key when the note is in it, otherwise the scale of the chord's quality (a chord outside
  * the key is borrowed, and has no place in the key's scale). With no key it is always the chord's scale.
  */
-export function fillScale(target: number, quality: ChordQuality, key: Pick<BandKey, "tonic" | "mode"> | null): number[] {
+export function fillScale(target: number, quality: ChordQuality, key: Pick<BandKey, "tonic" | "mode" | "noThird"> | null): number[] {
   if (key) {
     const scale = keyScale(key);
     if (scale.includes(pitchClassOf(target))) return scale;
   }
-  return chordScale(target, quality);
+  const own = chordScale(target, quality);
+  // In a song with no clear third, a power chord's own scale leaves the third out too.
+  if (!key?.noThird || quality !== "power") return own;
+  return own.filter((pc) => pitchClassOf(pc - target) !== 3 && pitchClassOf(pc - target) !== 4);
 }
 
 /**

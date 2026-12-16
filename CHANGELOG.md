@@ -6,6 +6,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **No third in the band.** In a song marked **No clear third**, the generated bass and keys play detected major and minor chords as power chords, and a bass figure plays the fifth instead of a third guessed from the key. Chords written in the chart keep their third. Saved parts change only when you **Generate** again.
 - **No clear third.** The song key panel can mark a song that has only a root and fifth. The key is named by its tonic alone, the panel says when the analysis could not tell major from minor, and the solo scale starts on the new **Suspended pentatonic** on the tonic.
 - **Section calls.** Metronome settings can load your own spoken word for each kind of section and play it on the click output one bar before each section with that name. The switch is saved for each song and is off until you turn it on. A seek or a jump past the call's beat skips it.
 - **Take a request.** The queue panel can find a song by title, artist or key and play it next, then carry on with the set. It shows which song the set returns to and offers one **Undo request** until the request starts or the queue changes. Searching never loads a song or sends cues.
