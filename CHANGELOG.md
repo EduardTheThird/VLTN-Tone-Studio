@@ -6,6 +6,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **Score only the take a song was checked against.** The analysis evaluation records each song's recording (its length and digest) in the truth file with `--stamp-takes`, and gives no score for a song whose recording has changed. It also keeps blind listening reviews beside each song: `--queue` lists short excerpts to hear without the app's answer, `--queue --reveal` shows it afterwards, and the report counts agreeing and differing samples, with overlapping excerpts counted once (spec 237 phase 1).
 - **Install updates after the show.** Downloading an update and installing it are now separate choices: **Download** fetches and checks it, and only **Install now** restarts into it. Quitting Tone Studio no longer installs a downloaded update, so the build that played the show is the one you open next (spec 224 phase 1).
 - **What has been checked on a real pedal.** The Device screen and a song's MIDI device check now say, for the connected pedal, firmware and link, which checks passed on a real unit, which failed, and which are only documented or simulated. The guide's hardware results table is written from the same reviewed results (spec 245 phase 1).
 - **Learn the drums by voice.** When a take's kick and snare repeat but its hi-hat varies, Generate now learns the kick and snare from the take and keeps a steady hi-hat (the steps played in most bars, or one per beat), and the part view says so (spec 252 phase 1).
