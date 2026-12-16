@@ -23,6 +23,8 @@ export interface Rc10rSetupState {
   dynamics?: { label: string; cc?: number }[];
   /** The pedal's own MIDI settings compared with this song's cues (spec 174). Null checks: not read yet. Absent: not shown. */
   pedal?: { readAt: string | null; checks: Rc10rSettingCheck[] | null };
+  /** The newest RC-10R bench result for the song, checked against its cues now (spec 222). Absent: never tested on the bench. */
+  bench?: { ok: boolean; text: string } | null;
 }
 
 interface Line {
@@ -132,6 +134,8 @@ export function Rc10rSetupCard({
           text: check.ok ? `Pedal ${check.label}: ${check.pedal}` : `Pedal ${check.label} is ${check.pedal}; the app sends ${check.app}. Set it in the RC-10R's MIDI menu.`,
         });
   }
+  // A bench result is a note on this setup, never a step: it cannot arm anything, and a song never tested has no line.
+  if (state.bench && state.hasCues) lines.push({ id: "bench", ok: state.bench.ok, text: state.bench.text });
   for (const control of state.dynamics ?? []) {
     lines.push({
       id: control.label,

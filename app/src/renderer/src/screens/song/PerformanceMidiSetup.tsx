@@ -399,7 +399,7 @@ export function PerformanceMidiSetup({
       {songKey && <SongPreparationSettings songKey={songKey} session={session} locked={playing || starting} />}
       <RhythmTempoStatus session={session} />
       <PreparationSequencePreview session={session} />
-      <MidiCuePreview session={session} song={cueSheetSong && { ...cueSheetSong, pedals: channelPedals }} />
+      <MidiCuePreview session={session} songKey={songKey} song={cueSheetSong && { ...cueSheetSong, pedals: channelPedals }} />
       <RhythmHardwareTest session={session} />
       <TimecodeSettings session={session} offset={timecodeOffset} onOffset={onTimecodeOffset} bluetooth={portId === BLUETOOTH_PORT_ID} />
       <MidiFileField file={midiFile} onChange={onMidiFile} />

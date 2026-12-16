@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { csv, downloadText } from "@/lib/download-text";
 import { matchingSections } from "@/song/performance/chart";
 import { buildCueSheet, coverageText, previewCueRows } from "@/song/performance/cue-sheet";
+import { BenchResults } from "./BenchResults";
 import { useSession, type PerformanceSession } from "@/song/performance/session";
 import type { PlayRange } from "@/song/performance/transition";
 
@@ -19,7 +20,13 @@ export interface CueSheetSong {
  * Lists every MIDI message the song sends, in song time, without sending any. The CSV is for reading; the cue sheet is the file
  * RC-10R Workbench replays on the bench, so a pedal cue that misbehaves can be reproduced without the audio and the whole rig.
  */
-export function MidiCuePreview({ session, range, song }: { session: PerformanceSession; range?: PlayRange; song?: CueSheetSong }) {
+export function MidiCuePreview({ session, range, song, songKey }: {
+  session: PerformanceSession;
+  range?: PlayRange;
+  song?: CueSheetSong;
+  /** The song's settings key, to keep bench results with it (spec 222). Without it no results are shown. */
+  songKey?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const cues = useSession(session, (s) => s.cues);
@@ -32,12 +39,20 @@ export function MidiCuePreview({ session, range, song }: { session: PerformanceS
   const end = range?.end;
   const rows = useMemo(() => (open && !parseError ? previewCueRows(cues, sections, start, end) : []), [open, parseError, cues, sections, start, end]);
   const unmatched = open && !parseError ? cues.filter((cue) => cue.section && matchingSections(cue.section, sections).length === 0) : [];
+  // Built while the preview is open, for the export and the bench results. Keyed on the song's fields: the caller passes a new object
+  // each render.
+  const title = song?.title;
+  const beatsPerBar = song?.beatsPerBar;
+  const firstBeatSec = song?.firstBeatSec;
+  const pedals = song?.pedals;
+  const sheet = useMemo(
+    () => (open && title !== undefined && beatsPerBar !== undefined && firstBeatSec !== undefined && pedals && !parseError ? buildCueSheet({
+      song: title, bpm, beatsPerBar, firstBeatSec, clock, clockFollowsBeats: followsBeats, cues, sections, pedals,
+    }).sheet : null),
+    [open, title, beatsPerBar, firstBeatSec, pedals, parseError, bpm, clock, followsBeats, cues, sections],
+  );
   const exportSheet = () => {
-    if (!song) return;
-    const { sheet } = buildCueSheet({
-      song: song.title, bpm, beatsPerBar: song.beatsPerBar, firstBeatSec: song.firstBeatSec, clock, clockFollowsBeats: followsBeats,
-      cues, sections, pedals: song.pedals,
-    });
+    if (!sheet) return;
     downloadText(`${sheet.song} cue sheet`, "json", JSON.stringify(sheet, null, 2), "application/json");
     const left = coverageText(sheet.coverage);
     setNote(`${sheet.messages.length} timed ${sheet.messages.length === 1 ? "message" : "messages"} saved, with a list of what the sheet leaves out for the bench.${left ? ` ${left}` : ""}`);
@@ -59,6 +74,7 @@ export function MidiCuePreview({ session, range, song }: { session: PerformanceS
             {song && <Button variant="outline" onClick={exportSheet}>Download cue sheet for the bench (JSON)</Button>}
           </div>
           {note && <p role="status" className="text-silkscreen-3">{note}</p>}
+          {sheet && songKey && <BenchResults songKey={songKey} sheet={sheet} />}
           {rows.length > LIMIT && <p>Showing {LIMIT} of {rows.length} messages. The CSV has every message.</p>}
           <div className="max-h-64 overflow-auto">
             <table aria-label="MIDI cue preview" className="w-full text-left">
