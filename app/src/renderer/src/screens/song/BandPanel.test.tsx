@@ -887,6 +887,15 @@ describe("Band panel", () => {
     expect(request.plans[1]).toMatchObject({ cymbal: "ride", kick: "four" });
   });
 
+  it("saves how a section's bass meets the kick from the More popover", async () => {
+    renderPanel({ sections: SECTIONS });
+    fireEvent.click(screen.getByRole("button", { name: "More band options for Verse" }));
+    const group = within(await screen.findByRole("group", { name: "Bass and kick of Verse" }));
+    expect(group.getByRole("button", { name: "Auto" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(group.getByRole("button", { name: "Hold through" }));
+    expect(savedOptions().band.sections.verse.bassKick).toBe("hold");
+  });
+
   it("keeps the fill a checkbox for a song on the earlier drums", () => {
     stored({ beatGrid: grid, band: { ...DEFAULT_BAND_SETTINGS, engine: 2 } });
     renderPanel({ sections: SECTIONS });

@@ -27,7 +27,7 @@ import {
   type VariantNote,
 } from "./bass-phrases";
 import type { BeatGrid } from "./beat-grid";
-import { chooseFigure, degreePitchClass, lockToKick, type BarNote, type Figure } from "./bass-figures";
+import { answerKick, chooseFigure, degreePitchClass, kickArrivals, lockToKick, type BarNote, type BassKickMode, type Figure } from "./bass-figures";
 import { SEVENTH, THIRD, chordFifth, pitchClass } from "./chord-tones";
 import { bassRhythmFromAccents, hitSteps, isAccented, rhythmScore, type Feel } from "./feel";
 import type { ChordQuality, ChordAtBeat, ParsedChord } from "./harmony";
@@ -75,6 +75,18 @@ export function bassRangeFor(settings: Pick<BandSettings, "bassRange" | "engine"
   // The song's key is the one that covers the most of it.
   const key = keys.reduce<BandKey | null>((best, candidate) => (best === null || candidate.end - candidate.start > best.end - best.start ? candidate : best), null);
   return key && LOW_KEY_TONICS.includes(key.tonic) ? { range: "extended", tonic: key.tonic } : { range: settings.bassRange, tonic: null };
+}
+
+/** From this engine, a note locked to the kick never moves across a chord change, and a section can choose how its bass meets the kick (spec 253). */
+export const KICK_GUARD_ENGINE = 6;
+
+/**
+ * How a section's bass meets the kick: its own choice, or Land together when the song locks the bass to the kick and Keep my timing when not.
+ * A section's choice counts from engine 6.
+ */
+export function bassKickMode(plan: Pick<SectionPlan, "bassKick">, settings: Pick<BandSettings, "lockToKick" | "engine">): BassKickMode {
+  if (settings.engine >= KICK_GUARD_ENGINE && plan.bassKick && plan.bassKick !== "auto") return plan.bassKick;
+  return settings.lockToKick ? "together" : "own";
 }
 
 /** A kick within this many seconds of a step locks the step to it. */
@@ -663,8 +675,19 @@ function buildSlots(
     // A groove or melodic section plays one figure, chosen once for its name (engine 2). The figure takes the place of the style's rhythm.
     const figured = settings.engine >= 2 && !own && !walking && (part === "groove" || part === "melodic");
     if (grooveLike) {
-      const kicks = settings.lockToKick ? kick.filter((note) => note.time >= beats[start] - LOCK_WINDOW && note.time < end - LOCK_WINDOW) : [];
+      const kickMode = bassKickMode(plan, settings);
+      const kicks = kickMode !== "own" ? kick.filter((note) => note.time >= beats[start] - LOCK_WINDOW && note.time < end - LOCK_WINDOW) : [];
       const accent = feel ? feel.profiles[planIndex] : undefined;
+      // The steps where the chord changes inside the bar (engine 6), which a locked note never crosses and which count as arrivals.
+      const changes = new Set<number>();
+      if (settings.engine >= KICK_GUARD_ENGINE) {
+        for (let step = 1; step < barSteps; step++) {
+          if (points[step].beat < beats.length && nameAt(points[step].beat) !== nameAt(points[step - 1].beat)) changes.add(step);
+        }
+      }
+      const kickSet = kicks.length > 0 ? kickSteps(kicks, points) : new Set<number>();
+      const arrivals = kickArrivals(kickSet, kickMode, changes);
+      const light = new Set([...kickSet].filter((step) => !arrivals.has(step)));
       if (figured) {
         let chosen = figureOf.get(planIndex);
         if (!chosen) {
@@ -674,13 +697,18 @@ function buildSlots(
         let notes: BarNote[] = chosen.notes[barInPlan % chosen.bars];
         if (!stretchesToBar(style) && style.meter.beatsPerBar !== length) notes = fitStepsToBar(notes, steps, style.meter.beatsPerBar, length);
         // With the kick locked, every figure note stays: one within a step of a kick moves onto it, and a kick the figure misses gets a root.
-        if (kicks.length > 0) notes = lockToKick(notes, kickSteps(kicks, points), !styleBass);
+        if (kicks.length > 0) {
+          notes = lockToKick(notes, arrivals, !styleBass, changes);
+          if (kickMode === "answer") notes = answerKick(notes, light, barSteps, changes);
+        }
         figureNotes = new Map(notes.map((note) => [note.step, note]));
         rhythm = notes.map((note) => note.step);
         locked = new Set(notes.filter((note) => note.locked).map((note) => note.step));
       } else if (kicks.length > 0) {
-        locked = kickSteps(kicks, points);
-        rhythm = [...new Set([0, ...locked])].sort((a, b) => a - b);
+        locked = arrivals;
+        // Answer plays a note on the step after each light kick, when that step is free and inside the bar.
+        const answers = kickMode === "answer" ? [...light].map((step) => step + 1).filter((step) => step < barSteps && !kickSet.has(step)) : [];
+        rhythm = [...new Set([0, ...locked, ...answers])].sort((a, b) => a - b);
       } else if (isAccented(accent) && !walking) rhythm = bassRhythmFromAccents(accent.weights, style.meter.stepsPerBeat, perBar);
     }
     // A chord that changes in the middle of a bar is struck there, for every part but the pedal and the walk.
