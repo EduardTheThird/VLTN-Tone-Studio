@@ -210,3 +210,12 @@ it.each([true, false])("shows whether the visible section's original groove was 
     grid={fixedBeatGrid(120, 0, 4, 10)} harmony={[]} sections={[{ name: "Verse", start: 0, end: 10 }]} selected={0} onSelect={vi.fn()} marks={[]} />);
   expect(screen.getByText(learned ? "Learned original drums" : /drums here did not repeat clearly enough/)).toBeTruthy();
 });
+
+it("says what played each part in the visible section (spec 249)", () => {
+  const sources = { drums: [{ start: 0, end: 4, source: "take" as const }, { start: 4, end: 12, source: "style" as const }], bass: [{ start: 0, end: 12, source: "kept" as const }] };
+  render(<BandPartView notes={{ ...bandNotesOf({ drums: [], bass: [] }, 3, 1), sources }}
+    grid={fixedBeatGrid(120, 0, 4, 12)} harmony={[]} sections={[{ name: "Verse", start: 0, end: 8 }, { name: "Chorus", start: 8, end: 12 }]} selected={0} onSelect={vi.fn()} marks={[]} />);
+  const list = screen.getByRole("list", { name: "Where the parts came from" });
+  expect(list.textContent).toContain("Drums: played like the take, bars 1 to 2; style, bars 3 to 4");
+  expect(list.textContent).toContain("Bass: kept by you, bars 1 to 4");
+});

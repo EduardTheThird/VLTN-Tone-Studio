@@ -2,13 +2,14 @@
 // the band worker calls these with the decoded samples, and the tests call them with stub samples. The same request, with the same seed,
 // gives the same audio.
 
-import { BAND_PARTS, type BandPart, type BandSettings, type PartToggles, type SectionPlan } from "./arrangement";
+import { BAND_PARTS, type BandPart, type BandSettings, type DrumPattern, type PartToggles, type SectionPlan } from "./arrangement";
 import { monoSum, onsetStrength, type BeatGrid } from "./beat-grid";
 import { BASS_NOTE_RANGES, bassRangeFor, endBeforeNext, generateBass } from "./bass";
 import { countInOf } from "./count-in";
 import type { BandKey } from "./bass-phrases";
 import type { BassLineBeat } from "../analysis/bass-line";
-import { doublesGuitarOctave, foundationDrumNotes, placeRecordedBass, recordedBassNotes, recordedDrumNotes, useRecordedParts } from "./recorded-parts";
+import { doublesGuitarOctave, foundationDrumNotes, placeRecordedBass, recordedBassNotes, recordedDrumNotes, recordedSpans, useRecordedParts } from "./recorded-parts";
+import { partSources, type PartSources } from "./part-sources";
 import { drumHits, followDrummer, onsetTimes, type DrumHits } from "./drummer-timing";
 import { isBasicDrumPattern, transcribeDrums, type LearnedDrumsReport, type LearnedSection } from "./drum-transcribe";
 import { generateDrums } from "./drums";
@@ -95,6 +96,8 @@ export interface BandResult {
   /** Present when follow-my-playing was on for the request. */
   follow?: FollowReport;
   learnedDrums?: LearnedDrumsReport[];
+  /** Where each bar of the drums and bass came from (spec 249). */
+  sources?: PartSources;
   detectedStops?: number[];
   /** How far under the song each generated part was set. Present for the parts that were matched. */
   levels?: PartLevels;
@@ -123,6 +126,7 @@ interface Generated {
   notes: BandNoteSet;
   follow?: FollowReport;
   learnedDrums?: LearnedDrumsReport[];
+  sources?: PartSources;
   detectedStops?: number[];
   /** The notes of the song as if its vamps were ordinary sections, when it has vamps: their exit bars are cut from these. */
   exitNotes?: BandNoteSet;
@@ -192,18 +196,20 @@ function generate(request: BandRequest, original = originalDrummer(request), den
   const drums = generateDrums(grid, plans, settings, seed, feel, request.trimEnd, original.sections, densityOffset, request.vocals);
   const report: LearnedDrumsReport[] = [];
   const learned = new Set<number>();
+  const originalPattern = new Set<number>();
   plans.forEach((plan, i) => {
     if (!plan.play.drums || (plan.drumPattern ?? settings.drumPattern) !== "original") return;
+    originalPattern.add(i);
     const section = original.sections?.[i];
     if (section?.groove) learned.add(i);
     report.push({ start: plan.start, confidence: section?.confidence ?? 0, learned: learned.has(i) });
   });
   const simple = foundationDrumNotes(request, original.basicDrums ? original.hits?.kick : undefined);
+  const takesDrums = (pattern: DrumPattern) => pattern === "performance" || (pattern === "auto" && !original.basicDrums);
+  const takesSimple = (pattern: DrumPattern) => pattern === "beat" || pattern === "build" || (pattern === "auto" && original.basicDrums === true);
   const arrangeDrums = (notes: NoteEvent[]) => {
-    const recorded = useRecordedParts(request, "drums", notes, original.recordedDrums ?? [], (pattern) =>
-      pattern === "performance" || (pattern === "auto" && !original.basicDrums));
-    return useRecordedParts(request, "drums", recorded, simple, (pattern) =>
-      pattern === "beat" || pattern === "build" || (pattern === "auto" && original.basicDrums === true));
+    const recorded = useRecordedParts(request, "drums", notes, original.recordedDrums ?? [], takesDrums);
+    return useRecordedParts(request, "drums", recorded, simple, takesSimple);
   };
   const kicks = arrangeDrums(drums);
   const bass = request.parts.bass ? generateBass(grid, request.harmony, plans, settings, kicks, seed, feel, request.trimEnd, request.keys, request.vocals) : [];
@@ -217,6 +223,19 @@ function generate(request: BandRequest, original = originalDrummer(request), den
   if (request.parts.synth) notes.synth = generateSynth(grid, request.harmony, plans, settings, seed, feel, request.trimEnd);
   const result: Generated = { notes: keepLockedNotes(notes, plans), follow, ...(settings.bassSound === "synth" ? { kicks: keepLockedNotes({ drums: drumNotes, bass: [] }, plans).drums } : {}) };
   if (request.parts.drums && report.length) result.learnedDrums = report;
+  // Where each bar came from (spec 249), from the same choices that made the notes.
+  const sources: PartSources = {};
+  if (request.parts.drums) {
+    sources.drums = partSources(request, "drums", {
+      take: original.recordedDrums?.length ? recordedSpans(request, "drums", takesDrums) : [],
+      simple: simple.length ? recordedSpans(request, "drums", takesSimple) : [],
+      basicFromTake: original.basicDrums === true && !!original.hits?.kick,
+      original: originalPattern,
+      learned,
+    });
+  }
+  if (request.parts.bass) sources.bass = partSources(request, "bass", { take: original.recordedBass?.length ? recordedSpans(request, "bass") : [] });
+  if (sources.drums?.length || sources.bass?.length) result.sources = sources;
   if (feel?.stops.size) result.detectedStops = [...feel.stops].map((beat) => grid.beats[beat]).filter(Number.isFinite);
   // A song with vamps is generated a second time with them as ordinary sections, which gives each vamp's exit bar its fill and lead-in.
   if (vampBars(grid, plans).length > 0) {
@@ -280,6 +299,7 @@ function render(request: BandRequest, generated: Generated, samples: SampleSet, 
   const { notes } = generated;
   const result: BandResult = generated.follow ? { notes, follow: generated.follow } : { notes };
   if (generated.learnedDrums) result.learnedDrums = generated.learnedDrums;
+  if (generated.sources) result.sources = generated.sources;
   if (generated.detectedStops) result.detectedStops = generated.detectedStops;
   const songLufs = request.mix ? loudnessOf(request.mix) : -Infinity;
   const levels: PartLevels = {};

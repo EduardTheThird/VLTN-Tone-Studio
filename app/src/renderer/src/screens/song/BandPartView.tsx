@@ -8,6 +8,7 @@ import type { ChordAtBeat } from "@/song/band/harmony";
 import { marksByBar, withMark, withoutMark, type BarMark, type BarMarkKind } from "@/song/band/marks";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { fromStoredNotes, type BandNotes } from "@/song/band/stored-notes";
+import { sectionSources } from "@/song/band/part-sources";
 import { sectionColours } from "./section-colours";
 import { barPlace, layoutSection, noteName } from "./band-part-layout";
 import { BarMarkMenu, markText } from "./BarMarkMenu";
@@ -101,6 +102,14 @@ export function BandPartView({
 }: BandPartViewProps) {
   const section = sections[selected] ?? sections[0];
   const learning = notes?.learnedDrums?.find((entry) => entry.start === section?.start);
+  // What Auto chose for each part in this section (spec 249), from the last Generate.
+  const madeFrom = useMemo(
+    () =>
+      grid && section
+        ? (["drums", "bass"] as const).map((part) => ({ part, spans: sectionSources(notes?.sources?.[part], grid, section) })).filter(({ spans }) => spans.length)
+        : [],
+    [notes, grid, section],
+  );
   const layout = useMemo(() => {
     if (!notes || !grid || !section) return null;
     return layoutSection({ drums: fromStoredNotes(notes.drums), bass: fromStoredNotes(notes.bass), keys: fromStoredNotes(notes.keys ?? []), synth: fromStoredNotes(notes.synth ?? []) }, grid, section, harmony);
@@ -167,6 +176,15 @@ export function BandPartView({
         <p className="text-xs text-silkscreen-3">
           {learning.learned ? "Learned original drums" : "Style groove: the drums here did not repeat clearly enough."}
         </p>
+      )}
+      {madeFrom.length > 0 && (
+        <ul aria-label="Where the parts came from" className="text-xs text-silkscreen-3">
+          {madeFrom.map(({ part, spans }) => (
+            <li key={part}>
+              {part === "drums" ? "Drums" : "Bass"}: {spans.map((span) => `${span.label}, ${span.bars}`).join("; ")}
+            </li>
+          ))}
+        </ul>
       )}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" size="icon-sm" variant="outline" aria-label="Previous section" disabled={selected <= 0} onClick={() => onSelect(selected - 1)}>

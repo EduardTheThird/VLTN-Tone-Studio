@@ -92,3 +92,19 @@ it("round trips rim and explicit bass articulation flags", () => {
   expect(fromStoredNotes(saved.drums)).toEqual(drums);
   expect(fromStoredNotes(saved.bass)).toEqual(bass);
 });
+
+describe("part sources in the saved notes (spec 249)", () => {
+  it("saves the sources of the parts generated now and keeps those of a part kept from before", () => {
+    const previous = updatedBandNotes(null, { drums: [], bass: [] }, { drums: true, bass: true }, { drums: true, bass: true }, 6, 1, undefined, undefined, {
+      drums: [{ start: 0, end: 4, source: "take" }],
+      bass: [{ start: 0, end: 4, source: "style" }],
+    });
+    const next = updatedBandNotes(previous, { drums: [], bass: [] }, { drums: true, bass: false }, { drums: true, bass: true }, 6, 2, undefined, undefined, {
+      drums: [{ start: 0, end: 4, source: "style" }],
+    });
+    expect(next.sources).toEqual({ drums: [{ start: 0, end: 4, source: "style" }], bass: [{ start: 0, end: 4, source: "style" }] });
+    expect(parseBandNotes(JSON.parse(JSON.stringify(next)))?.sources).toEqual(next.sources);
+    const off = updatedBandNotes(next, { drums: [], bass: [] }, { drums: true, bass: false }, { drums: true, bass: false }, 6, 3);
+    expect(off.sources).toBeUndefined();
+  });
+});

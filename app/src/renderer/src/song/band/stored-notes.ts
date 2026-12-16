@@ -4,6 +4,7 @@ import type { BandPart, PartToggles } from "./arrangement";
 
 import type { LearnedDrumsReport } from "./drum-transcribe";
 import type { NoteEvent } from "./note";
+import { parsePartSources, type PartSources } from "./part-sources";
 
 /** [time in ms, pitch, velocity, duration in ms, flags]. Flags encode the playing techniques below. */
 export type StoredNote = [number, number, number, number, number];
@@ -30,6 +31,8 @@ export interface BandNotes {
   synth?: StoredNote[];
   learnedDrums?: LearnedDrumsReport[];
   detectedStops?: number[];
+  /** Where each bar of the drums and bass came from (spec 249). */
+  sources?: PartSources;
 }
 
 /** A slide's distance is not kept: the part view only draws that a note slides. */
@@ -103,8 +106,9 @@ export function parseBandNotes(value: unknown): BandNotes | null {
         isNumber(item.confidence) && item.confidence >= 0 && item.confidence <= 1 && typeof item.learned === "boolean")
     : [];
   const detectedStops = Array.isArray(value.detectedStops) ? value.detectedStops.slice(0, MAX_STORED_NOTES).filter((time): time is number => isNumber(time) && time >= 0) : [];
+  const sources = parsePartSources(value.sources);
   return { engine: value.engine, seed: value.seed, drums, bass, ...(keys?.length ? { keys } : {}), ...(synth?.length ? { synth } : {}), ...(learnedDrums.length ? { learnedDrums } : {}),
-    ...(detectedStops.length ? { detectedStops } : {}) };
+    ...(detectedStops.length ? { detectedStops } : {}), ...(sources ? { sources } : {}) };
 }
 
 /** The entry to save for a Generate's notes. */
@@ -125,12 +129,18 @@ export function updatedBandNotes(
   seed: number,
   learnedDrums?: LearnedDrumsReport[],
   detectedStops?: number[],
+  sources?: PartSources,
 ): BandNotes {
   const part = (kind: BandPart): StoredNote[] => (generated[kind] ? toStoredNotes(made[kind] ?? []) : parts[kind] ? (previous?.[kind] ?? []) : []);
   const keys = part("keys");
   const synth = part("synth");
   const report = generated.drums ? learnedDrums : parts.drums ? previous?.learnedDrums : undefined;
   const stops = generated.drums || generated.bass ? detectedStops : previous?.detectedStops;
+  // A part generated now says where its bars came from; one kept from before keeps what it said.
+  const source = (kind: "drums" | "bass") => (generated[kind] ? sources?.[kind] : parts[kind] ? previous?.sources?.[kind] : undefined);
+  const drumSources = source("drums");
+  const bassSources = source("bass");
+  const madeFrom = drumSources?.length || bassSources?.length ? { ...(drumSources?.length ? { drums: drumSources } : {}), ...(bassSources?.length ? { bass: bassSources } : {}) } : undefined;
   return { engine, seed, drums: part("drums"), bass: part("bass"), ...(keys.length ? { keys } : {}), ...(synth.length ? { synth } : {}), ...(report?.length ? { learnedDrums: report } : {}),
-    ...(stops?.length ? { detectedStops: stops } : {}) };
+    ...(stops?.length ? { detectedStops: stops } : {}), ...(madeFrom ? { sources: madeFrom } : {}) };
 }

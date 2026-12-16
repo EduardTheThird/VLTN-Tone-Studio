@@ -155,6 +155,7 @@ export async function upgradeSavedSong(
         plan.settings.seed,
         prepared.result.learnedDrums,
         prepared.result.detectedStops,
+        prepared.result.sources,
       ),
       generatedParts: generated,
       bandExtras: manifests,
