@@ -4,8 +4,11 @@
 //
 //   npm run eval:analysis -- --truth <dir> [--library <song-library folder>] [--results <csv>] [--drafts]
 //   npm run eval:analysis -- --seed <songmaps dir> --truth <dir>      writes draft truth files from the song maps
+//   npm run eval:analysis -- --stamp-takes [--truth <dir>] [--library <folder>]   records the library's take in truth files that name none
+//   npm run eval:analysis -- --queue [--reveal] [--truth <dir>] [--library <folder>]   short excerpts to review by ear (spec 237)
 //
-// Only fields marked `"confirmedBy": "Eduard"` are scored, unless --drafts is given.
+// Only fields marked `"confirmedBy": "Eduard"` are scored, unless --drafts is given. A truth file that names its take is scored only
+// against that take: another recording of the song reads "Different take" and scores nothing.
 
 import { existsSync, readFileSync, readdirSync, writeFileSync, appendFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -25,6 +28,7 @@ import {
   type TimedChord,
   type TimedLine,
 } from "./eval-metrics";
+import { compareTake, listeningQueue, parseReviews, parseTake, reveal, tallyLine, tallyReviews, takeOf, type Review, type Take } from "./eval-review";
 
 /** One truth value and who confirmed it. */
 interface Field<T> {
@@ -44,9 +48,13 @@ export interface Truth {
   chords?: Field<TimedChord[]>;
   /** Lines of the official lyrics, timed to the take in the library. `sung: false` marks a line the take leaves out; it is not scored. */
   lyrics?: Field<(TimedLine & { sung?: false })[]>;
+  /** The exact recording the truth was checked against (spec 237). */
+  take?: Take;
+  /** Listening reviews of short excerpts, kept apart from `confirmedBy` (spec 237). */
+  reviews?: Review[];
 }
 
-const TRUTH_FIELDS = new Set(["title", "duration", "key", "tempo", "beats", "sections", "chords", "lyrics"]);
+const TRUTH_FIELDS = new Set(["title", "duration", "key", "tempo", "beats", "sections", "chords", "lyrics", "take", "reviews"]);
 
 /** Reads and checks a truth file. Throws with the file's name and the problem. */
 export function parseTruth(text: string, file: string): Truth {
@@ -61,6 +69,8 @@ export function parseTruth(text: string, file: string): Truth {
     if (entry.confirmedBy !== "Eduard" && entry.confirmedBy !== "draft") throw new Error(`${file}: ${field} must be confirmed by "Eduard" or "draft"`);
   }
   if (data.key && !parseKeyName((data.key as Field<string>).value)) throw new Error(`${file}: the key is not like "F# minor"`);
+  if (data.take !== undefined) parseTake(data.take, file);
+  if (data.reviews !== undefined) parseReviews(data.reviews, file);
   return data as unknown as Truth;
 }
 
@@ -154,6 +164,10 @@ export function readingOf(settings: Record<string, string>): Reading {
 /** One song's scores. A missing score is a field the truth does not confirm or the app did not save. */
 export interface Score {
   title: string;
+  /** "same", "not recorded", or "Different take" (nothing else is scored then) */
+  take?: string;
+  /** Finished listening reviews, per field */
+  reviews?: string;
   key?: string;
   keyScore?: number;
   tempo?: string;
@@ -167,10 +181,16 @@ export interface Score {
   lyricMs?: number | null;
 }
 
-/** Scores one song. `drafts` also scores fields not yet confirmed. */
-export function scoreSong(truth: Truth, reading: Reading, drafts: boolean): Score {
+/** Scores one song. `drafts` also scores fields not yet confirmed. With `take`, a truth checked against another recording scores nothing. */
+export function scoreSong(truth: Truth, reading: Reading, drafts: boolean, take?: Take): Score {
   const use = <T>(field: Field<T> | undefined): T | undefined => (field && (drafts || field.confirmedBy === "Eduard") ? field.value : undefined);
   const score: Score = { title: truth.title };
+  if (take) {
+    const match = compareTake(truth.take, take);
+    if (match === "different") return { title: truth.title, take: "Different take" };
+    score.take = match;
+  }
+  if (truth.reviews) score.reviews = tallyLine(tallyReviews(truth.reviews));
   const key = use(truth.key);
   if (key && reading.key) {
     const estimate = parseKeyName(reading.key);
@@ -269,13 +289,56 @@ function seed(songmaps: string, truthDir: string): void {
   }
 }
 
+type IndexSong = { title: string; duration: number; audio?: { sha256?: string; kind?: string }[]; settings: Record<string, string> };
+
+/** Records the library's take in each truth file that names none. A file that names a take keeps it. */
+function stampTakes(truthDir: string, songs: readonly IndexSong[]): void {
+  for (const file of readdirSync(truthDir).filter((name) => name.endsWith(".json")).sort()) {
+    const path = join(truthDir, file);
+    const truth = parseTruth(readFileSync(path, "utf8"), file);
+    if (truth.take) {
+      console.log(`kept ${file} (names its take)`);
+      continue;
+    }
+    truth.take = takeOf(findSong(songs, truth, file));
+    writeFileSync(path, JSON.stringify(truth, null, 2) + "\n");
+    console.log(`stamped ${file}: ${truth.take.duration} s${truth.take.sha256 ? `, ${truth.take.sha256.slice(0, 12)}…` : ", no digest in the library"}`);
+  }
+}
+
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, "0")}`;
+
+/** Prints excerpts to review by ear, blind unless `withAnswers`. */
+function printQueue(truthDir: string, songs: readonly IndexSong[], withAnswers: boolean): void {
+  for (const file of readdirSync(truthDir).filter((name) => name.endsWith(".json")).sort()) {
+    const truth = parseTruth(readFileSync(join(truthDir, file), "utf8"), file);
+    const song = findSong(songs, truth, file);
+    const take = takeOf(song);
+    if (compareTake(truth.take, take) === "different") {
+      console.log(`${truth.title}: different take in the library, nothing to review`);
+      continue;
+    }
+    const excerpts = listeningQueue(truth, truth.reviews ?? [], take);
+    if (!excerpts.length) continue;
+    console.log(`\n${truth.title}`);
+    const reading = readingOf(song.settings);
+    for (const excerpt of excerpts) {
+      const answer = withAnswers ? `   app: ${reveal(excerpt, reading)}` : "";
+      console.log(`  ${excerpt.field.padEnd(8)} ${clock(excerpt.from)}–${clock(excerpt.to)}  ${excerpt.ask}${answer}`);
+    }
+  }
+  if (!withAnswers) console.log("\nWrite down what you hear first, then run again with --reveal to see what the app found.");
+}
+
 function run(): void {
   const truthDir = arg("truth") ?? join(homedir(), "AIProjects", "VLTNResources", "claude", "eval", "truth");
   const songmaps = arg("seed");
   if (songmaps) return seed(songmaps, truthDir);
   const drafts = process.argv.includes("--drafts");
   const library = arg("library") ?? defaultLibrary();
-  const index = JSON.parse(readFileSync(join(library, "library.json"), "utf8")) as { songs: { title: string; settings: Record<string, string> }[] };
+  const index = JSON.parse(readFileSync(join(library, "library.json"), "utf8")) as { songs: IndexSong[] };
+  if (process.argv.includes("--stamp-takes")) return stampTakes(truthDir, index.songs);
+  if (process.argv.includes("--queue")) return printQueue(truthDir, index.songs, process.argv.includes("--reveal"));
   const scores: Score[] = [];
   const versions = new Set<number>();
   for (const file of readdirSync(truthDir).filter((name) => name.endsWith(".json")).sort()) {
@@ -283,11 +346,12 @@ function run(): void {
     const song = findSong(index.songs, truth, file);
     const reading = readingOf(song.settings);
     if (reading.analysisVersion !== undefined) versions.add(reading.analysisVersion);
-    scores.push(scoreSong(truth, reading, drafts));
+    scores.push(scoreSong(truth, reading, drafts, takeOf(song)));
   }
-  const header = ["Song", "Key", "Tempo", "Beat F", "Downbeat F", "Chords root", "majmin", "sevenths", "Sections F 0.5s", "F 3s", "Lyric line error"];
+  const header = ["Song", "Take", "Key", "Tempo", "Beat F", "Downbeat F", "Chords root", "majmin", "sevenths", "Sections F 0.5s", "F 3s", "Lyric line error", "Reviews"];
   const rows = scores.map((s) => [
     s.title,
+    s.take ?? "–",
     s.key ?? "–",
     s.tempo ?? "–",
     percent(s.beatF),
@@ -298,6 +362,7 @@ function run(): void {
     percent(s.sectionF05),
     percent(s.sectionF3),
     s.lyricMs === undefined ? "–" : s.lyricMs === null ? "n/a" : `${s.lyricMs} ms`,
+    s.reviews ?? "–",
   ]);
   const widths = header.map((title, column) => Math.max(title.length, ...rows.map((row) => row[column].length)));
   const line = (cells: string[]) => cells.map((cell, column) => cell.padEnd(widths[column])).join("  ");
