@@ -88,6 +88,8 @@ export function registerSongIpc(getWindow: () => BrowserWindow | null): void {
   app.once('will-quit', () => stagePower.close());
   // After sleep the USB MIDI ports are re-enumerated. The renderer asks the browser for them again rather than trusting the old ones.
   powerMonitor.on('resume', () => sendTo(getWindow, 'song:systemResume'));
+  // Before sleep a playing song pauses, so waking the computer never starts sound on its own (spec 217).
+  powerMonitor.on('suspend', () => sendTo(getWindow, 'song:systemSuspend'));
   // Deleted songs and PDFs go to the OS Trash; the library's own .trash folder only when the OS refuses.
   const library = new SongLibraryStore(libraryRoot(), Date.now, createTrash(libraryRoot(), (path) => shell.trashItem(path)));
   handle('song:library:preflight', (_e, ids: string[], verify?: boolean) => library.preflight(ids, verify === true));

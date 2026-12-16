@@ -221,6 +221,8 @@ export interface SongHostApi {
   deleteModel(id: SeparationModelId | AnalysisModelId): Promise<void>;
   /** Desktop-only: fires when the system wakes from sleep, when USB MIDI ports may have been re-enumerated. Returns the unsubscribe function. */
   onSystemResume?(cb: () => void): () => void;
+  /** Desktop-only: fires when the system is about to sleep, so a playing song can pause first. Returns the unsubscribe function. */
+  onSystemSuspend?(cb: () => void): () => void;
   /** Download progress of downloadModel(); returns the unsubscribe function */
   onModelProgress(cb: (p: ModelProgress) => void): () => void;
   /**

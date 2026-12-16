@@ -74,6 +74,9 @@ export type { CarriedMidi, LateNotice, MidiOutput, SessionHost, SessionInputs, S
 /** How often the playing song is checked for having reached its halfway point, to count it as played. */
 const PLAYED_CHECK_MS = 1000;
 
+/** A once-a-second timer that fires this much late means the computer slept (spec 217). */
+export const SLEEP_GAP_MS = 5000;
+
 const NOT_ON_SCREEN = (): Hint => "This control is not on screen.";
 /** The view actions before the performance screen has supplied its own. */
 const NO_VIEW: ViewHost = {
@@ -141,6 +144,8 @@ export class PerformanceSession {
   private unsubscribe: (() => void) | null = null;
   private unsubscribeResume: (() => void) | null = null;
   private unsubscribeMainLost: (() => void) | null = null;
+  private unsubscribeSuspend: (() => void) | null = null;
+  private sleepWatch: ReturnType<typeof setInterval> | undefined;
   private unsubscribeMainBack: (() => void) | null = null;
   /** Set when the remembered system port was lost while armed. Its return re-acquires it, since the object from before is not trusted. */
   portLost = false;
@@ -247,6 +252,7 @@ export class PerformanceSession {
       error: "",
       lateNotice: null,
       mainLost: null,
+      slept: null,
       portsVersion: 0,
       rhythmTempo: null,
       rhythmRestart: false,
@@ -465,7 +471,9 @@ export class PerformanceSession {
   bind() {
     this.bound = true;
     this.unsubscribe = this.store.subscribe(() => this.flush());
-    this.unsubscribeResume = host.song.onSystemResume?.(this.outputPart.resumeMidi) ?? null;
+    this.unsubscribeResume = host.song.onSystemResume?.(this.systemResumed) ?? null;
+    this.unsubscribeSuspend = host.song.onSystemSuspend?.(this.systemSuspended) ?? null;
+    this.watchForSleep();
     this.unsubscribeMainLost = sharedPlaybackEngine().onMainLost(this.mainOutputLost);
     this.unsubscribeMainBack = useOutputSettings.subscribe((state) => {
       if (this.state.mainLost && state.activeRoute && !state.activeRoute.mainFallback) this.set({ mainLost: null });
@@ -487,6 +495,10 @@ export class PerformanceSession {
     this.unsubscribe = null;
     this.unsubscribeResume?.();
     this.unsubscribeResume = null;
+    this.unsubscribeSuspend?.();
+    this.unsubscribeSuspend = null;
+    clearInterval(this.sleepWatch);
+    this.sleepWatch = undefined;
     this.unsubscribeMainLost?.();
     this.unsubscribeMainLost = null;
     this.unsubscribeMainBack?.();
@@ -762,6 +774,66 @@ export class PerformanceSession {
   };
 
   /**
+   * The computer is about to sleep (spec 217). A song that plays or is about to start pauses now, so the wake finds it paused and
+   * silent; the performer then continues or starts from the top. A stopped song only remembers nothing: waking it changes nothing.
+   */
+  systemSuspended = () => {
+    if (this.state.slept) return;
+    if (!this.state.playing && !this.state.starting && !this.playPending) return;
+    const cuesWereOn = !!this.state.armedOutput;
+    const position = this.state.player?.position ?? 0;
+    const pedalDrums = hasPedalRhythm(this.state.cues);
+    this.pause();
+    this.batch(() => {
+      // Cues go off with the sleep: the ports from before are stale, and a wake must not send a recall or a start unasked.
+      if (cuesWereOn) this.outputPart.setArmed(false);
+      this.set({ slept: { position, cuesWereOn, pedalDrums } });
+    });
+  };
+
+  /** The computer woke. MIDI is opened again; a song paused by the sleep stays paused, and its cues stay off. */
+  systemResumed = () => {
+    this.outputPart.resumeMidi();
+  };
+
+  /**
+   * Some systems wake without a sleep notice, or the notice comes too late. A timer that fires far later than it should means the
+   * computer was asleep (or frozen), so it is handled as a sleep and a wake. The longest gap a busy renderer reaches is about a second.
+   */
+  private watchForSleep() {
+    clearInterval(this.sleepWatch);
+    let last = Date.now();
+    this.sleepWatch = setInterval(() => {
+      const now = Date.now();
+      const gap = now - last;
+      last = now;
+      if (gap < SLEEP_GAP_MS) return;
+      if (!this.state.playing && !this.state.starting && !this.playPending) return;
+      this.systemSuspended();
+      this.systemResumed();
+    }, 1000);
+  }
+
+  /** After a sleep: carry on from where the song paused. Cues stay as they are; Send cues arms them again. */
+  continueAfterSleep = () => {
+    if (!this.state.slept) return;
+    this.set({ slept: null });
+    this.startPlayback();
+  };
+
+  /** After a sleep: go back to the start of the song, stopped, so Play starts it with its count-in and opening cues. */
+  restartAfterSleep = async () => {
+    if (!this.state.slept) return;
+    this.set({ slept: null });
+    await this.seek(this.state.player?.start ?? 0);
+  };
+
+  /** Leaves the song paused where it is and puts the sleep notice away. */
+  dismissSleep = () => {
+    if (this.state.slept) this.set({ slept: null });
+  };
+
+  /**
    * The saved Main output (the PA feed) went away. A song that is playing or about to start pauses, so the set never jumps onto the
    * computer's own speakers unasked; the performer can carry on there with one tap (`continueOnFallback`) or plug the device back in.
    */
@@ -789,7 +861,8 @@ export class PerformanceSession {
         if (useDrill.getState().on) void this.openMidi();
       }, 3000);
     } else if (fault === "sleep") {
-      this.outputPart.resumeMidi();
+      this.systemSuspended();
+      this.systemResumed();
     } else {
       this.set({ lateNotice: { at: Date.now(), position: clockPosition(), dropped: 3, resynced: true } });
     }
@@ -806,6 +879,7 @@ export class PerformanceSession {
   preparePedals = () => this.startPart.start(true);
   play = () => {
     if (this.state.mainLost) this.set({ mainLost: null });
+    if (this.state.slept) this.set({ slept: null });
     return this.startPart.start(false);
   };
 

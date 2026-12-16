@@ -82,6 +82,11 @@ export interface SessionState {
   lateNotice: LateNotice | null;
   /** The Main output that went away mid-song and paused playback (spec 204), until the performer continues or it comes back. */
   mainLost: string | null;
+  /**
+   * The computer slept while a song played or was about to start (spec 217): playback paused before the sleep, or on waking when no
+   * sleep notice came. Nothing sounds, recalls or re-arms until the performer chooses how to go on.
+   */
+  slept: SleepRecovery | null;
   portsVersion: number;
   /** Inputs owned by other parts of the app, pushed in with `update()`. */
   bluetooth: BleMidiConnection | null;
@@ -123,6 +128,16 @@ export interface SessionState {
   timecode: TimecodeSetting;
 }
 
+/** Where a song stood when the computer slept, and whether cues were armed then (they stay off on waking). */
+export interface SleepRecovery {
+  /** Song time, in seconds, that playback paused at */
+  position: number;
+  /** Send cues was on before the sleep */
+  cuesWereOn: boolean;
+  /** The song asks the RC-10R for its drums, whose place after the sleep is unknown, so only the top is offered */
+  pedalDrums: boolean;
+}
+
 export type SessionInputs = Pick<
   SessionState,
   "bluetooth" | "tempoOnStart" | "tempoChannel" | "savedOutput" | "savedInput" | "queued" | "playlistPlaying" | "busy" | "cues" | "parseError" | "bpm"
@@ -137,6 +152,9 @@ export const REARMED_STATUS = "MIDI output reconnected. Send cues is on.";
 
 /** Shown after a sleep re-enumerated the port and the session was armed: the cues must be armed again to send. */
 export const RECONNECTED_STATUS = "MIDI output reconnected after sleep. Send cues to arm again.";
+
+/** Shown after a sleep paused a song with cues on: the output is back, but nothing is sent until the performer arms it (spec 217). */
+export const SLEPT_STATUS = "MIDI output back after sleep. Send cues stays off until you turn it on.";
 
 /**
  * A port that can no longer take messages. Only a port whose state is not "connected" is dead. A Web MIDI output starts with

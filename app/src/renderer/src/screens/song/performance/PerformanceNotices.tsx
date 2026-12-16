@@ -6,6 +6,7 @@ import { noTrackNote, practiceSet, type PracticeTracks } from "@/song/performanc
 import type { PracticeKind } from "@/song/performance/practice-mute";
 import { ResumeBanner } from "../ResumeBanner";
 import { MainLostBanner } from "../MainLostBanner";
+import { SleepBanner } from "../SleepBanner";
 import { PracticeMuteBanner } from "../PracticeMute";
 import { MissingPartsNotice } from "../MissingPartsNotice";
 import { PerformanceViewSwitcher, type PerformanceView as ViewName } from "../PerformanceViews";
@@ -47,6 +48,7 @@ export function PerformanceNotices({
     <>
       <ResumeBanner session={session} setStage={setStage} />
       <MainLostBanner session={session} />
+      <SleepBanner session={session} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PerformanceViewSwitcher view={view} onView={onView} />
         {showStageEntry && (
