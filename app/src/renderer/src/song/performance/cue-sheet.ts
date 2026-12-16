@@ -1,7 +1,7 @@
 // The song's timed MIDI as data (spec 208): the rows of "Preview MIDI cues" and the `cue-sheet-v1` file that RC-10R Workbench replays
 // on the bench. Pure, so the preview, the export and their tests read the same events. No MIDI is sent.
 
-import { expandSectionCues, type Cue } from "./chart";
+import { expandSectionCues, unmatchedSectionCues, type Cue, type MidiTrigger } from "./chart";
 
 export const CUE_SHEET_FORMAT = "cue-sheet-v1";
 /** The most messages a sheet holds; the bench refuses longer ones. */
@@ -39,6 +39,27 @@ export interface CueSheetMessage {
   device: string | null;
 }
 
+/**
+ * What the sheet does not carry, so the bench can say what its replay leaves out (spec 221). It sits beside the messages in the same
+ * `cue-sheet-v1` file; an older reader ignores it. Counts only: no bytes, no destinations, nothing to send.
+ */
+export interface CueSheetCoverage {
+  /** Messages in the sheet. */
+  timed: number;
+  /** Messages sent at a moment rather than a song time (On load, On play, …), by trigger. The bench cannot replay these. */
+  lifecycle: Partial<Record<MidiTrigger, number>>;
+  /** Section cues that match no section of the song, so they have no time and are not sent. */
+  unplaced: number;
+  /** Messages that are not one well-formed MIDI message. */
+  malformed: number;
+  /** Messages past the bench's limit. */
+  capped: number;
+  /** Channel messages with no one pedal on their channel (shared or unknown), so the sheet names no device for them. */
+  ambiguous: number;
+  /** Where the times come from: a steady tempo, or the song's recorded beats, which a steady-tempo replay cannot follow. */
+  tempo: "steady" | "beats";
+}
+
 export interface CueSheet {
   format: typeof CUE_SHEET_FORMAT;
   song: string;
@@ -47,6 +68,7 @@ export interface CueSheet {
   firstBeatSec: number;
   clock: { on: boolean; follows: "tempo" | "beats" };
   messages: CueSheetMessage[];
+  coverage: CueSheetCoverage;
 }
 
 export interface CueSheetInput {
@@ -82,6 +104,12 @@ export function buildCueSheet(input: CueSheetInput): { sheet: CueSheet; skipped:
   const byChannel = new Map<number, string | null>();
   for (const { name, channel } of input.pedals) byChannel.set(channel, byChannel.has(channel) && byChannel.get(channel) !== name ? null : name);
   const timed = expandSectionCues([...input.cues], input.sections).filter((cue) => !cue.trigger && Number.isFinite(cue.time) && cue.time >= 0);
+  const lifecycle: Partial<Record<MidiTrigger, number>> = {};
+  for (const cue of input.cues) {
+    if (!cue.trigger || cue.trigger === "section") continue;
+    lifecycle[cue.trigger] = (lifecycle[cue.trigger] ?? 0) + cue.messages.length;
+  }
+  const unplaced = unmatchedSectionCues(input.cues, input.sections).reduce((sum, cue) => sum + cue.messages.length, 0);
   let skipped = 0;
   const messages: CueSheetMessage[] = [];
   for (const cue of timed) {
@@ -96,7 +124,9 @@ export function buildCueSheet(input: CueSheetInput): { sheet: CueSheet; skipped:
     }
   }
   messages.sort((a, b) => a.atSec - b.atSec);
+  const malformed = skipped;
   if (messages.length > CUE_SHEET_LIMIT) skipped += messages.splice(CUE_SHEET_LIMIT).length;
+  const ambiguous = messages.filter(({ bytes, device }) => device === null && bytes[0] < 0xf0).length;
   return {
     sheet: {
       format: CUE_SHEET_FORMAT,
@@ -106,7 +136,35 @@ export function buildCueSheet(input: CueSheetInput): { sheet: CueSheet; skipped:
       firstBeatSec: Math.max(0, input.firstBeatSec),
       clock: { on: input.clock, follows: input.clockFollowsBeats ? "beats" : "tempo" },
       messages,
+      coverage: {
+        timed: messages.length,
+        lifecycle,
+        unplaced,
+        malformed,
+        capped: skipped - malformed,
+        ambiguous,
+        tempo: input.clockFollowsBeats ? "beats" : "steady",
+      },
     },
     skipped,
   };
+}
+
+const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+
+/** One sentence on what the sheet leaves out, for the export note. Empty when it leaves nothing out. */
+export function coverageText(coverage: CueSheetCoverage): string {
+  const parts: string[] = [];
+  const lifecycle = (Object.keys(TRIGGER_LABELS) as MidiTrigger[]).filter((trigger) => coverage.lifecycle[trigger]);
+  if (lifecycle.length) {
+    const count = lifecycle.reduce((sum, trigger) => sum + (coverage.lifecycle[trigger] ?? 0), 0);
+    parts.push(`${plural(count, "trigger message")} (${lifecycle.map((trigger) => TRIGGER_LABELS[trigger]).join(", ")})`);
+  }
+  if (coverage.unplaced) parts.push(`${plural(coverage.unplaced, "section cue message")} with no matching section`);
+  if (coverage.malformed) parts.push(`${plural(coverage.malformed, "malformed message")}`);
+  if (coverage.capped) parts.push(`${plural(coverage.capped, "message")} over the bench's limit`);
+  const left = parts.length ? `Not in the sheet: ${parts.join(", ")}.` : "";
+  const unnamed = coverage.ambiguous ? ` ${plural(coverage.ambiguous, "message is", "messages are")} on a shared or unknown channel, so no device is named.` : "";
+  const beats = coverage.tempo === "beats" ? " The song follows its recorded beats, so a bench replay at a steady tempo is a steady tempo test only." : "";
+  return `${left}${unnamed}${beats}`.trim();
 }

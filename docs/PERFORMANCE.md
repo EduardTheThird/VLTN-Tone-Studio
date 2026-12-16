@@ -135,7 +135,7 @@ A cue is a MIDI message at a time in the song. Write it as a chart token, or bui
 
 Empty or incomplete tokens are rejected. Triggers, cues on a section, macros and song MIDI files are in the [MIDI pedal guide](MIDI-PEDALS.md#triggers-macros-and-song-midi-files).
 
-The cue preview in the MIDI view lists every message the song will send, with its time, bytes and target pedal. **Download cue list (CSV)** saves the list, and **Download cue sheet for the bench (JSON)** saves a `cue-sheet-v1` file that the RC-10R Workbench can load and step through without the song.
+The cue preview in the MIDI view lists every message the song will send, with its time, bytes and target pedal. **Download cue list (CSV)** saves the list, and **Download cue sheet for the bench (JSON)** saves a `cue-sheet-v1` file that the RC-10R Workbench can load and step through without the song. The file also lists what it leaves out: messages sent On load, On play and at other moments rather than at a song time, section cues with no matching section, malformed messages, messages past the 5,000 limit, and messages on a shared channel that name no pedal. A song that follows its recorded beats is marked, because the bench replays at a steady tempo. The Workbench shows that list beside its replay, so a bench run that passes is not read as a test of the whole song.
 
 ### Arming
 

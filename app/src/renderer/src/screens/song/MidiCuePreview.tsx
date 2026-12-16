@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { csv, downloadText } from "@/lib/download-text";
 import { matchingSections } from "@/song/performance/chart";
-import { buildCueSheet, previewCueRows } from "@/song/performance/cue-sheet";
+import { buildCueSheet, coverageText, previewCueRows } from "@/song/performance/cue-sheet";
 import { useSession, type PerformanceSession } from "@/song/performance/session";
 import type { PlayRange } from "@/song/performance/transition";
 
@@ -34,12 +34,13 @@ export function MidiCuePreview({ session, range, song }: { session: PerformanceS
   const unmatched = open && !parseError ? cues.filter((cue) => cue.section && matchingSections(cue.section, sections).length === 0) : [];
   const exportSheet = () => {
     if (!song) return;
-    const { sheet, skipped } = buildCueSheet({
+    const { sheet } = buildCueSheet({
       song: song.title, bpm, beatsPerBar: song.beatsPerBar, firstBeatSec: song.firstBeatSec, clock, clockFollowsBeats: followsBeats,
       cues, sections, pedals: song.pedals,
     });
     downloadText(`${sheet.song} cue sheet`, "json", JSON.stringify(sheet, null, 2), "application/json");
-    setNote(`${sheet.messages.length} timed ${sheet.messages.length === 1 ? "message" : "messages"} saved.${skipped ? ` ${skipped} malformed or over the limit left out.` : ""} Triggers such as On load are not in the sheet.`);
+    const left = coverageText(sheet.coverage);
+    setNote(`${sheet.messages.length} timed ${sheet.messages.length === 1 ? "message" : "messages"} saved, with a list of what the sheet leaves out for the bench.${left ? ` ${left}` : ""}`);
   };
   return (
     <details className="space-y-2 rounded border border-seam p-3 text-sm" onToggle={(e) => setOpen(e.currentTarget.open)}>

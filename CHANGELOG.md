@@ -6,6 +6,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **Download cue sheet for the bench** adds a list of what the sheet leaves out (trigger messages, unplaced section cues, malformed or capped messages, messages with no named pedal, and whether the song follows recorded beats), and the export note says it. Older Workbench builds ignore the list.
 - **Lost Main output** now also pauses the song when the saved device is still listed but can't be opened, or when it loses the outputs Main plays on, instead of moving the backing to the system default or onto outputs 1/2. The outputs on Main stay silent while the app changes Main's device, and stay silent if the change fails.
 - **Band sync** followers now see **Lost link · last seen** with the section the song was in when their phone stops hearing the performer's app for five seconds, or the connection drops. The words stay at that moment instead of running on, and follow again as soon as the app is heard. When you stop band sync, the song's words leave the followers' screens.
 - **Check playlist** names the heaviest moment of the set for memory: the song and the next one loaded beside it that need the most decoded audio, split into tracks, speed or pitch renders and live band changes, with what the app measured just now shown apart from the estimate. The per-song memory note now counts a saved speed or pitch render too.
