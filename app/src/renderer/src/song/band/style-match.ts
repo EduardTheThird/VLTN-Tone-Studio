@@ -18,9 +18,21 @@ export interface StyleMatch {
   score: number;
 }
 
+/** The subdivision the accents between the beats fall on: sixteenths and eighths, or triplets. */
+export type HeardFeel = "straight" | "triplet" | "unclear";
+
 export interface StyleMatches {
   drums: StyleMatch[];
   bass: StyleMatch[];
+  /** The feel the accents between the beats show. */
+  feel: HeardFeel;
+  /** How many styles were left out because their bar has another number of beats, or their grid is the other feel. */
+  leftOut: { meter: number; feel: number };
+}
+
+export interface MatchOptions {
+  /** Keep styles in another meter or feel, for a player who wants to play the song another way. */
+  reinterpret?: boolean;
 }
 
 const MIN_ACCENTS = 3;
@@ -69,6 +81,42 @@ function barProfile(grid: BeatGrid, range: SongRange, accents: readonly RhythmAc
   return used >= MIN_ACCENTS ? profile : null;
 }
 
+/** An accent this close to the beat, as a share of the beat, belongs to neither feel. */
+const ON_BEAT = 0.07;
+/** An accent this close to a sixteenth or triplet position counts toward that feel. The two grids are a twelfth of a beat apart. */
+const FEEL_WINDOW = 0.035;
+/** One feel wins when its accents weigh at least this many times the other's, from at least MIN_FEEL_ACCENTS accents. */
+const FEEL_RATIO = 2;
+const MIN_FEEL_ACCENTS = 3;
+
+function nearest(position: number, points: readonly number[]): number {
+  return Math.min(...points.map((point) => Math.abs(position - point)));
+}
+
+/**
+ * Whether the accents between the beats sit on sixteenths and eighths or on triplets, read from the actual beat times. A 6/8 grid
+ * is compound already, and accents on the beat say nothing, so both give "unclear" unless the off-beats agree clearly.
+ */
+export function heardFeel(grid: BeatGrid, range: SongRange, accents: readonly RhythmAccent[]): HeardFeel {
+  if (grid.meter === "6/8") return "unclear";
+  const tally = { straight: { weight: 0, count: 0 }, triplet: { weight: 0, count: 0 } };
+  for (const { time, weight } of accents) {
+    if (!Number.isFinite(time) || !Number.isFinite(weight) || weight <= 0 || time < range.start || time >= range.end) continue;
+    const beat = grid.beats.findLastIndex((entry) => entry <= time);
+    if (beat < 0 || beat >= grid.beats.length - 1) continue;
+    const inBeat = (time - grid.beats[beat]) / beatSpan(grid.beats, beat);
+    if (inBeat < ON_BEAT || inBeat > 1 - ON_BEAT) continue;
+    const straight = nearest(inBeat, [0.25, 0.5, 0.75]);
+    const triplet = nearest(inBeat, [1 / 3, 2 / 3]);
+    const side = straight <= FEEL_WINDOW && straight < triplet ? tally.straight : triplet <= FEEL_WINDOW && triplet < straight ? tally.triplet : null;
+    if (!side) continue;
+    side.weight += weight;
+    side.count++;
+  }
+  const wins = (a: typeof tally.straight, b: typeof tally.straight) => a.count >= MIN_FEEL_ACCENTS && a.weight >= FEEL_RATIO * b.weight;
+  return wins(tally.straight, tally.triplet) ? "straight" : wins(tally.triplet, tally.straight) ? "triplet" : "unclear";
+}
+
 function distance(a: number, b: number): number {
   const diff = Math.abs(a - b);
   return Math.min(diff, SLOTS - diff);
@@ -98,23 +146,59 @@ export function matchRhythm(
   busy: Energy,
   complexity: number,
   engine: number,
+  { reinterpret = false }: MatchOptions = {},
 ): StyleMatches | null {
   const profile = barProfile(grid, range, accents);
   if (!profile) return null;
-  const drums: StyleMatch[] = [];
-  const bass: StyleMatch[] = [];
-  for (const style of STYLE_IDS) {
+  const feel = heardFeel(grid, range, accents);
+  const leftOut = { meter: 0, feel: 0 };
+  const candidates = STYLE_IDS.flatMap((style) => {
     const base = STYLES[style];
     const data = engine >= 4 ? withMeasuredPatterns(base) : base;
-    const steps = data.meter.beatsPerBar * data.meter.stepsPerBeat;
-    const sameMeter = ((grid.meter === "6/8" && style === "six-eight") || data.meter.beatsPerBar === grid.beatsPerBar) ? 0.05 : 0;
-    const accentsIn = data.grooves[energy].map((groove) => groove.hits
+    const sameMeter = (grid.meter === "6/8" && style === "six-eight") || (grid.meter !== "6/8" && data.meter.beatsPerBar === grid.beatsPerBar);
+    // A straight feel rules out a triplet grid. A triplet feel keeps straight styles, which can follow it with Swing.
+    const sameFeel = !(feel === "straight" && data.meter.stepsPerBeat === 3);
+    if (!reinterpret && !sameMeter) {
+      leftOut.meter++;
+      return [];
+    }
+    if (!reinterpret && !sameFeel) {
+      leftOut.feel++;
+      return [];
+    }
+    const drums = data.grooves[energy].map((groove) => groove.hits
       .filter((hit) => !hit.ghost && playsAt(hit, complexity) && [KICK, SNARE, SIDE_STICK].includes(hit.pitch))
       .map(({ step }) => step));
-    const figures = data.bass.figures[busy].flatMap((figure) => figure.notes.map((bar) => bar.map(({ step }) => step)));
-    drums.push({ style, score: sameMeter + Math.max(0, ...accentsIn.map((stepsIn) => score(profile, stepsIn, steps))) });
-    bass.push({ style, score: sameMeter + Math.max(0, ...figures.map((stepsIn) => score(profile, stepsIn, steps))) });
-  }
-  const best = (matches: StyleMatch[]) => matches.sort((a, b) => b.score - a.score).slice(0, 3);
-  return { drums: best(drums), bass: best(bass) };
+    const bass = data.bass.figures[busy].flatMap((figure) => figure.notes.map((bar) => bar.map(({ step }) => step)));
+    return [{ style, steps: data.meter.beatsPerBar * data.meter.stepsPerBeat, bonus: sameMeter ? 0.05 : 0, drums, bass }];
+  });
+  // Every style is scored on the same number of patterns, its own first ones, so a style with more patterns gets no more tries.
+  const fewest = (part: "drums" | "bass") => Math.min(...candidates.map((entry) => entry[part].length).filter((count) => count > 0));
+  const rank = (part: "drums" | "bass") => {
+    const count = fewest(part);
+    return candidates
+      .map(({ style, steps, bonus, ...patterns }) => ({
+        style,
+        score: bonus + Math.max(0, ...patterns[part].slice(0, count).map((stepsIn) => score(profile, stepsIn, steps))),
+      }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3);
+  };
+  return { drums: rank("drums"), bass: rank("bass"), feel, leftOut };
+}
+
+const styles = (count: number) => (count === 1 ? "1 style" : `${count} styles`);
+
+/** One line on the feel the accents show and the styles left out, for the list of matches. Empty when there is nothing to say. */
+export function matchNote({ drums, bass, feel, leftOut }: StyleMatches): string {
+  const parts: string[] = [];
+  if (feel === "straight") parts.push("Straight feel heard.");
+  if (feel === "triplet") parts.push("Triplet feel heard. A straight style follows it with Swing.");
+  const gone = [
+    leftOut.meter > 0 ? `${styles(leftOut.meter)} with another number of beats in a bar` : "",
+    leftOut.feel > 0 ? `${leftOut.feel === 1 ? "1 triplet style" : `${leftOut.feel} triplet styles`}` : "",
+  ].filter(Boolean);
+  if (!drums.length && !bass.length) parts.push("No style plays this many beats in a bar. Include other meters and feels to compare them anyway.");
+  else if (gone.length) parts.push(`Left out ${gone.join(" and ")}.`);
+  return parts.join(" ");
 }

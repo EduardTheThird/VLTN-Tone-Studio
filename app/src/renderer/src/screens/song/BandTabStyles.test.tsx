@@ -68,7 +68,9 @@ it("auditions guitar and tap recommendations and applies only to the selected se
   const selectedPassage = { ...passages[0], sectionId: "chorus", sectionName: "Chorus" };
   const onApply = vi.fn();
   const renderStyle = vi.fn().mockResolvedValue({ audio: draft });
-  const match = vi.fn().mockReturnValue({ drums: [{ style: "dance", score: 1 }], bass: [{ style: "punk", score: 1 }] });
+  const match = vi.fn().mockReturnValue({
+    drums: [{ style: "dance", score: 1 }], bass: [{ style: "punk", score: 1 }], feel: "unclear", leftOut: { meter: 0, feel: 0 },
+  });
   render(<BandTabStyles active blocked={false} hasGuitar passages={[selectedPassage]} baseMix={() => saved}
     render={renderStyle} onApply={onApply} onPlaying={vi.fn()} match={match} />);
   fireEvent.change(screen.getByRole("combobox", { name: "Style scope" }), { target: { value: "section" } });
@@ -85,4 +87,20 @@ it("auditions guitar and tap recommendations and applies only to the selected se
   expect(onApply).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Use these styles" }));
   expect(onApply).toHaveBeenCalledWith({ drums: "dance" }, "chorus");
+});
+
+it("says the feel heard and what was left out, and keeps other meters and feels when asked (spec 251)", () => {
+  const match = vi.fn().mockReturnValue({
+    drums: [{ style: "rock", score: 1 }], bass: [{ style: "rock", score: 1 }], feel: "straight", leftOut: { meter: 2, feel: 1 },
+  });
+  render(<BandTabStyles active blocked={false} hasGuitar passages={passages} baseMix={() => saved}
+    render={vi.fn()} onApply={vi.fn()} onPlaying={vi.fn()} match={match} />);
+  fireEvent.click(screen.getByRole("button", { name: "Match guitar stem" }));
+  expect(match).toHaveBeenLastCalledWith(passages[0], { kind: "guitar" });
+  expect(screen.getByText(
+    "Matches from the guitar stem. Straight feel heard. Left out 2 styles with another number of beats in a bar and 1 triplet style.",
+  )).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Include other meters and feels" }));
+  fireEvent.click(screen.getByRole("button", { name: "Match guitar stem" }));
+  expect(match).toHaveBeenLastCalledWith(passages[0], { kind: "guitar", reinterpret: true });
 });
