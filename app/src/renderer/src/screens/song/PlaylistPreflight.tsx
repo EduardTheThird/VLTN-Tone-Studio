@@ -24,7 +24,7 @@ import { useBluetooth } from "@/bluetooth/connection";
 import { useOutputSettings } from "@/song/audio/output-settings";
 import { listOutputDevices, separateClickPair } from "@/song/audio/outputs";
 import { mixerRouteIssues } from "@/song/audio/mixer-profiles";
-import { lineCheckShowIssues, readLineCheck } from "@/song/performance/line-check";
+import { lineCheckRoute, lineCheckShowIssues, readLineCheck } from "@/song/performance/line-check";
 import { sharedPlaybackEngine } from "@/song/audio/playback-engine";
 import { isMetronomeMode, readGlobalMetronome } from "@/song/performance/rhythm";
 import { rememberedPort, sendCuesRemembered, useMidiConfiguration } from "@/song/performance/midi-configuration";
@@ -84,7 +84,7 @@ async function verifyRoutes(snapshot: Awaited<ReturnType<NonNullable<typeof host
   }
   // The line check is the only proof that sound and pedal messages reach the room, so a show check names a missing or stale one.
   const line = readLineCheck(globalThis.localStorage ?? null);
-  const lineIssues = lineCheckShowIssues(line, Date.now(), privateClickInUse);
+  const lineIssues = lineCheckShowIssues(line, Date.now(), privateClickInUse, lineCheckRoute(outputs));
   errors.push(...lineIssues.errors);
   warnings.push(...lineIssues.warnings);
   let midi = "No MIDI output configured.";

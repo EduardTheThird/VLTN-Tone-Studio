@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useOutputSettings } from "@/song/audio/output-settings";
 import { separateClickPair } from "@/song/audio/outputs";
-import { lineCheckSteps, lineCheckSummary, readLineCheck, saveLineCheck, type LineCheckRecord, type LineCheckResult, type LineCheckStep } from "@/song/performance/line-check";
+import {
+  lineCheckOtherRoute, lineCheckRoute, lineCheckSteps, lineCheckSummary, readLineCheck, saveLineCheck, type LineCheckRecord, type LineCheckResult, type LineCheckStep,
+} from "@/song/performance/line-check";
 import type { RigCard } from "@/song/performance/my-rig";
 import { rhythmControlOverrides, RHYTHM_PEDAL_ID } from "@/song/performance/rhythm-automation";
 import { usePedalLibrary } from "@/song/performance/pedal-library";
@@ -51,6 +53,7 @@ export function LineCheck({ session, cards }: { session: PerformanceSession; car
       }),
     [outputs, cards, library.assignments, library.channels],
   );
+  const route = useMemo(() => lineCheckRoute(outputs), [outputs]);
   const idle = !playing && !starting && !sending;
   const midiReady = armed && output?.state === "connected";
 
@@ -77,7 +80,8 @@ export function LineCheck({ session, cards }: { session: PerformanceSession; car
   const mark = (id: string, value: LineCheckResult) => {
     const next = { ...results, [id]: value };
     setResults(next);
-    const saved = { at: new Date().toISOString(), results: next };
+    // The answers belong to the outputs they were heard on (spec 209).
+    const saved = { at: new Date().toISOString(), results: next, route: lineCheckRoute(outputs) };
     saveLineCheck(storage(), saved);
     setRecord(saved);
   };
@@ -99,6 +103,11 @@ export function LineCheck({ session, cards }: { session: PerformanceSession; car
         </Button>
       </div>
       <p className="text-sm text-silkscreen-2">{lineCheckSummary(record, steps)}</p>
+      {lineCheckOtherRoute(record, route) && (
+        <p role="status" className="text-sm text-led-warn">
+          That check was for {record!.route!.text}. The outputs are now {route.text}, so it doesn't cover them. Run it again.
+        </p>
+      )}
       {open && (
         <>
           <p className="text-xs text-silkscreen-3">
