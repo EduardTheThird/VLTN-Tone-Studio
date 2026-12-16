@@ -6,6 +6,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **Songs that use a slot.** On the GP-150 and GP-180, a SnapTone or User IR slot's tip in Tones now names the saved songs whose cues recall the presets that play it, and the songs it could not check.
 - **Next song needs a start.** When the next song in a set cannot be prepared while the current one plays, the current song finishes, the next one loads once more and then waits for Play with **Next song needs a start**, instead of the set stopping or the song starting after an unplanned gap.
 - **Bench results in Check playlist.** Each song with an RC-10R bench result gets a line in the show check: a note when every replayed cue passed, a warning when one failed or the song's cues changed since the test. An outdated result now reads **Superseded** once a newer test of the same setup matches the song.
 - **The line check remembers which outputs it tested.** Each check keeps the Main device and pair and where the click went. When you move the click to another pair or device, or Main to another interface, My rig says the last check doesn't cover the new outputs, and **Verify for show** asks for a new one instead of trusting a **PA silent** heard on another setup.

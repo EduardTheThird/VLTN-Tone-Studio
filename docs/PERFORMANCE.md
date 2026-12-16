@@ -187,6 +187,8 @@ Some pedals need time to load a preset before the music starts.
 
 The channel addresses the pedal. It does not change the pedal's own setting.
 
+Before you replace a SnapTone or User IR on a GP-150 or GP-180, point at its slot under **On your GP-180** in **Tones**. Beside the presets that play it, the tip names the saved songs whose cues recall those presets, with the preset numbers. Songs whose chart can't be read, and songs with a preset change that has no pedal label, are named as not checked, so a short list is never taken for a complete one. Cues from a song's MIDI file are not read.
+
 ### Automatic RC-10R rhythm cues
 
 - **Automatic RC-10R drums** in **MIDI** plans memory recalls, pattern changes and the ending for a song or playlist. **Preview automatic cues** first.
