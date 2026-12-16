@@ -582,6 +582,81 @@ describe("sleep (spec 217)", () => {
   });
 });
 
+describe("reconnect without recall (spec 215)", () => {
+  const chart = "{midi@load: pc 1 1}\n[00:40] {midi:pc 1 2}";
+  const bytesTo = (out: { send: ReturnType<typeof vi.fn> }) => out.send.mock.calls.map((call) => call[0]);
+
+  it("keeps cues off when the USB output comes back mid-song, and sends from the next cue only when chosen", async () => {
+    useMidiConfiguration.setState({ sendCues: { on: true, outputId: "usb" } });
+    const { session, out, access } = armedSession(output(), { cues: parseChart(chart) });
+    expect(bytesTo(out)).toEqual([[192, 1]]);
+    await session.play();
+    mocks.position = 30;
+    const back = output();
+    (access.outputs as unknown as Map<string, unknown>).set("usb", back);
+    access.dispatchEvent(new Event("statechange"));
+    expect(selectArmed(session.state)).toBe(false);
+    expect(session.state.reconnected).toEqual({ device: "USB", pedalDrums: false });
+    expect(session.state.midiStatus).toBe("Connected. Check pedal before sending.");
+    expect(back.send).not.toHaveBeenCalled();
+    const before = mocks.configs.length;
+    session.sendCuesAfterReconnect();
+    expect(session.state.reconnected).toBeNull();
+    expect(selectArmed(session.state)).toBe(true);
+    // The song's load trigger already reached this device: going back on sends neither it nor a chase of the patch before 0:30.
+    expect(bytesTo(back)).not.toContainEqual([192, 1]);
+    expect(mocks.configs.length).toBeGreaterThan(before);
+    expect(mocks.configs.at(-1)!.openingChase).toBe(false);
+  });
+
+  it("re-arms a returning output at once when no song is under way, without sending the load triggers again", () => {
+    useMidiConfiguration.setState({ sendCues: { on: true, outputId: "usb" } });
+    const { session, access } = armedSession(output(), { cues: parseChart(chart) });
+    const back = output();
+    (access.outputs as unknown as Map<string, unknown>).set("usb", back);
+    access.dispatchEvent(new Event("statechange"));
+    expect(selectArmed(session.state)).toBe(true);
+    expect(session.state.reconnected).toBeNull();
+    expect(bytesTo(back)).toEqual([]);
+  });
+
+  it("arms nothing after a Panic, and Keep cues off puts the notice away", async () => {
+    useMidiConfiguration.setState({ sendCues: { on: true, outputId: "usb" } });
+    const { session, access } = armedSession(output(), { cues: parseChart(chart) });
+    await session.play();
+    mocks.position = 30;
+    (access.outputs as unknown as Map<string, unknown>).set("usb", output());
+    access.dispatchEvent(new Event("statechange"));
+    session.keepCuesOffAfterReconnect();
+    expect(session.state.reconnected).toBeNull();
+    expect(selectArmed(session.state)).toBe(false);
+    session.sendCues(true);
+    await session.play();
+    session.panicAndDisarm();
+    (access.outputs as unknown as Map<string, unknown>).set("usb", output());
+    access.dispatchEvent(new Event("statechange"));
+    expect(session.state.reconnected).toBeNull();
+    expect(selectArmed(session.state)).toBe(false);
+  });
+
+  it("never arms a different Bluetooth device by itself, and re-arms the same one", () => {
+    useMidiConfiguration.setState({ sendCues: { on: true, outputId: "bluetooth-midi" } });
+    const link = (id: string, name: string) => ({ ...output(), id: "bluetooth-midi", name, subscribe: vi.fn(), device: { id } });
+    const session = new PerformanceSession({ initial: inputs({ bluetooth: link("a", "GP-180") as never }), carried: null, initialClock: false });
+    session.loadSong(source, null);
+    session.bind();
+    expect(selectArmed(session.state)).toBe(true);
+    session.update({ bluetooth: null });
+    session.update({ bluetooth: link("b", "Other pedal") as never });
+    expect(selectArmed(session.state)).toBe(false);
+    expect(session.state.midiStatus).toBe("Other pedal connected. Turn Send cues on to send to it.");
+    session.update({ bluetooth: null });
+    session.update({ bluetooth: link("b", "Other pedal") as never });
+    // Still no arm: the remembered device is the one Send cues last reached, and this one was never armed.
+    expect(selectArmed(session.state)).toBe(false);
+  });
+});
+
 it("stages drill faults through the real handling, and only in drill mode", async () => {
   const { useDrill } = await import("./drill");
   const { session, unload } = armedSession();
@@ -1691,10 +1766,13 @@ describe("MIDI triggers", () => {
     expect(playTriggersOf()).toHaveLength(1);
     session.pause();
   });
-  it("sends load again when the session disarms and arms for the same song", () => {
+  it("sends load again when Send cues is turned on again, but not when the same output re-arms on its own (spec 215)", () => {
     const { session, out } = armedSession(output(), { cues: parseChart(chartA) });
     session.setArmed(false);
     session.setArmed(true);
+    expect(sent(out)).toEqual([[192, 1]]);
+    session.sendCues(false);
+    session.sendCues(true);
     expect(sent(out)).toEqual([
       [192, 1],
       [192, 1],

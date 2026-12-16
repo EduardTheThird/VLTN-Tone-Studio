@@ -27,7 +27,7 @@ End the drill before the set.
 | D4 | Quit the app's window process from the system's activity monitor mid-set | The window reloads with **Resume at …** | Resume. |
 | D5 | Unplug the looper's MIDI input while its rhythm runs | The app is unaffected. | Note how the pedal behaves when the cable returns, and whether it needs a Stop and Start. |
 | D6 | Press Panic during a song | Playback pauses, the session's notes get All Notes Off on the channels it owns, and Send cues turns off. A pedal keeps any command it already received, so a looper or a held effect can still sound. Write down what you still hear. | Arm again, then press Play. |
-| D7 | Turn off Bluetooth MIDI, if you use it | Cues disarm and MIDI health shows the fault. When the pedal reconnects, cues re-arm by themselves if Send cues is remembered for it, and stay off otherwise. | Arm again if they stayed off. Test it with Send cues remembered and not remembered. |
+| D7 | Turn off Bluetooth MIDI, if you use it | Cues disarm and MIDI health shows the fault. When the pedal reconnects mid-song, cues stay off and the notice asks you to check the pedal; **Send from the next cue** turns them on with no patch recall. Between songs they re-arm by themselves if Send cues is remembered for it. | Arm again if they stayed off. Test it with Send cues remembered and not remembered. |
 | D8 | Unplug the second screen | The audience window moves to the main screen without a gap. | Plug it back in. |
 
 The app never claims a fault was tested on your hardware. Your written results are the record. A queued cue, an open port and a heard change are three different results: write down what you heard.

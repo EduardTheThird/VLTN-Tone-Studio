@@ -139,7 +139,7 @@ The cue preview in the MIDI view lists every message the song will send, with it
 
 ### Arming
 
-- Pick an output and switch on **Send cues**. This is called arming. It is remembered for that output across songs and restarts.
+- Pick an output and switch on **Send cues**. This is called arming. It is remembered for that output across songs and restarts. If the output drops and comes back mid-song, the app waits for you before sending again, so a reconnect never recalls a patch.
 - **Disarm** or **Panic / stop MIDI** turns it off. Removing the port disarms.
 - Pausing, seeking or leaving the Song screen clears queued cues.
 - After a seek, the app first sends the latest bank, program change and controller values, so the pedals match the new position.
@@ -314,7 +314,7 @@ The chooser lists GP-150, GP-180 and Valeton devices, and any device with the st
 ### Reconnects and diagnostics
 
 - If the link drops, the app shows **Reconnecting… (attempt n)** and retries by itself, up to every 30 seconds. **Stop reconnecting** gives up.
-- A reconnect never starts playback. The song stays disarmed. Check the pedal, then rearm.
+- A reconnect never starts playback. If a song is playing or paused part-way, cues stay off and a notice says **Connected. Check pedal before sending.** Choose **Send from the next cue** to send again without the patch, controllers or load triggers from earlier in the song, or **Keep cues off**. Between songs the same pedal re-arms by itself when Send cues is remembered for it. A different Bluetooth device is never armed by itself.
 - A timed command more than 250 ms late is dropped and counted. The link stays open. Note-offs and the release of a switch press that went out are always sent.
 - A write that fails or takes over a second closes the link. It is not retried.
 - **Copy diagnostic report** and **Save log** include Bluetooth state and counters.

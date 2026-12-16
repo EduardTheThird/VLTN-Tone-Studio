@@ -149,6 +149,13 @@ export class PerformanceSession {
   private unsubscribeMainBack: (() => void) | null = null;
   /** Set when the remembered system port was lost while armed. Its return re-acquires it, since the object from before is not trusted. */
   portLost = false;
+  /**
+   * The song and output its load triggers last went to (spec 215). An output that comes back is not a new load, so they go out again only
+   * for another song, another output, or when the performer turns Send cues on.
+   */
+  loadSent: { player: StemPlayer; output: string } | null = null;
+  /** Song time the performer chose to send from after a reconnect: the scheduler that starts there sends no chase of earlier cues. */
+  chaseSkipAt: number | null = null;
   scheduler: ReturnType<typeof startMidiScheduler> | null = null;
   prepared: ReturnType<typeof prepareMidiScheduler> | null = null;
   readyWorker: Worker | null = null;
@@ -253,6 +260,7 @@ export class PerformanceSession {
       lateNotice: null,
       mainLost: null,
       slept: null,
+      reconnected: null,
       portsVersion: 0,
       rhythmTempo: null,
       rhythmRestart: false,
@@ -704,6 +712,8 @@ export class PerformanceSession {
     this.set({ rehearsal: false });
     const armed = this.rehearsalArmed;
     this.rehearsalArmed = null;
+    // Leaving the rehearsal is a return to the song, so its load triggers go out again as they did when it was entered.
+    this.loadSent = null;
     if (armed && armed === this.output && armed.state === "connected") this.outputPart.setArmed(true);
     else this.outputPart.armRemembered();
   };
@@ -717,6 +727,24 @@ export class PerformanceSession {
   armRemembered() {
     return this.outputPart.armRemembered();
   }
+
+  /** Whether a song is playing, about to start, or paused part-way through. */
+  songUnderWay() {
+    return this.outputPart.songUnderWay();
+  }
+
+  /** The output Send cues was on for came back. Arms it only when no song is under way and it is the same device (spec 215). */
+  rearmAfterReconnect(device: string, reconnect: { sameDevice: boolean; midSong: boolean }) {
+    return this.outputPart.rearmAfterReconnect(device, reconnect);
+  }
+
+  /** After a mid-song reconnect: arm again, sending from the next cue with no recall of the patch or the triggers before it. */
+  sendCuesAfterReconnect = () => this.outputPart.sendCuesAfterReconnect();
+
+  /** After a mid-song reconnect: leave cues off and put the notice away. Send cues still turns them on. */
+  keepCuesOffAfterReconnect = () => {
+    if (this.state.reconnected) this.set({ reconnected: null });
+  };
 
   /** Invalidates the pending start (if any) so it does nothing when it resumes. */
   cancelPendingStart() {

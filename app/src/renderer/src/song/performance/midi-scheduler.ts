@@ -67,6 +67,11 @@ export interface SchedulerConfig {
   /** The `{midi@play}` trigger messages. They are sent once, with the start tempo, and never again on a jump or loop. */
   playTriggers?: number[][];
   /**
+   * False when the performer chose to send from the next cue after a reconnect (spec 215): the start sends no chase of the patch and
+   * controllers before `position`. A later jump still chases its new position.
+   */
+  openingChase?: boolean;
+  /**
    * MIDI Time Code. `offset` is the frame count at song position zero (see timecode.ts). Quarter frames follow song time, and a
    * jump, seek or rate change restarts them with a full frame. Nothing is sent before song position zero, so a count-in is silent.
    */
@@ -222,6 +227,7 @@ export class MidiSchedule {
     this.rate = clampRate(config.rate ?? 1);
     this.cues = config.cues.filter((c) => c.messages.length && !c.trigger && c.time <= config.duration).sort((a, b) => a.time - b.time);
     this.playTriggers = config.playTriggers ?? [];
+    this.chasePending = config.openingChase !== false;
     this.prepared = config.prepared ? { position: config.prepared.position, keys: new Set(config.prepared.messages.map((bytes) => bytes.join(","))) } : null;
     this.chaseTriggers = chaseTriggerSet(config.chaseTriggers);
     this.next = this.cursorAt(config.position);

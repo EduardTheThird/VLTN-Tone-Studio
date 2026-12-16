@@ -27,6 +27,7 @@ import { StageSetCard } from "./StageSetCard";
 import { BarsLeft, StageStatusStrip } from "./StageStatusStrip";
 import { MainLostBanner } from "./MainLostBanner";
 import { SleepBanner } from "./SleepBanner";
+import { ReconnectBanner } from "./ReconnectBanner";
 
 /** The reader with its transport, used both inline and as the full-screen stage view. */
 export function StageView({
@@ -191,6 +192,7 @@ export function StageView({
             />
             <MainLostBanner session={session} large />
             <SleepBanner session={session} large />
+            <ReconnectBanner session={session} large />
             <div className="relative shrink-0">
               <SessionTimeline
                 session={session}
