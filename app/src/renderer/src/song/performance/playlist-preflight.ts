@@ -38,6 +38,8 @@ import { currentRhythmAutomation } from "./rhythm-automation";
 import type { RhythmControls } from "./rhythm-automation";
 import { rc10rSettingChecks, songRc10rExpectations, type SavedRc10rReading } from "../band/rc10r-pedal-state";
 import { pairMemory, pairNote, type EntryMemory, type PairMemory } from "./join-memory";
+import { rc10rBenchLine, type BenchResult } from "./bench-result";
+import { buildCueSheet } from "./cue-sheet";
 
 /** A pedal reading older than this may not match the pedal any more, so Check playlist gives its date. */
 const RC10R_READING_STALE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -149,6 +151,8 @@ export function playlistPreflight(
     now?: number;
     /** The playlist's entry overrides, aligned with `ids`, for what each entry does at its end and whether it waits for Play. */
     overrides?: readonly (EntryOverride | null)[];
+    /** The bench results saved with each song (spec 222), for a line on its newest RC-10R test. Unset skips the line. */
+    benchResults?: (id: string) => readonly BenchResult[];
   },
 ): PlaylistCheck[] {
   const byId = new Map(songs.map((s) => [s.id, s]));
@@ -284,6 +288,17 @@ export function playlistPreflight(
         });
         warnings.push(...report.warnings.map((i) => i.text));
         advice.push(...report.advice.map((i) => i.text));
+        // A bench test is evidence for the setup it names, so a passed one is a note and a failed or outdated one a warning, never an error.
+        const bench = config.benchResults?.(id) ?? [];
+        if (bench.length) {
+          const { sheet } = buildCueSheet({
+            song: song.title, bpm, beatsPerBar: typeof options.beats === "number" ? options.beats : 4,
+            firstBeatSec: typeof options.firstBeat === "number" ? options.firstBeat : 0, clock: false, clockFollowsBeats: false,
+            cues: cued.cues, sections: parseSections(options.sections), pedals: [],
+          });
+          const line = rc10rBenchLine(bench, sheet);
+          if (line) (line.ok ? notes : warnings).push(`RC-10R: ${line.text}.`);
+        }
         if (config.rc10rReading && choosesPedalDrums(song.settings[":options"])) {
           const saved = (options.rhythmAutomation as { controls?: Partial<RhythmControls> } | undefined)?.controls;
           const checks = rc10rSettingChecks(config.rc10rReading, songRc10rExpectations([saved, config.rhythmControls], cued.cues)) ?? [];

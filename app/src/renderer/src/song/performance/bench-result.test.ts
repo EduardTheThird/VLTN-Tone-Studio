@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { afterEach, expect, it } from "vitest";
 import {
   BENCH_RESULT_FORMAT, benchResultId, checkBenchResult, countsText, cueDigestOf, matchBenchResult, MAX_BENCH_RESULTS, parseBenchResult,
-  rc10rBenchLine, resetBenchResultsForTests, resultCounts, settingsDigestOf, useBenchResults, type BenchResult,
+  rc10rBenchLine, resetBenchResultsForTests, resultCounts, settingsDigestOf, supersedingResult, useBenchResults, type BenchResult,
 } from "./bench-result";
 import type { CueSheetMessage } from "./cue-sheet";
 
@@ -124,4 +124,26 @@ it("the RC-10R checklist line is ok only when the newest RC-10R result still mat
   });
   const channelOnly = (await file({ test: { ...passed.test, filter: { channel: 2 } } })).result;
   expect(rc10rBenchLine([channelOnly], sheet(song))).toBeNull();
+});
+
+it("a newer matching test of the same setup supersedes an outdated one, and the checklist line goes by the matching test (spec 222)", async () => {
+  const changed = song.map((m) => (m.atSec === 6.5 ? { ...m, atSec: 7 } : m));
+  const old = (await file({}, ["pass", "pass", "pass"])).result;
+  const retest = (await file({
+    recordedAt: "2026-12-17T09:00:00.000Z",
+    events: [
+      { atSec: 0.5, bytes: [0xb1, 80, 127], result: "pass", detail: null },
+      { atSec: 2.5, bytes: [0xb1, 82, 127], result: "pass", detail: null },
+      { atSec: 7, bytes: [0xb1, 83, 127], result: "pass", detail: null },
+    ],
+  })).result;
+  expect(supersedingResult(old, [old, retest], sheet(changed))).toBe(retest);
+  expect(supersedingResult(retest, [old, retest], sheet(changed))).toBeNull();
+  // A test over another transport, or an older one, supersedes nothing.
+  const trs = { ...retest, transport: "TRS MIDI" } as BenchResult;
+  expect(supersedingResult(old, [old, trs], sheet(changed))).toBeNull();
+  expect(supersedingResult(retest, [retest, old], sheet(song))).toBeNull();
+  // A newer import of an outdated file does not hide the test that matches.
+  const lateStale = { ...old, recordedAt: "2026-12-18T09:00:00.000Z" } as BenchResult;
+  expect(rc10rBenchLine([retest, lateStale], sheet(changed))).toEqual({ ok: true, text: "Bench test on 17 Dec 2026, USB MIDI: all 3 cues passed" });
 });

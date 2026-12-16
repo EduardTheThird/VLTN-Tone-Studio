@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
-  benchResultId, countsText, MAX_BENCH_RESULT_BYTES, matchBenchResult, parseBenchResult, testDate, testTarget, useBenchResults,
+  benchResultId, countsText, MAX_BENCH_RESULT_BYTES, matchBenchResult, parseBenchResult, supersedingResult, testDate, testTarget, useBenchResults,
   type BenchResult,
 } from "@/song/performance/bench-result";
 import type { CueSheet } from "@/song/performance/cue-sheet";
@@ -55,18 +55,21 @@ export function BenchResults({ songKey, sheet }: { songKey: string; sheet: CueSh
         <ul aria-label="Saved bench results" className="space-y-2">
           {[...results].reverse().map((result) => {
             const match = matchBenchResult(result, sheet);
+            const newer = supersedingResult(result, results, sheet);
             const failures = result.events.filter((event) => event.result === "fail");
             const id = benchResultId(result);
             const firmware = result.firmware ? `, firmware ${result.firmware}` : "";
             const speed = result.test.speed < 1 ? `, ${Math.round(result.test.speed * 100)} %` : "";
             return (
-              <li key={id} data-matches={match.matches} className="rounded border border-seam p-2">
+              <li key={id} data-matches={match.matches} data-superseded={!!newer} className="rounded border border-seam p-2">
                 <p>
                   <span className="font-medium">{testDate(result)}</span> · {result.transport}{firmware} · {testTarget(result)}
                   {result.test.offsetBars ? ` from bar ${result.test.offsetBars}` : ""}{speed}, clock {result.test.clock ? "on" : "off"}
                 </p>
                 {match.matches ? (
                   <p className={failures.length ? "text-led-warn" : "text-led-on"}>{countsText(result)}</p>
+                ) : newer ? (
+                  <p className="text-silkscreen-3">Superseded by the {testDate(newer)} test, which matches the song's cues as they are now.</p>
                 ) : (
                   <p className="text-led-warn">Test no longer matches: {match.reason}. Replay the song on the bench again.</p>
                 )}

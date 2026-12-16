@@ -24,6 +24,7 @@ import { useBluetooth } from "@/bluetooth/connection";
 import { useOutputSettings } from "@/song/audio/output-settings";
 import { listOutputDevices, separateClickPair } from "@/song/audio/outputs";
 import { mixerRouteIssues } from "@/song/audio/mixer-profiles";
+import { useBenchResults } from "@/song/performance/bench-result";
 import { lineCheckRoute, lineCheckShowIssues, readLineCheck } from "@/song/performance/line-check";
 import { sharedPlaybackEngine } from "@/song/audio/playback-engine";
 import { isMetronomeMode, readGlobalMetronome } from "@/song/performance/rhythm";
@@ -190,6 +191,7 @@ export function PlaylistPreflight({
       const cuesArmed = !!useSongLibrary.getState().midiSession?.armed || sendCuesRemembered(config);
       const checks = playlistPreflight(ids, snapshot, {
         preparationDefaults,
+        benchResults: (id) => useBenchResults.getState().bySong[`${LIBRARY_PREFIX}${id}`] ?? [],
         leadInDefaults: readLeadInDefaults(),
         tempoOnStart: config.tempoOnStart,
         tempoChannel: config.tempoChannel,
