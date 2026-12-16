@@ -107,7 +107,10 @@ export class SessionEffects {
       deps: (s) => [s.player, s.queued, s.playlistPlaying, s.busy],
       run: (s) => {
         if (!s.queued || !s.playlistPlaying || s.busy || !s.player) return;
-        if (useSongLibrary.getState().queueOverrides[useSongLibrary.getState().position]?.autoplay === false) return;
+        const library = useSongLibrary.getState();
+        if (library.queueOverrides[library.position]?.autoplay === false) return;
+        // A song that could not be prepared ahead waits for Play (spec 220).
+        if (library.needsStart?.position === library.position && library.needsStart.id === library.queue[library.position]) return;
         if (s.parseError) {
           this.core.fail(s.parseError);
           useSongLibrary.getState().pausePlaylist();

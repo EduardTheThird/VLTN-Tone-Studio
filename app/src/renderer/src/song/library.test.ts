@@ -818,7 +818,7 @@ describe("warning when the next song cannot be loaded in the background", () => 
     await useSongLibrary.getState().playPlaylist([saved.id, next.id]);
     await vi.waitFor(() => expect(useSongLibrary.getState().error).not.toBe(""));
     expect(useSongLibrary.getState().error).toBe(
-      `"Second song" cannot be loaded: Missing or damaged audio: none of this song's tracks can be read. The set will stop after this song.`,
+      `"Second song" cannot be loaded: Missing or damaged audio: none of this song's tracks can be read. When this song ends, the set tries it once more and waits for Play.`,
     );
     expect(useSongLibrary.getState()).toMatchObject({ playlistPlaying: true, position: 0 });
     expect(useSong.getState().source?.libraryId).toBe(saved.id);
@@ -846,6 +846,26 @@ describe("warning when the next song cannot be loaded in the background", () => 
     release(missing());
     await tick();
     expect(useSongLibrary.getState().error).toBe("");
+  });
+
+  it("tries the song once more when the last one ends, and holds it for Play when it loads (spec 220)", async () => {
+    await useSongLibrary.getState().playPlaylist([saved.id, next.id]);
+    await vi.waitFor(() => expect(useSongLibrary.getState().error).toContain("Second song"));
+    fetchFile.mockImplementation(async () => file());
+    await useSongLibrary.getState().advancePlaylist();
+    expect(useSongLibrary.getState()).toMatchObject({ position: 1, playlistPlaying: true, error: "", needsStart: { id: next.id, position: 1 } });
+    expect(useSongLibrary.getState().notice).toBe(
+      `Next song needs a start: "Second song" could not be prepared during the last song, so it loaded after it ended. Press Play when you're ready.`,
+    );
+    expect(useSong.getState().source?.libraryId).toBe(next.id);
+  });
+
+  it("stops the set with the reason when the song still cannot be loaded", async () => {
+    await useSongLibrary.getState().playPlaylist([saved.id, next.id]);
+    await vi.waitFor(() => expect(useSongLibrary.getState().error).toContain("Second song"));
+    await useSongLibrary.getState().advancePlaylist();
+    expect(useSongLibrary.getState()).toMatchObject({ playlistPlaying: false, needsStart: null });
+    expect(useSongLibrary.getState().error).not.toBe("");
   });
 
   it("clears the warning when the next entry is removed from the queue", async () => {

@@ -390,6 +390,20 @@ it("says the set is waiting for Play when an entry asks to wait, and plays once 
   expect(screen.getByText(/Playlist playing/)).toBeTruthy();
 });
 
+it("says the next song needs a start when it could not be prepared ahead, and plays once Play starts it (spec 220)", async () => {
+  await useSongLibrary.getState().playPlaylist([first.id, second.id], 1);
+  useSongLibrary.setState({ needsStart: { id: second.id, position: 1 } });
+  render(<PerformancePanel />);
+  await waitFor(() => expect(screen.getByText(/Next song needs a start\. It could not be prepared during the last song/)).toBeTruthy());
+  expect(screen.getByText(/Playlist waiting for Play/)).toBeTruthy();
+  expect(mock.players.at(-1)?.isPlaying).toBe(false);
+  await act(async () => {
+    fireEvent.click(screen.getByText("Play playlist"));
+  });
+  await waitFor(() => expect(mock.players.at(-1)?.isPlaying).toBe(true));
+  expect(screen.queryByText(/Next song needs a start/)).toBeNull();
+});
+
 it("keeps a USB output armed and selected across an unprepared join, with clock on and no MIDI Stop", async () => {
   mock.fetch.mockImplementationOnce(async () => file());
   mock.fetch.mockImplementationOnce(() => new Promise<Response>(() => {}));

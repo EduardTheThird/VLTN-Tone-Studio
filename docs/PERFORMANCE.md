@@ -241,6 +241,7 @@ Make playlists under **Songs & sets**. Sets, smart playlists, the queue and hist
 - After saving, run **Check playlist** for file sizes and cue preparation, then **Verify for show** for checksums and current routes. **Freeze for tonight** then lists any later change to the show's songs, order or rules.
 - **Load set paused** prepares the set. **Play playlist** or **Play from here** starts it.
 - Each next song loads in the background. If it is still loading at the join, playback starts when it is ready. Pausing or seeking can trigger a fresh preload.
+- If the next song cannot be prepared while the current one plays (a damaged file, or not enough memory for both), the app says so at once and lets the current song finish. It then loads the next song once more and, when that works, waits with **Next song needs a start** until you press Play, instead of starting it after an unplanned gap. If it still cannot load, the set stops and names the reason.
 - Switching between tabs within **Songs & sets** keeps the set playing. Leaving that screen pauses it.
 
 ### Set sheet
