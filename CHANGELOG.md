@@ -6,6 +6,7 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Added
 
+- **What has been checked on a real pedal.** The Device screen and a song's MIDI device check now say, for the connected pedal, firmware and link, which checks passed on a real unit, which failed, and which are only documented or simulated. The guide's hardware results table is written from the same reviewed results (spec 245 phase 1).
 - **Learn the drums by voice.** When a take's kick and snare repeat but its hi-hat varies, Generate now learns the kick and snare from the take and keeps a steady hi-hat (the steps played in most bars, or one per beat), and the part view says so (spec 252 phase 1).
 - **On the pedal.** The RC-10R rhythm export lists what the pedal file changes from the preview (a tempo rounded to a whole BPM, hits moved onto its 96-step grid, stacked hits, low and mid toms that may sound the same) and marks the pedal result untested. The import guide carries the same lines (spec 258 phase 1).
 - **Fairer rhythm matches.** Match a rhythm in the Band panel's Styles tab now compares every style on the same number of its own patterns, so a style with extra measured grooves no longer wins by having more tries. It leaves out styles in another meter, and triplet styles when the accents are straight, and says which feel it heard and what it left out. **Include other meters and feels** keeps them all (spec 251 phase 1).
