@@ -5,6 +5,7 @@ import type { MidiSchedule, SchedulerConfig } from "./midi-scheduler";
 import { PerformanceSession, carriedInto, selectArmed, type SessionInputs } from "./session";
 import { SONG_TRIGGER_DEFAULTS, type SongTriggerSettings } from "./song-triggers";
 import { usePracticeMute } from "./practice-mute";
+import { resetMarkedMomentsForTests, useMarkedMoments } from "./marked-moments";
 import { defaultBindings, startLearn, stopLearn, useRemoteLearn, type Binding } from "./bindings";
 import { useMidiConfiguration } from "./midi-configuration";
 import { parseChart } from "./chart";
@@ -1883,6 +1884,17 @@ describe("remote actions", () => {
     session.keyDown(press("g"));
     session.keyDown(press("h"));
     expect(usePracticeMute.getState().kinds).toEqual([]);
+    session.dispose();
+  });
+
+  it("keeps where a marked moment fell in the loaded song, for a rehearsal range later (spec 236)", () => {
+    resetMarkedMomentsForTests();
+    const { session } = remoteSession();
+    withBindings(session, [{ action: "show.mark", source: "key", match: { key: "m" } }]);
+    session.store.setState({ player: { position: 42.5, length: 180, duration: 180 } as never });
+    session.keyDown(press("m"));
+    expect(session.loadedSongKey).toBeTruthy();
+    expect(useMarkedMoments.getState().bySong[session.loadedSongKey!]?.map((m) => m.at)).toEqual([42.5]);
     session.dispose();
   });
 

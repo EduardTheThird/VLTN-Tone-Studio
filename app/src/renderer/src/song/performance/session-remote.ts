@@ -27,6 +27,7 @@ import { bindingClaiming, describeTrigger, songEntries, type SongEntry, songForE
 import type { SessionCore, SessionHost } from "./session-core";
 import { selectPreset, stepPreset } from "@/screens/setlist/remote";
 import { markShowMoment, recordShowAction } from "./show-log-store";
+import { markSongMoment } from "./marked-moments";
 
 /** The action groups a key may run while the performance screen is hidden by another Song tab. */
 const HIDDEN_KEY_GROUPS = new Set<string>(["Transport", "Songs", "Practice", "Preset setlists", "Show"]);
@@ -126,7 +127,10 @@ export class SessionRemote {
     },
     setlistStep: (dir) => stepPreset(dir),
     setlistSelect: (n) => selectPreset(n),
-    markMoment: () => markShowMoment(),
+    markMoment: () => {
+      markSongMoment(this.core.loadedSongKey, this.core.state.player?.position);
+      return markShowMoment();
+    },
   };
 
   /** Supplies the performance screen's view actions (stage, click, mixer, tap, lyrics). Called again whenever they change. */
