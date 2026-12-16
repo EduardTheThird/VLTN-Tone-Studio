@@ -3,12 +3,16 @@ import { parseBandSettings } from "../band/arrangement";
 import { extraKeysIn } from "../band/extras";
 import { variantExtraBytes } from "../band/live-variants";
 import type { MissingToneFile } from "../band/tone-check";
-import { expandSectionCues } from "./chart";
+import { expandSectionCues, timedCues } from "./chart";
+import { lastPresets, type JoinSide } from "./join-preview";
+import { hasPedalRhythm, hasSavedPedalRhythm } from "./rhythm-runtime";
+import { cuesForDrums, savedDrumSource } from "../band/drum-source";
+import type { EntryOverride } from "@shared/entry-overrides";
 import { PreparationHistory } from "./preparation-repeat";
 import { preparationSequence, type PreparationSequence } from "./preparation-sequence";
 import { preparationPreflight } from "./preparation-preflight";
 import { savedPreparation, PREPARATION_DEFAULTS, type PreparationSettings } from "./start-preparation";
-import { ownLeadIn, resolveLeadIn, LEAD_IN_DEFAULTS, type LeadIn } from "./lead-in";
+import { ownLeadIn, resolveLeadIn, songCountIn, LEAD_IN_DEFAULTS, type LeadIn } from "./lead-in";
 import { preRollStart } from "./rhythm";
 import { pedalTempoMessages } from "./pedal-tempo";
 import type { LibraryPreflightSong } from "@shared/song-library";
@@ -17,6 +21,7 @@ import { midiPreflight, type PreflightOptions } from "./midi-preflight";
 import { parseSongRig, rigSetupWarnings, type RigLibrary } from "./rig";
 import { rigCheck, type RigFacts } from "./rig-check";
 import type { MidiMacro } from "./midi-macros";
+import type { Cue } from "./chart";
 import { parseSections } from "./sections";
 import { midiFileFromOptions } from "./smf";
 import { songCues } from "./song-cues";
@@ -51,6 +56,43 @@ function choosesPedalDrums(options: string | undefined): boolean {
     return false;
   }
 }
+/** The facts of one entry that its joins with the entries before and after it depend on. */
+function sideOfJoin(
+  entry: number,
+  title: string,
+  song: Parameters<typeof savedDrumSource>[0],
+  options: Record<string, unknown>,
+  cues: Cue[],
+  plan: PreparationSequence | null,
+  facts: { duration: number; rate: number; leadInDefaults: LeadIn; clock: boolean; override: EntryOverride | null },
+): JoinSide {
+  const range = trimRange(facts.duration, options) ?? { start: 0, end: facts.duration };
+  const timing = songCountIn(song.settings, facts.leadInDefaults);
+  const drums = savedDrumSource(song, options, true);
+  const sent = drums ? cuesForDrums(cues, drums.choice, drums.source) : cues;
+  const timed = timedCues(expandSectionCues(sent, parseSections(options.sections))).sort((a, b) => a.time - b.time);
+  const sends = (plan?.steps ?? []).flatMap((step) => (step.kind === "send" ? step.commands.map((command) => command.bytes) : []));
+  const opening = [...sends, ...timed.filter((cue) => cue.time <= range.start + 0.01).flatMap((cue) => cue.messages)];
+  const groups = (plan?.steps ?? []).filter((step) => step.kind === "send" && step.commands.length > 0).length;
+  return {
+    entry: entry + 1,
+    title,
+    bpm: effectiveBpm(timing.bpm, facts.rate),
+    beatsPerBar: timing.beatsPerBar,
+    countInBars: timing.countInBars,
+    seconds: (range.end - range.start) / (facts.rate > 0 ? facts.rate : 1),
+    endBehaviour: facts.override?.endBehaviour ?? storedShape(options).endBehaviour,
+    waitsForPlay: facts.override?.autoplay === false,
+    rhythmCues: hasPedalRhythm(sent),
+    savedRhythm: hasSavedPedalRhythm(song.settings),
+    preparation: groups ? { groups, waitMs: plan!.totalWaitMs } : null,
+    drums: drums?.source.plays ?? null,
+    clock: facts.clock,
+    opening: lastPresets(opening),
+    closing: lastPresets([...opening, ...timed.filter((cue) => cue.time > range.start + 0.01 && cue.time <= range.end).flatMap((cue) => cue.messages)]),
+  };
+}
+
 export interface PlaylistCheck {
   entry: number;
   id: string;
@@ -65,6 +107,8 @@ export interface PlaylistCheck {
   missingTones?: MissingToneFile[];
   /** Fresh-load preparation from the saved playable beginning, with no live repeat history. */
   preparation?: PreparationSequence;
+  /** What the join into and out of this entry needs to know (spec 228). Missing when the song cannot be played. */
+  joinSide?: JoinSide;
 }
 export function playlistPreflight(
   ids: string[],
@@ -100,6 +144,8 @@ export function playlistPreflight(
     rc10rReading?: SavedRc10rReading | null;
     /** The time now, for the age of the RC-10R reading. */
     now?: number;
+    /** The playlist's entry overrides, aligned with `ids`, for what each entry does at its end and whether it waits for Play. */
+    overrides?: readonly (EntryOverride | null)[];
   },
 ): PlaylistCheck[] {
   const byId = new Map(songs.map((s) => [s.id, s]));
@@ -114,6 +160,7 @@ export function playlistPreflight(
       notes: string[] = [],
       advice: string[] = [];
     let preparation: PreparationSequence | undefined;
+    let joinSide: JoinSide | undefined;
     if (song) {
       if (config.tempoOnStart && !config.outputName)
         warnings.push("Automatic tempo is enabled but no MIDI output preference is saved. Select and arm the intended output before performing.");
@@ -259,12 +306,29 @@ export function playlistPreflight(
             preparation = plan;
             warnings.push(...preparationPreflight(plan, config.pedals).map((issue) => issue.text));
           }
+          if (!errors.length) joinSide = sideOfJoin(entry, song.title, song, options, cued.cues, settings.enabled ? plan : null, {
+            duration,
+            rate: speed.rate,
+            leadInDefaults: config.leadInDefaults ?? LEAD_IN_DEFAULTS,
+            clock: clock || config.timecode === true,
+            override: config.overrides?.[entry] ?? null,
+          });
         } catch (reason) {
           errors.push(`Before song cannot prepare: ${reason instanceof Error ? reason.message : String(reason)}`);
         }
       }
     }
-    return { entry: entry + 1, id, title: song?.title ?? "Missing song", errors, warnings, advice, notes, ...(preparation ? { preparation } : {}) };
+    return {
+      entry: entry + 1,
+      id,
+      title: song?.title ?? "Missing song",
+      errors,
+      warnings,
+      advice,
+      notes,
+      ...(preparation ? { preparation } : {}),
+      ...(joinSide && !errors.length ? { joinSide } : {}),
+    };
   });
   for (let i = 0; i < memory.length; i++) {
     const current = memory[i];

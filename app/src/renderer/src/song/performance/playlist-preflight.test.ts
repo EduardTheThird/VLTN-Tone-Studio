@@ -419,3 +419,46 @@ describe("RC-10R settings (spec 191)", () => {
     expect(allText(playlistPreflight(["one"], [saved], { ...config, rc10rReading: null, now })[0])).not.toContain("RC-10R");
   });
 });
+
+it("gives each entry the facts its joins need, with the entry's own end and Play choices", () => {
+  const song = {
+    ...saved.song!,
+    settings: {
+      ":bpm": "100",
+      ":options": JSON.stringify({ speed: 1.2, tempoSource: "manual", analysis: {}, countInBars: 1, trimEnd: 8, endBehaviour: "stop" }),
+      "": "[00:00] {midi:pc 1 4}\n[00:05] {midi:pc 1 6}\n[00:09] {midi:pc 1 8}",
+    },
+  };
+  const disabled = { enabled: false, settleMs: 100, openingPresets: true };
+  const [plain, overridden] = playlistPreflight(["one", "one"], [{ ...saved, song }], {
+    ...config,
+    tempoOnStart: false,
+    preparationDefaults: disabled,
+    overrides: [null, { autoplay: false, endBehaviour: "next" }],
+  });
+  expect(plain.joinSide).toMatchObject({
+    entry: 1,
+    title: "Opening",
+    bpm: 120,
+    beatsPerBar: 4,
+    countInBars: 1,
+    endBehaviour: "stop",
+    waitsForPlay: false,
+    preparation: null,
+    opening: [{ channel: 1, program: 4 }],
+    // The cue at 9 s is past the 8 s trim, so the song ends on PC 6
+    closing: [{ channel: 1, program: 6 }],
+  });
+  expect(plain.joinSide!.seconds).toBeCloseTo(8 / 1.2);
+  expect(overridden.joinSide).toMatchObject({ entry: 2, endBehaviour: "next", waitsForPlay: true });
+  // A song with errors gives no join facts
+  const broken = { ...song, settings: { ...song.settings, "": "[00:00] {midi:pc 1}" } };
+  expect(playlistPreflight(["one"], [{ ...saved, song: broken }], config)[0].joinSide).toBeUndefined();
+});
+
+it("counts the Before song commands a join has to wait for", () => {
+  const song = { ...saved.song!, settings: { ...saved.song!.settings, "": "[00:00] {midi:pc 1 4}\n{midi@prepare:pc 2 5}" } };
+  const [result] = playlistPreflight(["one"], [{ ...saved, song }], { ...config, tempoOnStart: false, preparationDefaults: { enabled: true, settleMs: 300, openingPresets: true } });
+  expect(result.joinSide!.preparation).toEqual({ groups: 2, waitMs: result.preparation!.totalWaitMs });
+  expect(result.joinSide!.opening).toEqual([{ channel: 1, program: 4 }, { channel: 2, program: 5 }]);
+});

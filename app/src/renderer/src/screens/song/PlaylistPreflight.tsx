@@ -7,6 +7,10 @@ import { withToneWarnings } from "@/song/performance/tone-preflight";
 import { knownPresetNames } from "./use-preset-names";
 import { ArrangementAdvice } from "./ArrangementAdvice";
 import { PlaylistPreflightIssues } from "./PlaylistPreflightIssues";
+import { JoinPreviews } from "./JoinPreviews";
+import { planJoins } from "@/song/performance/join-preview";
+import { readCrossfade } from "@/song/performance/crossfade";
+import type { EntryOverride } from "@shared/entry-overrides";
 import { PreparationSequenceDetails, preparationSeconds } from "./PreparationSequenceDetails";
 import { usePreparationDefaults } from "@/song/performance/start-preparation";
 import { readLeadInDefaults, songCountIn } from "@/song/performance/lead-in";
@@ -106,6 +110,7 @@ export function PlaylistPreflight({
   songs,
   autoStart = false,
   compact = false,
+  overrides,
 }: {
   ids: string[];
   disabled: boolean;
@@ -113,6 +118,8 @@ export function PlaylistPreflight({
   songs: readonly LibrarySong[];
   autoStart?: boolean;
   compact?: boolean;
+  /** The playlist's entry overrides, aligned with `ids`, so the joins know which entries stop, loop or wait for Play */
+  overrides?: readonly (EntryOverride | null)[];
 }) {
   const preparationDefaults = usePreparationDefaults((state) => state.settings);
   const config = useMidiConfiguration(),
@@ -127,7 +134,9 @@ export function PlaylistPreflight({
   const [rigWarnings, setRigWarnings] = useState<RigChannelIssue[]>([]);
   const [fullReport, setFullReport] = useState(!compact);
   const [settingsVersion, setSettingsVersion] = useState(0);
+  const [armed, setArmed] = useState(false);
   const order = JSON.stringify(ids);
+  const overrideKey = JSON.stringify(overrides ?? null);
   useEffect(
     () =>
       onSettingsChange((key) => {
@@ -147,6 +156,7 @@ export function PlaylistPreflight({
     };
   }, [
     order,
+    overrideKey,
     revision,
     settingsVersion,
     outputConfig,
@@ -176,6 +186,7 @@ export function PlaylistPreflight({
       const snapshot = await (verify ? service.preflight(ids, true) : service.preflight(ids));
       if (request !== generation.current) return;
       const rig = currentRigFacts(false);
+      const cuesArmed = !!useSongLibrary.getState().midiSession?.armed || sendCuesRemembered(config);
       const checks = playlistPreflight(ids, snapshot, {
         preparationDefaults,
         leadInDefaults: readLeadInDefaults(),
@@ -194,8 +205,9 @@ export function PlaylistPreflight({
         rigLibrary: pedals,
         rhythmControls: rhythmControlOverrides(pedals),
         // The carried session is armed only while a playlist plays; stopped, the remembered Send cues choice decides.
-        cuesArmed: !!useSongLibrary.getState().midiSession?.armed || sendCuesRemembered(config),
+        cuesArmed,
         rc10rReading: useRc10rPedalReading.getState().saved,
+        overrides,
       });
       // Reading the tone files is asynchronous, so the song's own checks are done first and the tone warnings are added to them.
       const [withTones, routes] = await Promise.all([
@@ -207,6 +219,7 @@ export function PlaylistPreflight({
       const driven = drivenChannels(owned, { on: config.tempoOnStart, channel: config.tempoChannel });
       setRigWarnings([...rigChannelIssues(owned, gpReceiveChannel(rig)), ...bindingRisks(config.bindings, driven, rig?.appClock ?? false)]);
       setVerified(routes);
+      setArmed(cuesArmed);
       if (verify) setFullReport(true);
       setReport(withTones);
     } catch (e) {
@@ -271,6 +284,11 @@ export function PlaylistPreflight({
                   : "Quick check records file presence, size and current MIDI preferences. Use Verify for show to check checksums and live routes."}
               </p>
               <PlaylistPreflightIssues report={report} onDownloaded={() => void check(!!verified)} />
+              <JoinPreviews
+                joins={planJoins(report.map((result) => result.joinSide), { crossfade: readCrossfade(), armed })}
+                ids={ids}
+                titles={report.map((result) => result.title)}
+              />
               <p aria-label="Playlist preparation total">
                 Configured preparation waits: {preparationSeconds(report.reduce((total, result) => total + (result.preparation?.totalWaitMs ?? 0), 0))} s across{" "}
                 {report.filter((result) => result.preparation).length} entries. Fresh song loads with Send cues enabled are assumed. Audio loading, MIDI
