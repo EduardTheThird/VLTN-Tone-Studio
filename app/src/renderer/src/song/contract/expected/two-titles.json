@@ -1,0 +1,105 @@
+{
+  "cues": {
+    "44444444-4444-4444-8444-444444444444": {
+      "timed": [
+        [
+          0,
+          [
+            "C0 01"
+          ]
+        ],
+        [
+          10,
+          [
+            "B0 07 5A",
+            "B0 07 64"
+          ]
+        ],
+        [
+          10,
+          [
+            "C0 02"
+          ]
+        ]
+      ],
+      "triggers": {}
+    },
+    "55555555-5555-4555-8555-555555555555": {
+      "timed": [],
+      "triggers": {}
+    }
+  },
+  "drums": {
+    "44444444-4444-4444-8444-444444444444": {
+      "armed": {
+        "cuesSent": 3,
+        "plays": "original",
+        "reason": "no-cues"
+      },
+      "choice": "pedal",
+      "notArmed": {
+        "cuesSent": 3,
+        "plays": "original",
+        "reason": "no-cues"
+      }
+    },
+    "55555555-5555-4555-8555-555555555555": null
+  },
+  "exports": {
+    "csvHeader": "\"Position\",\"Set\",\"Title\",\"Artist\",\"Duration\",\"Elapsed music\",\"Entry instructions\",\"Estimated local start\",\"Stage note\",\"Crew call\",\"Break before set (min)\",\"If the playback stops\"",
+    "emergencyFiles": [
+      "01 Same Name.wav",
+      "02 Same Name.wav",
+      "03 Same Name.wav"
+    ],
+    "strip": [
+      "1. Same Name  No plan saved.",
+      "2. Same Name  No plan saved.",
+      "3. Same Name  No plan saved."
+    ]
+  },
+  "resume": {
+    "44444444-4444-4444-8444-444444444444": [
+      [
+        10,
+        []
+      ],
+      [
+        20,
+        [
+          "C0 02",
+          "B0 07 64"
+        ]
+      ]
+    ],
+    "55555555-5555-4555-8555-555555555555": []
+  },
+  "routing": {
+    "44444444-4444-4444-8444-444444444444": {
+      "audible": [
+        "drums",
+        "bass"
+      ],
+      "silent": [
+        [
+          "track1",
+          "named like a click or guide"
+        ],
+        [
+          "track2",
+          "on the Aux 2 bus"
+        ]
+      ]
+    },
+    "55555555-5555-4555-8555-555555555555": {
+      "audible": [
+        "source"
+      ],
+      "silent": []
+    }
+  },
+  "triggers": [
+    "55555555-5555-4555-8555-555555555555",
+    null
+  ]
+}

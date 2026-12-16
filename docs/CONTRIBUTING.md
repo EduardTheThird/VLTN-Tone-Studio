@@ -45,6 +45,7 @@ cd app && npm run typecheck && npm test && npm run test:toolkit
 - Check the screen you touched in the browser on the mocks that matter, and watch the console. For a UI change, say in the pull request which mocks you checked.
 - A user-visible change adds a line under `## [Unreleased]` in the [changelog](../CHANGELOG.md) and updates the guide in `docs/` that describes it.
 - Do not commit vendor data (catalogs, factory presets, firmware) or files that only exist on your machine.
+- The behaviour contract in `app/src/renderer/src/song/contract/` traces what the app decides for a few made-up shows: the cues in order, which tracks reach Main, which drums play with and without the pedal, which song a MIDI trigger loads, what is replayed on a resume, and the set sheet, emergency strip and emergency track names. `npm test` compares each trace with `expected/`. When a change is meant to alter one of these, run `UPDATE_CONTRACT=1 npx vitest run src/renderer/src/song/contract` and explain the diff of `expected/` in the pull request. A change that must wait, for example until Setlist MIDI merges it, goes in `exceptions.json` with the show, the capability, a reason and the version it expires at; the suite fails once that version is reached. Write new shows from the guides in `docs/` or from what a pedal was seen to do, never from the code, and add a corpus file with a newer `format` only with a reader that knows it.
 
 ## Branches
 

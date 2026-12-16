@@ -1,0 +1,212 @@
+{
+  "cues": {
+    "11111111-1111-4111-8111-111111111111": {
+      "timed": [
+        [
+          0,
+          [
+            "C1 0A"
+          ]
+        ],
+        [
+          20,
+          [
+            "B1 0B 40"
+          ]
+        ],
+        [
+          30,
+          [
+            "B2 50 7F"
+          ]
+        ],
+        [
+          40,
+          [
+            "C1 0B"
+          ]
+        ],
+        [
+          70,
+          [
+            "B2 50 7F"
+          ]
+        ]
+      ],
+      "triggers": {
+        "end": [
+          [
+            "B0 07 00"
+          ]
+        ],
+        "load": [
+          [
+            "C0 05"
+          ]
+        ],
+        "prepare": [
+          [
+            "B0 07 64"
+          ]
+        ]
+      }
+    },
+    "22222222-2222-4222-8222-222222222222": {
+      "timed": [
+        [
+          0,
+          [
+            "C0 03"
+          ]
+        ],
+        [
+          5,
+          [
+            "90 3C 64"
+          ]
+        ],
+        [
+          6,
+          [
+            "80 3C 00"
+          ]
+        ],
+        [
+          12,
+          [
+            "B0 00 01",
+            "C0 04"
+          ]
+        ]
+      ],
+      "triggers": {}
+    },
+    "33333333-3333-4333-8333-333333333333": {
+      "timed": [
+        [
+          0,
+          [
+            "C1 14"
+          ]
+        ]
+      ],
+      "triggers": {}
+    }
+  },
+  "drums": {
+    "11111111-1111-4111-8111-111111111111": {
+      "armed": {
+        "cuesSent": 7,
+        "plays": "pedal",
+        "reason": "pedal-ready"
+      },
+      "choice": "pedal",
+      "notArmed": {
+        "cuesSent": 7,
+        "plays": "original",
+        "reason": "not-armed"
+      }
+    },
+    "22222222-2222-4222-8222-222222222222": null,
+    "33333333-3333-4333-8333-333333333333": {
+      "armed": {
+        "cuesSent": 1,
+        "plays": "generated",
+        "reason": "chosen"
+      },
+      "choice": "generated",
+      "notArmed": {
+        "cuesSent": 1,
+        "plays": "generated",
+        "reason": "chosen"
+      }
+    }
+  },
+  "exports": {
+    "csvHeader": "\"Position\",\"Set\",\"Title\",\"Artist\",\"Duration\",\"Elapsed music\",\"Entry instructions\",\"Estimated local start\",\"Stage note\",\"Crew call\",\"Break before set (min)\",\"If the playback stops\"",
+    "emergencyFiles": [
+      "01 Night Bus.wav",
+      "02 Paper Lanterns.wav",
+      "03 Low Tide.wav",
+      "04 Night Bus.wav"
+    ],
+    "strip": [
+      "1. Night Bus [Em]  Hold Em · Patch Lead 12",
+      "2. Paper Lanterns [G · capo 2 · track pitch +2]  No plan saved.",
+      "3. Low Tide  No plan saved.",
+      "4. Night Bus [Em]  No plan saved."
+    ]
+  },
+  "resume": {
+    "11111111-1111-4111-8111-111111111111": [
+      [
+        45,
+        [
+          "C1 0B",
+          "B1 0B 40"
+        ]
+      ]
+    ],
+    "22222222-2222-4222-8222-222222222222": [
+      [
+        10,
+        [
+          "C0 03"
+        ]
+      ],
+      [
+        30,
+        [
+          "B0 00 01",
+          "C0 04"
+        ]
+      ]
+    ],
+    "33333333-3333-4333-8333-333333333333": []
+  },
+  "routing": {
+    "11111111-1111-4111-8111-111111111111": {
+      "audible": [
+        "drums",
+        "bass",
+        "vocals",
+        "other"
+      ],
+      "silent": [
+        [
+          "track1",
+          "on the Click bus"
+        ],
+        [
+          "track2",
+          "named like a click or guide"
+        ],
+        [
+          "track3",
+          "on the Aux 1 bus"
+        ]
+      ]
+    },
+    "22222222-2222-4222-8222-222222222222": {
+      "audible": [
+        "source"
+      ],
+      "silent": []
+    },
+    "33333333-3333-4333-8333-333333333333": {
+      "audible": [
+        "drums",
+        "other",
+        "track1"
+      ],
+      "silent": []
+    }
+  },
+  "triggers": [
+    "11111111-1111-4111-8111-111111111111",
+    null,
+    null,
+    "33333333-3333-4333-8333-333333333333",
+    null
+  ]
+}
