@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { downloadText } from "@/lib/download-text";
-import { setSheet } from "@/song/performance/set-sheet";
+import { emergencyStrip, setSheet } from "@/song/performance/set-sheet";
 import type { LibrarySong, Playlist } from "@shared/song-library";
 
 export function SetSheet({ playlist, songs }: { playlist: Playlist; songs: readonly LibrarySong[] }) {
@@ -11,6 +11,9 @@ export function SetSheet({ playlist, songs }: { playlist: Playlist; songs: reado
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => downloadText(playlist.name, "txt", setSheet(playlist, songs).text)}>Download text</Button>
         <Button variant="outline" onClick={() => downloadText(playlist.name, "csv", setSheet(playlist, songs).csv, "text/csv")}>Download CSV</Button>
+        <Button variant="outline" onClick={() => downloadText(`${playlist.name} emergency strip`, "txt", emergencyStrip(playlist, songs))}>
+          Download emergency strip
+        </Button>
       </div>
     </details>
   );
