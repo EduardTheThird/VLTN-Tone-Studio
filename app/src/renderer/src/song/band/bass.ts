@@ -10,6 +10,7 @@
 // target and no other octave of the same pitch class is that close.
 
 import type { BandSettings, BassMode, BassRange, SectionPlan } from "./arrangement";
+import { ONE_FILL_ENGINE, sungPickup, turnOwner, turnParts } from "./phrases";
 import { OCTAVE_SHIFTS, pedalSteps, pulseSteps, ringSteps, type BarStep, type BassPart, type OctaveShift } from "./bass-parts";
 import {
   chooseVariation,
@@ -482,6 +483,7 @@ function buildSlots(
   endTime: number | undefined,
   keys: readonly BandKey[],
   marked: ReadonlyMap<number, readonly BarMark[]>,
+  vocals: readonly number[],
 ): Slot[] {
   const beats = grid.beats;
   const perBar = barBeats(grid);
@@ -717,11 +719,15 @@ function buildSlots(
     } else if (!lead && plan.fills > 0 && isPhraseEnd(barInPlan, planBars) && !(plan.vamp && barInPlan === planBars - 1)) {
       const phrase = Math.floor(barInPlan / phraseBars(planBars));
       const variation = chooseVariation(plan.fills, part, phrase, phraseRandom, plan.pickups);
+      // One fill at a time (spec 255): inside a section the bass varies only the phrase ends it has, and none under a sung pickup.
+      const inside = barInPlan < planBars - 1;
+      const given = settings.engine < ONE_FILL_ENGINE || !inside || turnOwner(phrase, turnParts(plan), sungPickup(vocals, beats, start, start + length)) === "bass";
       if (variation) {
-        // A bar marked No fill still draws its variation, so the phrases after it are the same as without the mark.
+        // A bar marked No fill still draws its variation, so the phrases after it are the same as without the mark. So does a phrase end the bass does not have.
         const change = variationSteps(variation, steps, style.meter.stepsPerBeat, phraseRandom);
-        if (!noFill) rhythm = rhythm.filter((step) => !change.remove.includes(step));
-        for (const note of noFill ? [] : change.add) {
+        const plays = !noFill && given;
+        if (plays) rhythm = rhythm.filter((step) => !change.remove.includes(step));
+        for (const note of plays ? change.add : []) {
           const target = note.kind === "pop" ? null : nextBarBass;
           if (note.kind !== "pop" && target === null) continue;
           variants.set(note.step, { kind: note.kind, offset: note.offset, target, quality, chromatic, key: barKey, plan: planIndex });
@@ -863,6 +869,7 @@ export function generateBass(
   follow?: Feel,
   endTime?: number,
   keys: readonly BandKey[] = [],
+  vocals: readonly number[] = [],
 ): NoteEvent[] {
   if (grid.beats.length === 0 || plans.length === 0) return [];
 
@@ -870,7 +877,7 @@ export function generateBass(
   // The performer's marks: a stop becomes a stop of the feel, so both parts obey it (marks.ts).
   const { byBar: marked } = marksByBar(grid, settings.marks);
   const feel = withMarkStops(grid, marked, follow);
-  const slots = buildSlots(grid, harmony, plans, settings, kick, random, feel, seed, endTime, keys, marked);
+  const slots = buildSlots(grid, harmony, plans, settings, kick, random, feel, seed, endTime, keys, marked, vocals);
   const rangeId = bassRangeFor(settings, keys).range;
   const range = rangeId === "low" && settings.bassSampleVersion === 2 && settings.bassSound === "fingers"
     ? { low: 23, high: BASS_NOTE_RANGES.low.high, centre: 28 }

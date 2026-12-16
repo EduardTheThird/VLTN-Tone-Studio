@@ -360,7 +360,9 @@ export interface BandSettings {
   /**
    * Which generation rules the song plays by. 1 is the earlier bass (fills in the chord's own scale, no figure, the octave from the note
    * before). 2 is the bass of spec 134 (fills in the song's key, a figure per section, a register per section). 3 adds the drum phrases of
-   * spec 132 (one groove per section, turnarounds, fills sized to the change, builds and drops). The bass of 3 is the bass of 2. A song saved
+   * spec 132 (one groove per section, turnarounds, fills sized to the change, builds and drops). The bass of 3 is the bass of 2. 4 measures
+   * the style patterns. 5 gives each phrase end inside a section one turnaround, by the drums or the bass, and none under a sung pickup
+   * (spec 255). A song saved
    * without the field keeps 1, so it does not change until the performer updates it; a new song starts on the newest.
    */
   engine: number;
@@ -382,7 +384,7 @@ export function kitFor(settings: Pick<BandSettings, "kit" | "style">): DrumKit {
 }
 
 /** The newest generation rules. A new song starts on them; a saved song without an engine plays by the earlier ones (engine 1). */
-export const CURRENT_ENGINE = 4;
+export const CURRENT_ENGINE = 5;
 
 export const DEFAULT_BAND_SETTINGS: BandSettings = {
   parts: { drums: true, bass: true },

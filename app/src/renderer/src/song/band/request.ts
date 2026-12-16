@@ -50,6 +50,20 @@ export function chartChordTimes(cues: readonly Cue[]): number[] {
   return chartChordEvents(cues).flatMap((event) => event.name === "auto" ? [] : [event.time]);
 }
 
+/** A chart line's words, without its chords and its {…} commands. */
+const sungText = (text: string): string => text.replace(/\[[^\]]*\]/g, "").replace(/\{[^}]*\}/g, "").trim();
+
+/** Whether a line's words are sung: not empty, and not a section heading such as `# Chorus` or `**Verse**`. */
+const isSung = (words: string): boolean => words !== "" && !words.startsWith("#") && !/^\*\*[^*]+\*\*$/.test(words);
+
+/** The times the chart's sung lines start: timed lines with words left once their chords and commands are taken out, in order. */
+export function sungLineTimes(cues: readonly Cue[]): number[] {
+  return cues
+    .filter((cue) => !cue.trigger && cue.time >= 0 && isSung(sungText(cue.text)))
+    .map((cue) => cue.time)
+    .sort((a, b) => a - b);
+}
+
 export interface BandInputs {
   grid: BeatGrid;
   cues: readonly Cue[];
@@ -271,6 +285,8 @@ export function bandRequest(input: BandInputs): BandRequest {
     parts: { ...input.settings.parts },
     sampleUrls: input.sampleUrls,
   };
+  const vocals = sungLineTimes(input.cues);
+  if (vocals.length > 0) request.vocals = vocals;
   if (input.trimEnd !== undefined) request.trimEnd = input.trimEnd;
   if (input.follow) request.follow = input.follow;
   if (input.mix) request.mix = input.mix;

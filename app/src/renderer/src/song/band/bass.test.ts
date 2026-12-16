@@ -815,6 +815,38 @@ describe("generateBass with marks", () => {
   });
 });
 
+describe("generateBass with one fill at a time (engine 5, spec 255)", () => {
+  const chords = barsOf(...Array.from({ length: 4 }, () => ["C", "Am", "F", "G"]).flat());
+  const harmony = harmonyFor(chords);
+  const grid = gridOf(chords.length);
+  const generate = (overrides: Partial<SectionPlan>, vocals: number[] = [], engine = 5) =>
+    generateBass(grid, harmony, [planFor(chords.length, { name: "Verse", busy: 4, ...overrides })], settingsFor({ engine, bassMode: "melodic" }), [], 3, undefined, undefined, [], vocals);
+  const without = generate({ fills: 0 });
+
+  it("varies only the second phrase of each pair inside a section when the drums play too", () => {
+    const notes = generate({ fills: 3 });
+    // Bars 4, 8 and 12 end the phrases inside the section: the drums have bars 4 and 12, the bass bar 8.
+    expect(inBar(notes, 3)).toEqual(inBar(without, 3));
+    expect(inBar(notes, 7)).not.toEqual(inBar(without, 7));
+    expect(inBar(notes, 11)).toEqual(inBar(without, 11));
+    // At engine 4 the bass varied every phrase end at fills 3.
+    expect(inBar(generate({ fills: 3 }, [], 4), 3)).not.toEqual(inBar(generate({ fills: 0 }, [], 4), 3));
+  });
+
+  it("has every phrase end when the drums are off", () => {
+    const notes = generate({ fills: 3, play: { drums: false, bass: true } });
+    const plain = generate({ fills: 0, play: { drums: false, bass: true } });
+    expect(inBar(notes, 3)).not.toEqual(inBar(plain, 3));
+  });
+
+  it("leaves a phrase end alone when a sung line starts in its last two beats", () => {
+    // Bar 8 runs from 14 s to 16 s; a line sung from 15.5 s is a pickup into bar 9.
+    expect(inBar(generate({ fills: 3 }, [15.5]), 7)).toEqual(inBar(without, 7));
+    // A line that starts on the bar's first beat is not a pickup.
+    expect(inBar(generate({ fills: 3 }, [14]), 7)).not.toEqual(inBar(without, 7));
+  });
+});
+
 describe("generateBass with a seed for one section", () => {
   // Three sections of 16 bars (32 s each), each over its own two chords.
   const chords = [...Array.from({ length: 8 }, () => barsOf("C", "G")).flat(), ...Array.from({ length: 8 }, () => barsOf("Am", "F")).flat(), ...Array.from({ length: 8 }, () => barsOf("D", "A")).flat()];

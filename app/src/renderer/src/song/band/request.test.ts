@@ -5,7 +5,7 @@ import type { PcmAudio } from "../types";
 import { DEFAULT_BAND_SETTINGS, planSections } from "./arrangement";
 import type { BandResult } from "./band-job";
 import { fixedBeatGrid } from "./beat-grid";
-import { bandHarmony, bandKeys, extendedRangeNote, bandRequest, keysFromOptions, beatSources, gridThroughSections, levelStems, playsThreeFourDefault, plansForMeter, previewMix, sumAudio } from "./request";
+import { bandHarmony, bandKeys, extendedRangeNote, bandRequest, keysFromOptions, beatSources, gridThroughSections, levelStems, playsThreeFourDefault, plansForMeter, previewMix, sumAudio, sungLineTimes } from "./request";
 
 const audio = (values: number[], rate = 44100): PcmAudio => ({ sampleRate: rate, channels: [Float32Array.from(values)] });
 
@@ -69,6 +69,20 @@ describe("bandRequest", () => {
     expect(request.plans.map((plan) => plan.sectionId)).toEqual(["v"]);
     expect(request.seed).toBe(DEFAULT_BAND_SETTINGS.seed);
     expect(request.parts).toEqual({ drums: true, bass: true });
+  });
+
+  it("sends the times the chart's sung lines start, and none for a chart without words", () => {
+    const grid = fixedBeatGrid(120, 0, 4, 8);
+    const cues: Cue[] = [
+      { time: 0, text: "[Am] [G]", messages: [] },
+      { time: 3.5, text: "[C]Here we [G]go", messages: [] },
+      { time: 1, text: "{midi:pc 1 5}", messages: [[0xc0, 5]] },
+      { time: 2.5, text: "Second line", messages: [] },
+    ];
+    const input = { grid, cues, chords: [], sections: [], settings: DEFAULT_BAND_SETTINGS, songEnd: 8, lengthFrames: 8 * 44100, sampleUrls: {} };
+    expect(bandRequest(input).vocals).toEqual([2.5, 3.5]);
+    expect(bandRequest({ ...input, cues: [cues[0]] }).vocals).toBeUndefined();
+    expect(sungLineTimes([{ time: 0, text: "# Chorus", messages: [] }, { time: 1, text: "[C]**Verse**", messages: [] }])).toEqual([]);
   });
 
   it("plans the parts to the trim end and tells the generator, keeping the audio the song's length", () => {
