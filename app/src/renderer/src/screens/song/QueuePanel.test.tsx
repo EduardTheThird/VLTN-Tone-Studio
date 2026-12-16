@@ -83,3 +83,44 @@ it("counts the songs in the queue, and names the limit only when the queue is fu
   expect(screen.getByText(/^Queue full \(128 songs\) · 127 to come/)).toBeTruthy();
   expect(screen.queryByText(/of 128/)).toBeNull();
 });
+
+it("finds a requested song, plays it next and shows where the set goes on, without loading anything", () => {
+  set(["a", "b", "c"], 0);
+  const load = vi.fn(async () => undefined);
+  useSongLibrary.setState({ load });
+  render(<QueuePanel />);
+  expect(screen.queryByRole("button", { name: /then return to the set/ })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Find a requested song"), { target: { value: "del" } });
+  expect(load).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Play Delta next, then return to the set" }));
+  expect(useSongLibrary.getState().queue).toEqual(["a", "d", "b", "c"]);
+  expect(screen.getByLabelText("Request").textContent).toContain("Request: Delta plays next. Then the set goes on with Bravo.");
+  expect((screen.getByLabelText("Find a requested song") as HTMLInputElement).value).toBe("");
+});
+
+it("undoes a request, putting back a song it moved up", () => {
+  set(["a", "b", "c", "d"], 0);
+  render(<QueuePanel />);
+  fireEvent.change(screen.getByLabelText("Find a requested song"), { target: { value: "delta" } });
+  fireEvent.click(screen.getByRole("button", { name: "Play Delta next, then return to the set" }));
+  expect(useSongLibrary.getState().queue).toEqual(["a", "d", "b", "c"]);
+  fireEvent.click(screen.getByRole("button", { name: "Undo request" }));
+  expect(useSongLibrary.getState().queue).toEqual(["a", "b", "c", "d"]);
+  expect(screen.queryByLabelText("Request")).toBeNull();
+});
+
+it("drops the undo once the queue changes after the request", () => {
+  set(["a", "b", "c"], 0);
+  render(<QueuePanel />);
+  fireEvent.change(screen.getByLabelText("Find a requested song"), { target: { value: "delta" } });
+  fireEvent.click(screen.getByRole("button", { name: "Play Delta next, then return to the set" }));
+  fireEvent.click(screen.getByLabelText("Remove queue entry 3"));
+  expect(screen.queryByRole("button", { name: "Undo request" })).toBeNull();
+});
+
+it("does not offer the playing song as a request", () => {
+  set(["a", "b"], 0);
+  render(<QueuePanel />);
+  fireEvent.change(screen.getByLabelText("Find a requested song"), { target: { value: "alpha" } });
+  expect((screen.getByRole("button", { name: "Play Alpha next, then return to the set" }) as HTMLButtonElement).disabled).toBe(true);
+});

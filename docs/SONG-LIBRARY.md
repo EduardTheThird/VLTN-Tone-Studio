@@ -80,6 +80,8 @@ A smart playlist holds no songs of its own. It picks songs from the library by i
 
 The queue is the list of what plays next. **Play next** puts a song straight after the one playing, **Add to queue** adds it at the end, and **Queue from here** adds the rest of a playlist from one of its entries. In the queue panel you can drag an upcoming song, move it up or down, send it to the top or bottom, or remove it. The song playing, and the songs before it, are locked.
 
+To take a request during a set, type part of its title, artist or key in **Take a request** in the queue panel and choose **Play next** beside it. Searching only lists songs: nothing loads and no cues are sent. The song goes straight after the one playing, and the panel says which song the set goes on with after it. If the song was already further down the queue, it moves up rather than playing twice. **Undo request** puts the queue back as it was, as long as the request has not started and nothing else in the queue has changed since.
+
 Each upcoming queue entry has the same two settings, which apply to that queue only and never change the playlist. Editing the queue never stops or changes the song that is playing. If an edit changes the next song, a join already prepared for the old one is undone, the outgoing song runs to its own end, and the new next song is prepared. An edit that leaves the next song as it was keeps the join. Adding songs to a single song that is loaded on its own starts a queue, which then plays on when the song ends. The queue holds up to 128 songs, counting the songs already played.
 
 ## History

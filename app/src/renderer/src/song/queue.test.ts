@@ -11,6 +11,7 @@ import {
   upcoming,
   type QueueState,
   setEntryOverride,
+  undoRequest,
 } from "./queue";
 
 /** A queue where "a" is playing, "b" and "c" are played before it, and "d" "e" "f" are still to come. */
@@ -132,5 +133,26 @@ describe("per-entry overrides in the queue", () => {
     const stop = { endBehaviour: "stop" as const };
     expect(addToQueue(withLoop, ["x", "y"], [stop, null])).toMatchObject({ ok: true, overrides: [null, null, null, loop, null, null, stop, null] });
     expect(addToQueue(withLoop, ["x"])).toMatchObject({ ok: true, overrides: [null, null, null, loop, null, null, null] });
+  });
+});
+
+describe("undo a request (spec 233)", () => {
+  it("puts the queue back as it was, a song it moved up included, while nothing has changed since", () => {
+    const before: QueueState = { ...state, overrides: [null, null, null, null, { autoplay: false }, null] };
+    const made = playNext(before, "e");
+    if (!made.ok) throw new Error(made.reason);
+    const after = { queue: made.queue, position: made.position, overrides: made.overrides };
+    expect(after.queue).toEqual(["b", "c", "a", "e", "d", "f"]);
+    const undone = undoRequest(after, before, after);
+    expect(undone).toMatchObject({ ok: true, queue: before.queue, position: 2 });
+    if (undone.ok) expect(undone.overrides[4]).toEqual({ autoplay: false });
+  });
+
+  it("refuses once the request has started or the queue was edited", () => {
+    const made = playNext(state, "x");
+    if (!made.ok) throw new Error(made.reason);
+    const after = { queue: made.queue, position: made.position };
+    expect(undoRequest({ ...after, position: 3 }, state, after).ok).toBe(false);
+    expect(undoRequest({ queue: after.queue.slice(0, -1), position: 2 }, state, after).ok).toBe(false);
   });
 });

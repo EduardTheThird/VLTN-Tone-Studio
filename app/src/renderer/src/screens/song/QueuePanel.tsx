@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useSongLibrary } from "@/song/library";
-import { QUEUE_MAX, isEditable, upcoming } from "@/song/queue";
+import { QUEUE_MAX, isEditable, upcoming, type QueueState } from "@/song/queue";
+import { requestSongs } from "@shared/library-filter";
 import { formatTime } from "@/song/stems/mix";
 import { EntryOverrideControls } from "./EntryOverrideControls";
 import { runningSeconds } from "@/song/performance/running-time";
@@ -12,6 +13,18 @@ const row = "flex flex-wrap items-center gap-2 rounded border border-seam p-2";
 export function queueCount(songs: number): string {
   if (songs >= QUEUE_MAX) return `Queue full (${QUEUE_MAX} songs)`;
   return `${songs} ${songs === 1 ? "song" : "songs"}`;
+}
+
+/** A request played next, kept so it can be undone while the queue is still as the request left it (spec 233). */
+interface Request {
+  id: string;
+  before: QueueState;
+  after: QueueState;
+}
+
+/** True while the queue is still exactly the one a request made, with the same song playing. */
+function stillPending(request: Request, queue: readonly string[], position: number): boolean {
+  return position === request.after.position && queue.length === request.after.queue.length && queue.every((id, i) => id === request.after.queue[i]);
 }
 
 /**
@@ -34,6 +47,30 @@ export function QueuePanel() {
   const busy = library.busy;
   const edit = (reason: string | null) => setHint(reason ?? "");
   const remaining = rest.reduce((sum, id) => sum + duration(id), 0);
+  const [query, setQuery] = useState("");
+  const [request, setRequest] = useState<Request | null>(null);
+  const found = requestSongs(library.index.songs, query);
+  const pending = request && stillPending(request, library.queue, library.position) ? request : null;
+  // Taking a request only edits the queue: the song is prepared when it is next, and nothing loads or sends cues while searching.
+  const take = (id: string) => {
+    const before: QueueState = { queue: [...library.queue], position: library.position, overrides: [...library.queueOverrides] };
+    const reason = library.playNextSong(id);
+    if (reason) {
+      edit(reason);
+      return;
+    }
+    const after = useSongLibrary.getState();
+    setRequest({ id, before, after: { queue: [...after.queue], position: after.position } });
+    setQuery("");
+    edit(null);
+  };
+  const undo = () => {
+    if (!pending) return;
+    const reason = library.undoRequest(pending.before, pending.after);
+    setRequest(null);
+    edit(reason ?? `${title(pending.id)} is out of the queue again.`);
+  };
+  const returnTo = pending ? library.queue[pending.after.position + 2] : undefined;
   return (
     <section aria-label="Queue" className="space-y-3 rounded border border-seam p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -116,6 +153,49 @@ export function QueuePanel() {
         })}
       </ol>
       {!rest.length && playing !== undefined && <p className="text-sm text-silkscreen-3">Nothing is queued after this song.</p>}
+      {playing !== undefined && (
+        <div className="space-y-2" role="group" aria-label="Take a request">
+          <label className="block space-y-1 text-sm">
+            <span>Take a request</span>
+            <input
+              type="search"
+              aria-label="Find a requested song"
+              placeholder="Title, artist or key"
+              className="w-full rounded border border-seam bg-transparent px-2 py-1"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </label>
+          {query.trim() !== "" && !found.length && <p className="text-sm text-silkscreen-3">No song in the library matches.</p>}
+          {found.length > 0 && (
+            <ul className="space-y-1">
+              {found.map((song) => (
+                <li key={song.id} className={row}>
+                  <span className="flex-1">
+                    {song.title}
+                    {song.artist && <span className="text-silkscreen-3"> · {song.artist}</span>}
+                    {song.key && <span className="text-silkscreen-3"> · {song.key}</span>}
+                  </span>
+                  <Button variant="outline" aria-label={`Play ${song.title} next, then return to the set`} disabled={busy || song.id === playing} onClick={() => take(song.id)}>
+                    Play next
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {pending && (
+            <p className={row} aria-label="Request">
+              <span className="flex-1">
+                Request: {title(pending.id)} plays next.{" "}
+                {returnTo === undefined ? "Then the queue ends." : `Then the set goes on with ${title(returnTo)}.`}
+              </span>
+              <Button variant="outline" disabled={busy} onClick={undo}>
+                Undo request
+              </Button>
+            </p>
+          )}
+        </div>
+      )}
       {hint && (
         <p role="status" className="text-sm">
           {hint}

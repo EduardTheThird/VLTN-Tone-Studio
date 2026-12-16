@@ -286,6 +286,22 @@ export function searchSongs(songs: readonly LibrarySong[], query: string): Libra
 }
 
 /**
+ * The songs a request search finds: title, artist, key or keywords contain every word of `query`, ignoring case, at most `limit` of them,
+ * titles that start with the query first. An empty query finds nothing, so the list only appears once the performer types.
+ */
+export function requestSongs(songs: readonly LibrarySong[], query: string, limit = 6): LibrarySong[] {
+  const text = query.trim().toLocaleLowerCase();
+  const words = text.split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const found = songs.filter((song) => {
+    const haystack = [song.title, song.artist, song.key ?? "", ...(song.keywords ?? [])].join("\n").toLocaleLowerCase();
+    return words.every((word) => haystack.includes(word));
+  });
+  const starts = (song: LibrarySong) => (song.title.toLocaleLowerCase().startsWith(text) ? 0 : 1);
+  return found.sort((a, b) => starts(a) - starts(b) || a.title.localeCompare(b.title)).slice(0, limit);
+}
+
+/**
  * Where each first letter starts in a list sorted by title: the A to Z index. Only worth showing for a long list, so it is empty below
  * `minimum` songs. Non-letters are grouped under "#".
  */
