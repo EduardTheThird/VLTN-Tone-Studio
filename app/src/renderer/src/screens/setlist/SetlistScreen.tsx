@@ -6,13 +6,13 @@ import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, C
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { notifyError, notifySuccess } from "@/app/notify";
-import { requestPresetSwitch } from "@/app/preset-switch";
 import { cn } from "@/lib/utils";
 import { isEmptyName } from "@/screens/library/store";
 import { useDevice } from "@/state/device";
 import { DEFAULT_DEVICE, pedalName, profileOrDefault } from "@/state/device-model";
 import type { SlotName } from "@/state/device-types";
-import { drift, parseImport, serialize, type Setlist, type SetlistItem } from "./setlist";
+import { goToItem, usePlace } from "./place";
+import { drift, parseImport, placeOf, serialize, type Setlist, type SetlistItem } from "./setlist";
 import { useSetlists } from "./store";
 import { TextImportDialog, type TextImport } from "./TextImportDialog";
 import { ArrangeDialog } from "./ArrangeDialog";
@@ -103,6 +103,8 @@ function Detail({ list }: { list: Setlist }) {
   const names = useDevice((s) => s.names);
   const slot = useDevice((s) => s.slot);
   const connected = useDevice((s) => s.status === "connected");
+  const lastId = usePlace((s) => s.itemId);
+  const at = placeOf(list.items, connected ? slot : null, lastId);
   const { slotLabel } = profileOrDefault(list.device);
   const [picker, setPicker] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -159,7 +161,7 @@ function Detail({ list }: { list: Setlist }) {
               index={i}
               last={i === list.items.length - 1}
               slotLabel={slotLabel}
-              playing={connected && slot === item.slot}
+              playing={i === at}
               names={names}
               listId={list.id}
               onDragStart={() => setDragFrom(i)}
@@ -252,7 +254,7 @@ function Row({ item, index, last, slotLabel, playing, names, listId, onDragStart
         )}
       </div>
       <Input aria-label={`Note for ${item.name}`} className="h-8 w-56 text-sm" placeholder="Note (capo, tuning…)" value={item.note} onChange={(e) => s.setNote(listId, item.id, e.target.value)} />
-      <Button variant="ghost" size="icon-sm" aria-label={`Play ${item.name}`} onClick={() => void requestPresetSwitch(item.slot)}>
+      <Button variant="ghost" size="icon-sm" aria-label={`Play ${item.name}`} onClick={() => void goToItem(item)}>
         <PlayIcon aria-hidden />
       </Button>
       <Button variant="ghost" size="icon-sm" aria-label="Move up" disabled={index === 0} onClick={() => s.moveItem(listId, index, index - 1)}>

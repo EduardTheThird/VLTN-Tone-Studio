@@ -3,7 +3,7 @@ import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { readFile } from "node:fs/promises";
 import { buildMenu } from "./menu";
-import { closeDecision, isJobRunning, isShowRunning, queueOpenedFiles, registerAppIpc, routeOpenedFile, showKind } from "./ipc/app";
+import { closeDecision, isJobRunning, isShowRunning, queueOpenedFiles, registerAppIpc, routeOpenedFile, showKind, unloadDecision } from "./ipc/app";
 import { sendTo } from "./ipc/handle";
 import { registerFilesIpc } from "./ipc/files";
 import { writeJsonAtomicSync } from "./ipc/fs-atomic";
@@ -244,11 +244,9 @@ async function createWindow() {
       message: "The open song has audio that isn't saved yet",
       detail: "Generated or imported tracks are lost if you close now. Keep the window open, then save the song from the Song screen.",
     });
-    if (choice === 1) {
-      // Keeping the window open also cancels a quit that was already confirmed.
-      quitConfirmed = false;
-      e.preventDefault();
-    }
+    // Here preventDefault() lets the page go. Keeping the window open also cancels a quit that was already confirmed.
+    if (unloadDecision(choice) === "leave") e.preventDefault();
+    else quitConfirmed = false;
   });
   win.on("focus", () => sendEvent({ type: "window-focus", focused: true }));
   win.on("blur", () => sendEvent({ type: "window-focus", focused: false }));

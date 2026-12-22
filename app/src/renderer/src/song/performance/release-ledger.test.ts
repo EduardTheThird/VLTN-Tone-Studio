@@ -51,3 +51,22 @@ it("treats other controller values as ordinary changes", () => {
   expect(ledger.judge([0xb0, 7, 90], 0)).toBe("send");
   expect(ledger.judge([0xb0, 7, 0], 300)).toBe("drop");
 });
+
+it("keeps a held switch held when a repeat of its press is dropped late, so its release still goes out", () => {
+  const ledger = new ReleaseLedger(250);
+  expect(ledger.judge(press, 0)).toBe("send");
+  expect(ledger.judge(press, 400)).toBe("drop");
+  expect(ledger.holds(release)).toBe(true);
+  expect(ledger.judge(release, 0)).toBe("send");
+});
+
+it("counts a press sent outside its judgement as held, and a release as released", () => {
+  const ledger = new ReleaseLedger(250);
+  expect(ledger.judge(press, 400)).toBe("drop");
+  ledger.sent(press);
+  expect(ledger.judge(release, 0)).toBe("send");
+  ledger.judge(press, 0);
+  ledger.sent(release);
+  expect(ledger.holds(release)).toBe(false);
+  expect(ledger.judge(release, 400)).toBe("drop");
+});

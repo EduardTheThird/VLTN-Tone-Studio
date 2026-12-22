@@ -161,6 +161,31 @@ it("a pause emits nothing after it, even for a USB cue that is inside the 0.2 s 
   f.schedule.tick(1300);
   expect(f.messages()).toHaveLength(1);
 });
+it("releases a switch whose late press was dropped and then replayed as the chase", () => {
+  // The cue at 1 s latches a controller on and the one at 3 s turns it off. A stall drops the press, and the chase turns it on instead.
+  const f = fixture({ cues: parseChart("[00:01] {midi:cc 2 12 127}\n[00:03] {midi:cc 2 12 0}"), duration: 4 });
+  f.schedule.tick(1000);
+  for (let t = 2400; t <= 4100; t += 20) {
+    f.schedule.sync((t - 1000) / 1000, t, t);
+    f.schedule.tick(t);
+  }
+  expect(f.messages().map((m) => [m.bytes, m.label])).toEqual([
+    [[177, 12, 127], "Chase state"],
+    [[177, 12, 0], "Song cue"],
+  ]);
+});
+
+it("releases a switch the chase turned on even when its release is in the same batch", () => {
+  const f = fixture({ cues: parseChart("[00:01] {midi:cc 2 12 127}\n[00:01.45] {midi:cc 2 12 0}"), duration: 4 });
+  f.schedule.tick(1000);
+  f.schedule.sync(1.4, 2400, 2400);
+  f.schedule.tick(2400);
+  expect(f.messages().map((m) => [m.bytes, m.due])).toEqual([
+    [[177, 12, 127], 2400],
+    [[177, 12, 0], 2450],
+  ]);
+});
+
 it("does not apply the start tempo late: it is dropped and the session carries on", () => {
   const replies: SchedulerReply[] = [];
   const schedule = new MidiSchedule(config({ cues: [], tempo: [[191, 74, 120]] }), 1500, (r) => replies.push(r));

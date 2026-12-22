@@ -137,11 +137,13 @@ export function evidenceFor(query: EvidenceQuery): EvidenceLine[] {
       .sort((a, b) => (a.r.date === b.r.date ? b.i - a.i : a.r.date < b.r.date ? 1 : -1))
       .map(({ r }) => r);
     if (results.length) {
-      const [latest] = results;
-      const failure = results.find((r) => r.result === "failed");
-      const pass = results.find((r) => r.result === "passed");
+      // A check on the firmware this pedal runs says more than a newer one on another firmware.
+      const latest = results.find((r) => r.firmware === firmware) ?? results[0];
+      const same = results.filter((r) => r.firmware === latest.firmware);
+      const failure = same.find((r) => r.result === "failed") ?? results.find((r) => r.result === "failed");
+      const pass = same.find((r) => r.result === "passed") ?? results.find((r) => r.result === "passed");
       const other = latest.result === "passed" ? failure : pass;
-      const beside = other ? ` Earlier it ${other.result} (${where(other)}): ${other.note}` : "";
+      const beside = other ? ` ${other.date > latest.date ? "Later" : "Earlier"} it ${other.result} (${where(other)}): ${other.note}` : "";
       if (firmware !== null && latest.firmware !== firmware) {
         return line("unknown", `Checked only on firmware ${latest.firmware}, and this pedal reports ${firmware}.${beside}`, results);
       }

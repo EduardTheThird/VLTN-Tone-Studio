@@ -210,6 +210,13 @@ describe("closeDecision", () => {
   });
 });
 
+describe("unloadDecision", () => {
+  it("leaves only on Close without saving, so a dismissed dialog keeps the window and asks again at the next quit", async () => {
+    const { unloadDecision } = await import("./app");
+    expect([-1, 0, 1].map(unloadDecision)).toEqual(["stay", "stay", "leave"]);
+  });
+});
+
 describe("app:memory", () => {
   const sender = (pid: number) => ({ getOSProcessId: () => pid });
   const metric = (pid: number, ws: number, peak: number) => ({ pid, memory: { workingSetSize: ws, peakWorkingSetSize: peak } });

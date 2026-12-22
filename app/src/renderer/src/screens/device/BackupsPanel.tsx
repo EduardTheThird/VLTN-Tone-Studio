@@ -140,7 +140,7 @@ export function BackupsPanel({ offline }: { offline: boolean }) {
           <b id="bk-auto-label" className="block font-semibold">
             Back up before every write
           </b>
-          <span className="block text-sm text-pretty text-silkscreen-3">Before the app saves, renames or writes a slot, it copies what is in that slot now into Replaced presets in the Library.</span>
+          <span className="block text-sm text-pretty text-silkscreen-3">Before the app saves, renames or writes one slot, it copies what is in that slot now into Replaced presets in the Library. A restore or a change to several slots always backs up first.</span>
         </div>
       </div>
 

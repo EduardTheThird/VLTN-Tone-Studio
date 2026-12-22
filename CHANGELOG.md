@@ -4,6 +4,16 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+### Fixed
+
+- **Back to the top** after a sleep now works in stage mode. It only closed the notice there and left the song in the middle, so a song with RC-10R drums could not be started again without leaving stage mode.
+- **Band sync** no longer risks closing the app when a device on the network sends a broken message while its connection is being turned away because too many others are waiting to sign in.
+- **A failed write or read of another slot** now puts the pedal back on the preset the app shows. A GP-5 or GP-50 could stay on the other slot, and the next knob you moved would then have changed the wrong preset.
+- **Song library on Windows.** A backup, restore, PDF chart, page notes or model download no longer fails when virus scanning or indexing holds a new file for a moment. Exporting a set also copies the files on more kinds of drives that cannot link them.
+- **Page notes on a PDF chart** go back to the last saved ones when saving fails, for example on a full disk. Before, the library could then refuse every backup as damaged until the notes were saved again.
+
+## [0.9.69] — 2026-12-22
+
 ### Added
 
 - **What will I hear?** The tone sheet and the local NAM dialog now say, before anything is sent, whether the chosen model converts for the connected pedal, whether you will hear no cab or two (a capture with its cab plus a cab IR, or the GP-200 family's CAB block after it), what a cab IR file loses (its right channel, anything past half a second), how much of an IR a User IR slot keeps, and whether the capture's level is known. A file named unlike its listed format and a model with no architecture are called out (spec 242 phase 1).
@@ -62,15 +72,19 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ### Changed
 
+- **Several slots are never replaced without a backup.** Copying, moving, swapping, clearing or arranging presets always saves the replaced ones to Replaced presets first, and restoring a backup always saves the whole pedal first. When a slot can't be read or the backup can't be saved, nothing is written. **Back up before every write** in Settings now only decides about writes to one slot.
 - Preset setlists are saved in the song library instead of only on this computer, so library backups and set exports carry them. Restoring with **Add missing pedal settings** adds the setlists the library doesn't have. Setlists saved by an earlier version move into the library the first time it opens.
 
 ### Fixed
 
-- **Back to the top** after a sleep now works in stage mode. It only closed the notice there and left the song in the middle, so a song with RC-10R drums could not be started again without leaving stage mode.
-- **Band sync** no longer risks closing the app when a device on the network sends a broken message while its connection is being turned away because too many others are waiting to sign in.
-- **A failed write or read of another slot** now puts the pedal back on the preset the app shows. A GP-5 or GP-50 could stay on the other slot, and the next knob you moved would then have changed the wrong preset.
-- **Song library on Windows.** A backup, restore, PDF chart, page notes or model download no longer fails when virus scanning or indexing holds a new file for a moment. Exporting a set also copies the files on more kinds of drives that cannot link them.
-- **Page notes on a PDF chart** go back to the last saved ones when saving fails, for example on a full disk. Before, the library could then refuse every backup as damaged until the notes were saved again.
+- **The same preset twice in a preset setlist.** The setlist's stage view and the **Next preset in setlist** and **Previous preset in setlist** bindings went back to the first use of a preset that a set uses more than once, so the rest of the set could not be reached. They now remember which use is playing.
+- A USB footswitch that is plugged in, or plugged in again, while another screen is open now steps the preset setlist without going back to Songs & sets first.
+- A trigger switch no longer stays held on the pedal when the computer stalls and its press is repeated late or replayed to catch up.
+- Choosing **Keep open** when the song has unsaved audio no longer makes the next close or quit skip the question about the running show.
+- A show frozen with **Freeze for tonight** no longer reports **song settings changed** when you save a rehearsal range or mark a lyric line as checked.
+- Section calls recognise a section whose number is written against its name, such as Verse2.
+- The hardware check list goes by the result for the firmware your pedal runs, also when a newer check was made on another firmware.
+- A setlist file that names a slot the pedal doesn't have is refused, and an import past 500 setlists says so. Such setlists could not be saved with the library.
 - **A pedal that reconnects mid-song recalls nothing.** When the output Send cues was on for comes back while a song plays or is paused part-way, cues stay off and a notice says **Connected. Check pedal before sending.** **Send from the next cue** turns them back on without sending the patch, the controllers or the load triggers from earlier in the song. Between songs the output re-arms as before, and a song's load triggers no longer go out again when the same device comes back. A different Bluetooth device is never armed by itself, and a Panic still keeps cues off.
 - **A late release never leaves a switch held.** After a stall of more than 250 ms, a note-off, all notes off, or the release of a pressed trigger switch still goes out, over USB and Bluetooth. If the press itself was too late and dropped, its release is held back too, so the pedal never gets a release on its own.
 - Waking the computer never starts playback. A song that was playing pauses before the computer sleeps (or as soon as it wakes, when the system gave no notice), Send cues stays off, and a notice offers **Continue from** the paused time, **Back to the top** or **Stay paused**. A song whose drums come from the RC-10R offers only the top. The drill's **Sleep and wake** does the same.

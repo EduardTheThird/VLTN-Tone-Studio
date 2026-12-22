@@ -80,6 +80,9 @@ export function closeDecision({
   return show ? "show-prompt" : "close";
 }
 
+/** What the answer to "audio that isn't saved yet" does: only the second button, "Close without saving", lets the page go. */
+export const unloadDecision = (choice: number): "stay" | "leave" => (choice === 1 ? "leave" : "stay");
+
 /** Files the OS asked us to open before the renderer was ready to receive them. */
 const openedFiles: string[] = [];
 export function queueOpenedFiles(paths: string[]): void {

@@ -100,6 +100,14 @@ describe("the show report", () => {
     expect(report).toMatch(/\+1:01:40\.0 {2}Song S[0-9a-z]{6} loaded \(2nd time\)/);
   });
 
+  it("counts the audio engine stopping as a connection", () => {
+    const log = sample();
+    log.record("audio-stopped", {}, 66_000);
+    expect(showReport(log.data).split("\n").length).toBe(showReport(sample().data).split("\n").length + 1);
+    const without = { ...ALL_FIELDS, connections: false };
+    expect(showReport(log.data, without).split("\n").length).toBe(showReport(sample().data, without).split("\n").length);
+  });
+
   it("leaves out the fields the performer took off, and says so", () => {
     const report = showReport(sample().data, { ...ALL_FIELDS, songs: false, actions: false, midi: false, connections: false });
     expect(report).toContain("Left out: song aliases, actions, MIDI timing, connections.");

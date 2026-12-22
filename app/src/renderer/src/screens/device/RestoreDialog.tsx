@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RefreshCw, RotateCcw } from "lucide-react";
 import {
   AlertDialog,
@@ -10,8 +10,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { describeError, notifySuccess } from "@/app/notify";
 import { host } from "@/host";
@@ -23,13 +21,12 @@ import { isEmptyName } from "@/screens/library/store";
 import { alreadyMatchesCopy, describeSlots, type RestoreSource } from "./restore";
 import { classifySlots, isChangedState } from "./compare";
 import { CompareList } from "./CompareList";
-import { useAppSettings } from "./settings-store";
 
 type Failure = { message: string; done: number[]; failed: number | null; notStarted: number[] };
 
 /**
  * Restore AlertDialog: names the source, which slots are replaced and what is in them now, then compares each slot with
- * the pedal (a full backup first, or a read when that's off) and writes either the changed slots or all of them, slot by
+ * a full backup of the pedal, made first every time, and writes either the changed slots or all of them, slot by
  * slot with read-back verification.
  */
 export function RestoreDialog({ source, onOpenChange }: { source: RestoreSource | null; onOpenChange: (open: boolean) => void }) {
@@ -40,31 +37,24 @@ export function RestoreDialog({ source, onOpenChange }: { source: RestoreSource 
   const connected = useDevice((s) => s.status === "connected");
   const pedal = usePedalName();
   const { slotCount, slotLabel, backupSeconds } = useProfile();
-  const backupDefault = useAppSettings((s) => s.settings.backupBeforeWrite);
-  const [backupFirst, setBackupFirst] = useState(backupDefault);
-  const [phase, setPhase] = useState<"confirm" | "backup" | "read" | "restore">("confirm");
+  const [phase, setPhase] = useState<"confirm" | "backup" | "restore">("confirm");
   const [failure, setFailure] = useState<Failure | null>(null);
   const [readError, setReadError] = useState<string | null>(null);
   const [pending, setPending] = useState<RestoreSource["entries"] | null>(null);
-  // What the pedal holds now, read by the backup step or a read of its own; null until one of them finishes.
+  // What the pedal holds now, read by the backup; null until it finishes.
   const [pedalEntries, setPedalEntries] = useState<BackupEntry[] | null>(null);
   const [onlyChanged, setOnlyChanged] = useState(true);
   const abort = useRef<AbortController | null>(null);
-  const checkId = useId();
 
   useEffect(() => {
     if (!source) return;
-    setBackupFirst(backupDefault);
     setPhase("confirm");
     setFailure(null);
     setReadError(null);
     setPending(source.entries);
     setPedalEntries(null);
     setOnlyChanged(true);
-    // With the backup switched off, read the pedal on open so the list can show what differs. Unsaved changes wait
-    // for the user: reading would discard them.
-    if (!backupDefault && connected && unsaved === 0) void readPedal(false);
-  }, [source, backupDefault]);
+  }, [source]);
 
   if (!source) return null;
   const entries = pending ?? source.entries;
@@ -86,30 +76,20 @@ export function RestoreDialog({ source, onOpenChange }: { source: RestoreSource 
     ? `Every preset on the ${pedal} is replaced with the copy in this backup.`
     : `${describeSlots(slots, slotLabel)} on the ${pedal} are replaced with the copies in this folder.`;
 
-  // Reads the pedal: a full backup first when `withBackup`, else a read of every slot. The result becomes the comparison.
-  async function readPedal(withBackup: boolean) {
+  // Backs up the whole pedal. Nothing can be written until this has finished, and what it read becomes the comparison.
+  async function backUpPedal() {
     setFailure(null);
     setReadError(null);
     const d = useDevice.getState();
     try {
       if (d.unsavedChanges > 0) await d.discard();
-      if (withBackup) {
-        setPhase("backup");
-        const saved = await runBackupNow();
-        if (!saved) {
-          setPhase("confirm");
-          return;
-        }
-        setPedalEntries(saved.entries);
-      } else {
-        setPhase("read");
-        setPedalEntries(await d.backupAll({ onProgress: (f) => void host.app.setProgress(f).catch(() => {}) }));
-      }
-      setPhase("confirm");
+      setPhase("backup");
+      const saved = await runBackupNow();
+      if (saved) setPedalEntries(saved.entries);
     } catch (e) {
       setReadError(describeError(e));
-      setPhase("confirm");
     } finally {
+      setPhase("confirm");
       void host.app.setProgress(null).catch(() => {});
     }
   }
@@ -147,7 +127,7 @@ export function RestoreDialog({ source, onOpenChange }: { source: RestoreSource 
     void write(list);
   };
 
-  const label = phase === "backup" ? (busy?.label ?? "Backing up the pedal") : phase === "read" ? (busy?.label ?? "Reading the pedal") : (busy?.label ?? "Restoring");
+  const label = phase === "backup" ? (busy?.label ?? "Backing up the pedal") : (busy?.label ?? "Restoring");
   const progress = Math.round((busy?.progress ?? 0) * 100);
 
   return (
@@ -164,7 +144,7 @@ export function RestoreDialog({ source, onOpenChange }: { source: RestoreSource 
             )}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {nothingToWrite ? matched.description : `${replacedText} Presets you changed since then are lost unless you back them up first.`}
+            {nothingToWrite ? matched.description : `${replacedText} Presets you changed since then stay in the backup made first.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
@@ -233,15 +213,9 @@ export function RestoreDialog({ source, onOpenChange }: { source: RestoreSource 
         )}
 
         {!failure && !pedalEntries && (
-          <div className="flex items-start gap-2.5">
-            <Checkbox id={checkId} checked={backupFirst} disabled={running} onCheckedChange={(v) => setBackupFirst(v === true)} className="mt-px" />
-            <Label htmlFor={checkId} className="flex flex-col items-start gap-0.5 text-sm">
-              <b className="font-semibold">Back up the pedal first</b>
-              <span className="font-normal text-silkscreen-3">
-                Saves what is on the pedal now to a new folder, then compares it with this backup. Takes about {backupSeconds} seconds.
-              </span>
-            </Label>
-          </div>
+          <p className="text-sm text-pretty text-silkscreen-2">
+            First, everything on the pedal is saved to a new folder and compared with this backup. Takes about {backupSeconds} seconds. Nothing is written until that has finished.
+          </p>
         )}
 
         {running && (
@@ -283,8 +257,8 @@ export function RestoreDialog({ source, onOpenChange }: { source: RestoreSource 
               </Button>
             )
           ) : !pedalEntries ? (
-            <Button variant="secondary" disabled={!connected || running || !entries.length} onClick={() => void readPedal(backupFirst)}>
-              {backupFirst ? "Back up and compare" : "Read the pedal and compare"}
+            <Button variant="secondary" disabled={!connected || running || !entries.length} onClick={() => void backUpPedal()}>
+              Back up and compare
             </Button>
           ) : nothingToWrite ? null : (
             <Button variant="destructive" disabled={!connected || running || !slots.length} onClick={() => void write(writeList)}>

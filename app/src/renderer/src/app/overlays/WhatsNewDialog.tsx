@@ -23,6 +23,26 @@ interface Slide {
 
 const SLIDES: Slide[] = [
   {
+    title: "Freeze for tonight",
+    text: "Freeze a playlist once it is ready for the show. Check playlist then names every song that was added, moved or saved differently since, so nothing changes without you seeing it before the doors open.",
+    image: songLibrary,
+  },
+  {
+    title: "Ready for a bad night",
+    text: "Make emergency tracks from a set, print a plan for finishing a song without playback, and save a kit that sets up a spare computer. If audio stops or a pedal drops out mid-song, the app says so and waits for you.",
+    image: stageMode,
+  },
+  {
+    title: "Take a request",
+    text: "Find a song by title, artist or key in the queue panel and play it next. The set carries on from where it was, and one Undo request puts it back until the song starts.",
+    image: songLibrary,
+  },
+  {
+    title: "No overwrite without a backup",
+    text: "Restoring a backup, and copying, moving, swapping, clearing or arranging several slots, always saves what is there first. If that can't be read or saved, nothing is written.",
+    image: rigTools,
+  },
+  {
     title: "A lost output pauses the song",
     text: "If the saved Main output disconnects while a song plays, the song pauses instead of carrying on through the computer's speakers. A banner names the device. Press Continue to play on the fallback output, or plug the device back in and press Play. Band and style previews now play through Main too.",
     image: stageMode,

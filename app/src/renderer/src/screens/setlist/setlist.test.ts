@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { drift, indexOfSlot, move, parseImport, serialize, stepIndex, type Setlist, type SetlistItem } from "./setlist";
+import { drift, indexOfSlot, LISTS_MAX, move, parseImport, placeOf, serialize, stepIndex, type Setlist, type SetlistItem } from "./setlist";
 import { useSetlists } from "./store";
 
 // The test runtime has no Web Storage; give the store one so its persistence can be checked.
@@ -47,6 +47,27 @@ describe("drift", () => {
   });
 });
 
+describe("placeOf", () => {
+  const items = [
+    { id: "a", slot: 4, name: "Clean", note: "" },
+    { id: "b", slot: 9, name: "Lead", note: "" },
+    { id: "c", slot: 4, name: "Clean", note: "" },
+    { id: "d", slot: 2, name: "Crunch", note: "" },
+  ];
+  it("tells the uses of one preset apart by the item last reached", () => {
+    expect(placeOf(items, 4, null)).toBe(0);
+    expect(placeOf(items, 4, "a")).toBe(0);
+    expect(placeOf(items, 4, "b")).toBe(2);
+    expect(placeOf(items, 4, "c")).toBe(2);
+    expect(placeOf(items, 4, "d")).toBe(0);
+  });
+  it("has no place on a slot outside the list, and starts over when the item is gone", () => {
+    expect(placeOf(items, 7, "b")).toBe(-1);
+    expect(placeOf(items, null, "b")).toBe(-1);
+    expect(placeOf(items, 9, "deleted")).toBe(1);
+  });
+});
+
 describe("import / export", () => {
   const list: Setlist = { id: "x", name: "Friday", device: "gp5", items: [{ id: "y", slot: 3, name: "Crunch", note: "capo 2" }] };
   it("round-trips with fresh ids", () => {
@@ -58,6 +79,7 @@ describe("import / export", () => {
     expect(() => parseImport("nope")).toThrow(/valid JSON/);
     expect(() => parseImport('{"v":2,"setlists":[]}')).toThrow(/setlist file/);
     expect(() => parseImport('{"v":1,"setlists":[{"name":"a","device":"gp5","items":[{"slot":-1}]}]}')).toThrow(/slot/);
+    expect(() => parseImport('{"v":1,"setlists":[{"name":"a","device":"gp5","items":[{"slot":20000}]}]}')).toThrow(/slot/);
     expect(() => parseImport('{"v":1,"setlists":[{"name":"a","device":"nope","items":[]}]}')).toThrow(/damaged/);
   });
 });
@@ -66,6 +88,12 @@ describe("store", () => {
   beforeEach(() => {
     stored.clear();
     useSetlists.setState({ setlists: [], currentId: null });
+  });
+  it("refuses an import that would leave more setlists than the library file takes", () => {
+    const list = (id: number): Setlist => ({ id: `l${id}`, name: "Gig", device: "gp5", items: [] });
+    useSetlists.setState({ setlists: Array.from({ length: LISTS_MAX }, (_, i) => list(i)) });
+    expect(() => useSetlists.getState().importAll([list(LISTS_MAX)])).toThrow(/up to 500 setlists/);
+    expect(useSetlists.getState().setlists).toHaveLength(LISTS_MAX);
   });
   it("creates, edits, reorders and persists", () => {
     const s = useSetlists.getState();
