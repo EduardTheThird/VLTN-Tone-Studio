@@ -4,6 +4,8 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+## [0.9.69] — 2026-12-22
+
 ### Added
 
 - **What will I hear?** The tone sheet and the local NAM dialog now say, before anything is sent, whether the chosen model converts for the connected pedal, whether you will hear no cab or two (a capture with its cab plus a cab IR, or the GP-200 family's CAB block after it), what a cab IR file loses (its right channel, anything past half a second), how much of an IR a User IR slot keeps, and whether the capture's level is known. A file named unlike its listed format and a model with no architecture are called out (spec 242 phase 1).
