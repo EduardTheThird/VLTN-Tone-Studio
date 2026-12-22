@@ -36,7 +36,6 @@ const RESUME_SAVE_MS = 2000;
 export class SessionEffects {
   constructor(private readonly core: SessionCore) {}
 
-  /** The player whose `{midi@load}` messages were sent while armed. Disarming clears it, so arming again sends them again. */
   /** The Bluetooth device Send cues last reached, so a different device that connects is never armed unasked (spec 215). */
   private lastBluetoothDevice: string | null = null;
   private loadedRhythmKey = "";

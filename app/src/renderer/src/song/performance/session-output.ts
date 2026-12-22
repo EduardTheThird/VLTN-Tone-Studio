@@ -26,10 +26,10 @@ import {
 // Output queues outlive a song session during playlist handovers; their controller state must too.
 const rc10rPulses = new TriggerPulses();
 
-/** MIDI output: arming, sending, panic, the song's triggers and opening system MIDI. */
 /** How far ahead of a cue its message may already have gone out (s). */
 const RHYTHM_SENT_AHEAD_S = 0.5;
 
+/** MIDI output: arming, sending, panic, the song's triggers and opening system MIDI. */
 export class SessionOutput {
   constructor(private readonly core: SessionCore) {}
 

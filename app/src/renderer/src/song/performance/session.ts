@@ -849,7 +849,7 @@ export class PerformanceSession {
       if (cuesWereOn) this.outputPart.setArmed(false);
       this.set({ slept: { position, cuesWereOn, pedalDrums, ...(cause ? { cause } : {}) } });
     });
-  };
+  }
 
   /** The computer woke. MIDI is opened again; a song paused by the sleep stays paused, and its cues stay off. */
   systemResumed = () => {

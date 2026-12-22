@@ -208,6 +208,7 @@ const FIELD_OF: Partial<Record<ShowEventKind, keyof ReportFields>> = {
   "main-lost": "connections",
   "main-back": "connections",
   slept: "connections",
+  "audio-stopped": "connections",
   reconnected: "connections",
 };
 
