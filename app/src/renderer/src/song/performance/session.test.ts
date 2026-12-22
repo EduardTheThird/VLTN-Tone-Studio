@@ -628,6 +628,21 @@ describe("sleep (spec 217)", () => {
     expect(session.state.playing).toBe(false);
   });
 
+  it("goes back to the top from stage mode, where ordinary seeks are locked", async () => {
+    const { session } = armedSession();
+    await session.play();
+    session.locked = true;
+    mocks.position = 30;
+    mocks.suspend?.();
+    await session.restartAfterSleep();
+    expect(session.state.slept).toBeNull();
+    expect(mocks.position).toBe(0);
+    expect(session.state.playing).toBe(false);
+    await session.seek(30);
+    expect(mocks.position).toBe(0);
+    session.dispose();
+  });
+
   it("stops listening for sleep when disposed", () => {
     const { session } = armedSession();
     expect(mocks.suspend).toBeTypeOf("function");

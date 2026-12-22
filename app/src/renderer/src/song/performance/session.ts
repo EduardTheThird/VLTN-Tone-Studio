@@ -896,7 +896,8 @@ export class PerformanceSession {
   restartAfterSleep = async () => {
     if (!this.state.slept) return;
     this.set({ slept: null });
-    await this.seek(this.state.player?.start ?? 0);
+    // Stage mode locks seeking by hand. This button is the performer's own way out of the notice, so it works there too.
+    await this.moveTo(this.state.player?.start ?? 0);
   };
 
   /** Leaves the song paused where it is and puts the sleep notice away. */
@@ -979,6 +980,10 @@ export class PerformanceSession {
 
   seek = async (value: number) => {
     if (this.locked) return;
+    await this.moveTo(value);
+  };
+
+  private moveTo = async (value: number) => {
     this.pause();
     await this.state.player?.seek(value);
     setClockPosition(value);
