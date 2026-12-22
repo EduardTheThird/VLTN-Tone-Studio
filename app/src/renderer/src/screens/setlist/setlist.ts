@@ -1,7 +1,7 @@
 // Setlists: ordered pedal presets for a gig. An item points at a pedal slot and remembers the preset's name, because
 // slots get overwritten: if the name in the slot changes, the setlist says so instead of silently playing another sound.
-import { isDeviceKey } from "@shared/devices";
-import { SETLIST_ITEMS_MAX, SETLIST_NAME_MAX, SETLIST_NOTE_MAX, type PresetSetlist, type PresetSetlistItem } from "@shared/pedal-settings";
+import { isDeviceKey, profileFor } from "@shared/devices";
+import { SETLIST_ITEMS_MAX, SETLIST_NAME_MAX, SETLIST_NOTE_MAX, SETLISTS_MAX, type PresetSetlist, type PresetSetlistItem } from "@shared/pedal-settings";
 import type { SlotName } from "@/state/device-types";
 
 /** An item's `name` is the preset's name when it was added (or last relinked). */
@@ -10,7 +10,8 @@ export type Setlist = PresetSetlist;
 
 export const NAME_MAX = SETLIST_NAME_MAX;
 export const NOTE_MAX = SETLIST_NOTE_MAX;
-const ITEMS_MAX = SETLIST_ITEMS_MAX;
+export const ITEMS_MAX = SETLIST_ITEMS_MAX;
+export const LISTS_MAX = SETLISTS_MAX;
 
 export const newId = () => crypto.randomUUID();
 
@@ -23,6 +24,21 @@ export function move<T>(list: readonly T[], from: number, to: number): T[] {
 
 /** Position of the first item on `slot`, or -1. */
 export const indexOfSlot = (items: readonly SetlistItem[], slot: number | null) => (slot === null ? -1 : items.findIndex((i) => i.slot === slot));
+
+/**
+ * Where the player is in the setlist when the pedal is on `slot`, or -1 when no item uses it. `lastId` is the item last reached: it is the
+ * place while the pedal stays on its slot, and otherwise the next item after it that uses the slot, so a preset used twice in a set does
+ * not send the player back to its first use.
+ */
+export function placeOf(items: readonly SetlistItem[], slot: number | null, lastId: string | null): number {
+  const last = items.findIndex((i) => i.id === lastId);
+  if (last < 0) return indexOfSlot(items, slot);
+  for (let step = 0; step < items.length; step++) {
+    const at = (last + step) % items.length;
+    if (items[at].slot === slot) return at;
+  }
+  return -1;
+}
 
 /** The item to play after stepping `dir` from the current one; from outside the list, forward starts at the top and back at the end. Wraps around. */
 export function stepIndex(current: number, dir: 1 | -1, length: number): number {
@@ -59,12 +75,13 @@ export function parseImport(text: string): Setlist[] {
   if (!Array.isArray(lists) || (data as { v?: unknown }).v !== 1) throw new Error("This isn't a Tone Studio setlist file.");
   return lists.map((raw: Record<string, unknown>) => {
     if (!raw || !isDeviceKey(raw.device) || !Array.isArray(raw.items)) throw new Error("A setlist in this file is damaged.");
+    const { slotCount } = profileFor(raw.device);
     return {
       id: newId(),
       name: clean(raw.name, NAME_MAX).trim() || "Setlist",
       device: raw.device,
       items: raw.items.slice(0, ITEMS_MAX).map((i: Record<string, unknown>) => {
-        if (!i || !Number.isInteger(i.slot) || (i.slot as number) < 0) throw new Error("A preset in this file has no valid slot.");
+        if (!i || !Number.isInteger(i.slot) || (i.slot as number) < 0 || (i.slot as number) >= slotCount) throw new Error("A preset in this file has no valid slot.");
         return { id: newId(), slot: i.slot as number, name: clean(i.name, NAME_MAX), note: clean(i.note, NOTE_MAX) };
       }),
     };

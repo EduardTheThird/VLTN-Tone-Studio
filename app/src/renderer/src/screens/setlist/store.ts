@@ -6,7 +6,7 @@ import { create } from "zustand";
 import type { DeviceKey } from "@shared/devices";
 import { host } from "@/host";
 import { usePedalLibrary } from "@/song/performance/pedal-library";
-import { move, newId, NAME_MAX, NOTE_MAX, type Setlist, type SetlistItem } from "./setlist";
+import { ITEMS_MAX, LISTS_MAX, move, newId, NAME_MAX, NOTE_MAX, type Setlist, type SetlistItem } from "./setlist";
 
 const KEY = "vltn.setlists.v1";
 
@@ -39,6 +39,7 @@ interface SetlistState extends Saved {
   setNote(id: string, itemId: string, note: string): void;
   /** Point an item at another slot and/or name (after the slot list changed) */
   relink(id: string, itemId: string, to: { slot: number; name: string }): void;
+  /** Throws a message the UI can show when there is no room: the library file refuses more than LISTS_MAX setlists. */
   importAll(lists: Setlist[]): void;
   /** After the setlist's presets were copied into consecutive slots from `target`: each item points at its new slot. */
   arranged(id: string, target: number): void;
@@ -69,6 +70,7 @@ export const useSetlists = create<SetlistState>((set, get) => {
     stage: false,
     setStage: (stage) => set({ stage }),
     create(name, device) {
+      if (get().setlists.length >= LISTS_MAX) return;
       const list: Setlist = { id: newId(), name: name.trim().slice(0, NAME_MAX) || "New setlist", device, items: [] };
       commit({ setlists: [...get().setlists, list], currentId: list.id });
     },
@@ -78,13 +80,14 @@ export const useSetlists = create<SetlistState>((set, get) => {
       const rest = get().setlists.filter((l) => l.id !== id);
       commit({ setlists: rest, currentId: get().currentId === id ? (rest[0]?.id ?? null) : get().currentId });
     },
-    addItem: (id, slot, name) => edit(id, (l) => ({ ...l, items: [...l.items, { id: newId(), slot, name, note: "" }] })),
+    addItem: (id, slot, name) => edit(id, (l) => (l.items.length >= ITEMS_MAX ? l : { ...l, items: [...l.items, { id: newId(), slot, name: name.slice(0, NAME_MAX), note: "" }] })),
     removeItem: (id, itemId) => edit(id, (l) => ({ ...l, items: l.items.filter((i) => i.id !== itemId) })),
     moveItem: (id, from, to) => edit(id, (l) => ({ ...l, items: move(l.items, from, to) })),
     setNote: (id, itemId, note) => editItem(id, itemId, (i) => ({ ...i, note: note.slice(0, NOTE_MAX) })),
     relink: (id, itemId, to) => editItem(id, itemId, (i) => ({ ...i, ...to })),
     arranged: (id, target) => edit(id, (l) => ({ ...l, items: l.items.map((i, n) => ({ ...i, slot: target + n })) })),
     importAll(lists) {
+      if (get().setlists.length + lists.length > LISTS_MAX) throw new Error(`Tone Studio keeps up to ${LISTS_MAX} setlists. Delete some first.`);
       commit({ setlists: [...get().setlists, ...lists], currentId: lists[0]?.id ?? get().currentId });
     },
   };
