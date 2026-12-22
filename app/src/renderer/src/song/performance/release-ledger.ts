@@ -48,12 +48,11 @@ export class ReleaseLedger {
     const key = pulseKey(bytes);
     if (key && bytes[2] === 127) {
       if (late) {
-        this.held.delete(key);
-        this.lost.add(key);
+        // A switch that is already held stays held: only this repeat of its press is dropped, and its release still has to go out.
+        if (!this.held.has(key)) this.lost.add(key);
         return "drop";
       }
-      this.lost.delete(key);
-      this.held.add(key);
+      this.sent(bytes);
       return "send";
     }
     if (key) {
@@ -61,6 +60,15 @@ export class ReleaseLedger {
       if (this.held.delete(key)) return "send";
     }
     return late ? lateAction([...bytes]) : "send";
+  }
+
+  /** Records a message that goes out whatever `judge` would say, such as a chase, so its press counts as held and its release as done. */
+  sent(bytes: readonly number[]): void {
+    const key = pulseKey(bytes);
+    if (!key) return;
+    this.lost.delete(key);
+    if (bytes[2] === 127) this.held.add(key);
+    else this.held.delete(key);
   }
 
   /** Whether a press on this controller went out and has not been released here. */

@@ -561,26 +561,34 @@ export class MidiSchedule {
       this.timecodeEnd,
     );
     const skippedTimecode = this.timecodeMessages(now, timecodeLimit, candidates);
-    const messages: ScheduledMessage[] = [],
-      dropped: ScheduledMessage[] = skippedTimecode ? [skippedTimecode] : [];
-    for (const message of candidates) {
+    const dropped: ScheduledMessage[] = skippedTimecode ? [skippedTimecode] : [];
+    const actions = new Map<ScheduledMessage, "send" | "drop" | "ignore">();
+    const judge = (message: ScheduledMessage) => {
       const action = this.releases.judge(message.bytes, now - message.due);
-      if (action === "send") messages.push(message);
-      else if (action === "drop") dropped.push(message);
-    }
+      actions.set(message, action);
+      if (action === "drop") dropped.push(message);
+    };
+    for (const message of candidates) if (message.due < now) judge(message);
     // Dropped patch or controller changes leave the pedals in the wrong state, so they are replayed as a chase too.
     const lostState = dropped.some((m) => (m.bytes[0] >= 176 && m.bytes[0] < 208) || m.bytes[0] === 240 || m.bytes[0] === 243);
+    const chase: ScheduledMessage[] = [];
     if (this.chasePending || lostState) {
       const chasePosition = this.chasePending ? this.config.position : position;
       const prepared = this.chasePending ? this.prepared : null;
       this.chasePending = false;
-      const sent = new Set([...messages.map((m) => m.bytes.join(",")), ...(prepared?.keys ?? [])]);
+      const going = candidates.filter((m) => m.due >= now || actions.get(m) === "send").map((m) => m.bytes.join(","));
+      const sent = new Set([...going, ...(prepared?.keys ?? [])]);
       // A cue at the chase position sends its own state at that moment, so the chase leaves those channels and controllers out.
-      const chase = computeChaseState(this.cues, chasePosition, this.chaseTriggers, settledAt(this.cues, chasePosition))
-        .filter((m) => !sent.has(m.bytes.join(",")))
-        .map((m) => ({ bytes: m.bytes, due: Math.max(now, this.clockAt(chasePosition) - CHASE_LEAD_MS), label: "Chase state", time: m.time }));
-      messages.unshift(...chase);
+      for (const m of computeChaseState(this.cues, chasePosition, this.chaseTriggers, settledAt(this.cues, chasePosition))) {
+        if (sent.has(m.bytes.join(","))) continue;
+        chase.push({ bytes: m.bytes, due: Math.max(now, this.clockAt(chasePosition) - CHASE_LEAD_MS), label: "Chase state", time: m.time });
+        // The chase can turn on a switch whose own press was dropped, so the release that follows it must go out.
+        this.releases.sent(m.bytes);
+      }
     }
+    // Judged after the chase, which comes before them: a release may follow the press that the chase has just replayed.
+    for (const message of candidates) if (message.due >= now) judge(message);
+    const messages = [...chase, ...candidates.filter((m) => actions.get(m) === "send")];
     const ordered = orderSameTime(messages, this.config.pedalChannel);
     if (messages.length || dropped.length)
       this.emit({ type: "batch", messages: ordered, ...(dropped.length ? { dropped } : {}), timecode: this.timecodeStream() });
