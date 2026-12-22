@@ -397,6 +397,9 @@ export class BandSyncServer {
   }
 
   private accept(socket: WebSocket, address: string): void {
+    // Without a listener an error on a socket would end the app, also while it is being turned away. A broken socket is logged and
+    // dropped; its close follows.
+    socket.on("error", (error) => this.log("socket", error));
     const pending = [...this.peers].filter((peer) => !peer.signedIn).length;
     if (pending >= BAND_SYNC_LIMITS.pending) {
       socket.close(1013, "try again");
@@ -408,8 +411,6 @@ export class BandSyncServer {
       if (!peer.signedIn) socket.close(1008, "sign in first");
     }, BAND_SYNC_LIMITS.signInMs);
     socket.on("message", (data, isBinary) => this.guard(peer, "message", () => this.receive(peer, data.toString(), isBinary)));
-    // Without a listener an error on a socket would end the app. A broken socket is logged and dropped; its close follows.
-    socket.on("error", (error) => this.log("socket", error));
     socket.on("close", () => this.guard(peer, "close", () => this.forget(peer)));
   }
 
