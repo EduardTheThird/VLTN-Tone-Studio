@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -166,6 +166,26 @@ it("keeps the previous PDF when the new one cannot be published", async () => {
   await writeFile(index, original);
   expect(new TextDecoder().decode(await readSaved(root, song.song.id, "chart.pdf"))).toContain("before");
   expect((await store.index()).songs[0].chart?.bytes).toBe(pdf("before").length);
+});
+
+it("keeps the previous annotations, and a library that can be backed up, when new ones cannot be published", async () => {
+  const song = await savedSong();
+  await store.attachChart(song.song.id, pdf());
+  const failPublish = async (text: string) => {
+    const publish = vi.spyOn(store as unknown as { publish(index: unknown): Promise<void> }, "publish").mockRejectedValueOnce(new Error("Disk full"));
+    await expect(store.saveAnnotations(song.song.id, JSON.stringify(annotated(text)))).rejects.toThrow("Disk full");
+    publish.mockRestore();
+  };
+  await failPublish("Never saved");
+  await expect(readSaved(root, song.song.id, "chart-annotations.json")).rejects.toThrow();
+  await store.saveAnnotations(song.song.id, JSON.stringify(annotated("Before")));
+  await failPublish("After");
+  expect(JSON.parse(new TextDecoder().decode(await readSaved(root, song.song.id, "chart-annotations.json")))).toEqual(annotated("Before"));
+  await store.exportBackup(archive);
+  const restored = new SongLibraryStore(join(temp, "restored"));
+  expect(await restored.restoreBackup(archive)).toEqual({ songs: 1, playlists: 0 });
+  const rev = JSON.parse(await readFile(join(root, "library.json"), "utf8")).revisions[song.song.id];
+  expect((await readdir(join(root, rev))).filter((name) => name.endsWith(".tmp"))).toEqual([]);
 });
 
 it("does not keep a PDF on a song that is not in the library", async () => {

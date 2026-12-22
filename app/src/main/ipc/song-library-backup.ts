@@ -1,6 +1,6 @@
 import { PEDAL_SETTINGS_FILE, PEDAL_SETTINGS_MAX_BYTES, parsePedalSettings, type PedalSettingsFile } from "@shared/pedal-settings";
 import { createReadStream, createWriteStream } from "node:fs";
-import { copyFile, link, lstat, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { copyFile, link, lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { Transform } from "node:stream";
@@ -22,6 +22,7 @@ import {
   type SetBackupOptions,
   type StoredLibrary,
 } from "@shared/song-library";
+import { renameRetry } from "./fs-atomic";
 import type { DiskIndex } from "./song-library-store";
 
 const MANIFEST = "backup-manifest.json",
@@ -124,7 +125,7 @@ export async function readPedalSettingsFile(root: string): Promise<{ data: Pedal
 }
 
 /** Errors from a drive or folder that cannot hold hard links (exFAT/FAT, some network shares, a link-count limit). */
-const NO_HARD_LINKS = new Set(["EPERM", "EXDEV", "ENOTSUP", "EMLINK"]);
+const NO_HARD_LINKS = new Set(["EPERM", "EXDEV", "ENOTSUP", "EMLINK", "EISDIR", "ENOSYS"]);
 
 /** Hard-link a file into the export stage, or copy it where the disk does not allow hard links. */
 export async function linkOrCopy(from: string, to: string): Promise<void> {
@@ -226,7 +227,7 @@ export async function exportBackup(root: string, index: DiskIndex, target: strin
       },
       [MANIFEST, INDEX, ...(pedals ? [PEDAL_SETTINGS_FILE] : []), ...[...files.keys()].filter((p) => p !== INDEX && p !== PEDAL_SETTINGS_FILE)],
     );
-    await rename(temp, resolve(target));
+    await renameRetry(temp, resolve(target));
     progress({ phase: "Backup complete", completed: files.size + 1, total: files.size + 1 });
   } finally {
     await rm(temp, { force: true }).catch(() => {});

@@ -56,7 +56,7 @@ import { removeEntry } from "@shared/playlist-sets";
 import { isStringList } from "@shared/library-filter";
 import { remapFrozen } from "@shared/show-freeze";
 import { validateAnnotations } from "@shared/chart-annotations";
-import { syncPath, writeJsonAtomic } from "./fs-atomic";
+import { renameRetry, rmRetry, syncPath, writeJsonAtomic } from "./fs-atomic";
 
 export type DiskIndex = SongLibrary & { revisions: Record<string, string> };
 /**
@@ -130,6 +130,15 @@ function applyMetaPatch(song: LibrarySong, patch: SongMetaPatch, updated: string
 /** Fields a saved song carries that the renderer's save does not send back. A re-save keeps them rather than dropping them. */
 const KEPT_ON_SAVE = ["key", "year", "color", "notes", "folderId", "keywords", "playCount", "lastPlayed", "chart"] as const;
 
+/** Moves a file out of the way so it can be put back. False when there is no such file; any other failure is thrown. */
+const moveAside = (file: string, aside: string): Promise<boolean> =>
+  renameRetry(file, aside).then(
+    () => true,
+    (e: NodeJS.ErrnoException) => {
+      if (e.code === "ENOENT") return false;
+      throw e;
+    },
+  );
 const sha256Hex = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 const CHART_TOO_LARGE = "This PDF is larger than 50 MB. Choose a smaller file, or export the chart to a smaller PDF.";
 
@@ -695,7 +704,7 @@ export class SongLibraryStore {
         for (const song of fresh) {
           const revision = randomUUID(),
             target = join(this.root, revision);
-          await rename(join(stage, backup.revisions[song.id]), target);
+          await renameRetry(join(stage, backup.revisions[song.id]), target);
           moved.push(target);
           revisions[ids.get(song.id)!] = revision;
         }
@@ -859,17 +868,18 @@ export class SongLibraryStore {
         staged = join(dir, `chart-${randomUUID()}.tmp`),
         previous = join(dir, `chart-previous-${randomUUID()}.tmp`);
       await writeFile(staged, bytes);
-      const hadPdf = await rename(join(dir, CHART_FILE), previous).then(
-        () => true,
-        () => false,
-      );
+      let hadPdf = false,
+        placed = false;
       try {
-        await rename(staged, join(dir, CHART_FILE));
+        hadPdf = await moveAside(join(dir, CHART_FILE), previous);
+        await renameRetry(staged, join(dir, CHART_FILE));
+        placed = true;
         index.songs = index.songs.map((s) => (s.id === id ? { ...s, chart } : s));
         await this.publish(index);
       } catch (e) {
-        await rm(join(dir, CHART_FILE), { force: true }).catch(() => {});
-        if (hadPdf) await rename(previous, join(dir, CHART_FILE)).catch(() => {});
+        // An old PDF that could not be moved aside is still in place, and stays there.
+        if (placed) await rmRetry(join(dir, CHART_FILE), { force: true }).catch(() => {});
+        if (hadPdf) await renameRetry(previous, join(dir, CHART_FILE)).catch(() => {});
         throw e;
       } finally {
         await rm(staged, { force: true }).catch(() => {});
@@ -918,14 +928,28 @@ export class SongLibraryStore {
         rev = index.revisions[id];
       if (!song || !validId(rev ?? "")) throw new Error("Saved song not found.");
       if (!song.chart) throw new Error("Attach a PDF chart before annotating it.");
-      const temp = join(this.root, rev, `annotations-${randomUUID()}.tmp`);
-      await writeFile(temp, bytes);
-      await rename(temp, join(this.root, rev, CHART_ANNOTATIONS_FILE)).catch(async (e) => {
-        await rm(temp, { force: true }).catch(() => {});
+      const dir = join(this.root, rev),
+        file = join(dir, CHART_ANNOTATIONS_FILE),
+        staged = join(dir, `annotations-${randomUUID()}.tmp`),
+        previous = join(dir, `annotations-previous-${randomUUID()}.tmp`);
+      // The index holds the file's digest, so a file left behind by a failed publish would make every backup of the library fail.
+      let hadFile = false,
+        placed = false;
+      try {
+        await writeFile(staged, bytes);
+        hadFile = await moveAside(file, previous);
+        await renameRetry(staged, file);
+        placed = true;
+        index.songs = index.songs.map((s) => (s.id === id ? { ...s, chart: { ...s.chart!, annotations: { bytes: bytes.length, sha256: sha256Hex(bytes) } } } : s));
+        await this.publish(index);
+      } catch (e) {
+        if (placed) await rmRetry(file, { force: true }).catch(() => {});
+        if (hadFile) await renameRetry(previous, file).catch(() => {});
         throw e;
-      });
-      index.songs = index.songs.map((s) => (s.id === id ? { ...s, chart: { ...s.chart!, annotations: { bytes: bytes.length, sha256: sha256Hex(bytes) } } } : s));
-      await this.publish(index);
+      } finally {
+        await rm(staged, { force: true }).catch(() => {});
+      }
+      await rm(previous, { force: true }).catch(() => {});
     });
   }
   /** The protocol URLs of a song's PDF and its annotations. Null when the song has no PDF. */
