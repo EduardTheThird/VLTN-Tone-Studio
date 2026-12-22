@@ -108,6 +108,58 @@ describe("unsaved edits and other slots (mock gp5)", () => {
   });
 });
 
+describe("a failed read or write of another slot (mock gp5)", () => {
+  const home = 2;
+  const other = 7;
+  beforeAll(async () => {
+    await store().connect("mock", { mockDevice: "gp5" });
+  }, 30_000);
+  afterAll(async () => {
+    await store().disconnect();
+  });
+  const pedalSlot = async () => (await getDriver()!.readActive(store().names)).slot;
+
+  it("goes back to the active slot when the read fails after the pedal switched", async () => {
+    await store().selectSlot(home);
+    const spy = vi.spyOn(getDriver()!, "readPreset").mockImplementation(async (slot) => {
+      await getDriver()!.select(slot);
+      throw new Error("no answer");
+    });
+    await expect(store().readPreset(other)).rejects.toThrow("no answer");
+    spy.mockRestore();
+    expect(await pedalSlot()).toBe(home);
+    expect(store().slot).toBe(home);
+  });
+
+  it("goes back to the active slot when the check after a write fails, and keeps the edits in the app", async () => {
+    await store().selectSlot(home);
+    store().setVolume(store().preset!.volume === 50 ? 49 : 50);
+    const edited = store().preset!;
+    const spy = vi.spyOn(getDriver()!, "writePreset").mockImplementation(async (slot) => {
+      await getDriver()!.select(slot);
+      throw new Error("read-back differs");
+    });
+    await expect(store().writePreset(other, edited.prst, { discardUnsaved: true })).rejects.toThrow("read-back differs");
+    spy.mockRestore();
+    expect(await pedalSlot()).toBe(home);
+    // Past the debounced re-read that a preset change on the pedal would trigger.
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(store().slot).toBe(home);
+    expect(store().preset!.volume).toBe(edited.volume);
+    expect(store().unsavedChanges).toBeGreaterThan(0);
+  });
+
+  it("does not select anything when a write failed before the pedal switched", async () => {
+    await store().selectSlot(home);
+    const write = vi.spyOn(getDriver()!, "writePreset").mockRejectedValue(new Error("not acknowledged"));
+    const select = vi.spyOn(getDriver()!, "select");
+    await expect(store().writePreset(other, store().preset!.prst)).rejects.toThrow("not acknowledged");
+    expect(select).not.toHaveBeenCalled();
+    write.mockRestore();
+    select.mockRestore();
+  });
+});
+
 describe("busy labels name slots the pedal's way (mock gp200)", () => {
   beforeAll(async () => {
     await store().connect("mock", { mockDevice: "gp200" });
