@@ -47,6 +47,15 @@ describe("frozen shows (spec 219)", () => {
     expect(changeLines(changes)).toEqual(["Insomnia: chart and tempo changed.", "Silence: track mix changed."]);
   });
 
+  it("leaves the player's own notes out of the song settings", () => {
+    const withOptions = (options: string) => [song(A, "Insomnia", { settings: { ...songs[0].settings, ":options": options } })];
+    const frozen = freezeShow([A], withOptions('{"countIn":4}'), undefined, AT);
+    const noted = withOptions('{"countIn":4,"rehearsalRanges":[{"name":"Solo"}],"lyricTimings":{"3":"checked"}}');
+    expect(hasChanges(showChanges(frozen, [A], noted, undefined))).toBe(false);
+    expect(showChanges(frozen, [A], withOptions('{"countIn":2}'), undefined).changed).toEqual([{ title: "Insomnia", parts: ["setup"] }]);
+    expect(hasChanges(showChanges(freezeShow([A], songs, undefined, AT), [A], withOptions('{"rehearsalRanges":[]}'), undefined))).toBe(false);
+  });
+
   it("notices new audio, an entry's own settings and a PDF chart", () => {
     const frozen = freezeShow([A], songs, [null], AT);
     const edited = [song(A, "Insomnia", { audio: [{ ...songs[0].audio[0], sha256: "cd".repeat(32) }], chart: { bytes: 10, sha256: "ef".repeat(32) } })];

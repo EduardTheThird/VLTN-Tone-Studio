@@ -68,7 +68,7 @@ export function SettingsView() {
           <Row label="Show knob values" description="Print each knob's value under its label on the gear, not only while you turn it.">
             <Switch checked={settings.showValues} disabled={!loaded} onCheckedChange={(v) => save({ showValues: v })} aria-label="Show knob values" />
           </Row>
-          <Row label="Back up before every write" description="Before the app saves, renames or writes a slot, it copies what is in that slot now into Replaced presets.">
+          <Row label="Back up before every write" description="Before the app saves, renames or writes one slot, it copies what is in that slot now into Replaced presets. A restore or a change to several slots always backs up first.">
             <Switch checked={settings.backupBeforeWrite} disabled={!loaded} onCheckedChange={(v) => save({ backupBeforeWrite: v })} aria-label="Back up before every write" />
           </Row>
           {/* Pruning runs in the desktop app, where the backups folder is. */}

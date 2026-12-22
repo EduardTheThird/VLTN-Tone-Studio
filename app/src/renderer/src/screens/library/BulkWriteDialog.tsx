@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDownToLineIcon } from "lucide-react";
 import {
   AlertDialog,
@@ -10,13 +10,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { describeError } from "@/components/write/write-helpers";
 import { notifySuccess } from "@/app/notify";
-import { host } from "@/host";
 import { usePedalName, useDevice, useProfile } from "@/state/device";
 import { pedalName, presetDevice } from "@/state/device-model";
 import { profileFor } from "@shared/devices";
@@ -58,18 +55,19 @@ async function blankPreset(): Promise<Uint8Array> {
   return readSlot(empty.slot);
 }
 
-/** AlertDialog for writes that touch several slots (copy, move, swap, clear): read, optional backup, write, verify. */
+/**
+ * AlertDialog for writes that touch several slots (copy, move, swap, clear): read, back up what is replaced, write, verify. The backup is
+ * not a choice here: a slip over several slots cannot be put back by hand, so a slot that cannot be read or saved stops it before any write.
+ */
 export function BulkWriteDialog({ plan, onOpenChange }: { plan: BulkPlan | null; onOpenChange(open: boolean): void }) {
   const names = useDevice((s) => s.names);
   const pedal = usePedalName();
   const { slotLabel, emptyName: pedalEmptyName } = useProfile();
   const connected = useDevice((s) => s.status === "connected");
-  const [backupFirst, setBackupFirst] = useState(true);
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState("");
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const checkboxId = useId();
   // Survive a retry: bodies already read and steps already written are not repeated.
   const read = useRef(new Map<number | "blank", Uint8Array>());
   const written = useRef(0);
@@ -83,14 +81,11 @@ export function BulkWriteDialog({ plan, onOpenChange }: { plan: BulkPlan | null;
     setError(null);
     setRunning(false);
     setProgress(0);
-    void host.app.getSettings().then((s) => setBackupFirst(s.backupBeforeWrite), () => {});
   }, [plan]);
 
   if (!plan) return null;
   const nameOf = (slot: number) => names[slot]?.name ?? emptyName();
   const replaced = plan.steps.filter((s) => !isEmptyName(nameOf(s.slot))).map((s) => s.slot);
-  // In-pedal commands always back up what they replace first; writes follow the "back up first" setting.
-  const doBackup = (backupFirst || plan.native !== undefined) && replaced.length > 0;
 
   const run = async () => {
     setRunning(true);
@@ -111,7 +106,7 @@ export function BulkWriteDialog({ plan, onOpenChange }: { plan: BulkPlan | null;
       const job = await readAndBackUp({
         steps,
         sources: slotsToRead(steps),
-        backUp: doBackup,
+        backUp: true,
         backedUp: backedUp.current,
         pedal,
         read: read.current,
@@ -176,28 +171,11 @@ export function BulkWriteDialog({ plan, onOpenChange }: { plan: BulkPlan | null;
               ))}
               {plan.steps.length > MAX_ROWS && <dd className="col-span-2 text-silkscreen-3">and {plan.steps.length - MAX_ROWS} more</dd>}
             </dl>
-            <div className="flex items-start gap-2.5 text-sm">
-              <Checkbox
-                id={checkboxId}
-                className="mt-0.5"
-                checked={doBackup}
-                disabled={!replaced.length || backedUp.current || plan.native !== undefined}
-                onCheckedChange={(v) => {
-                  setBackupFirst(v === true);
-                  void host.app.setSettings({ backupBeforeWrite: v === true }).catch(() => {});
-                }}
-              />
-              <Label htmlFor={checkboxId} className="flex flex-col items-start gap-0.5 font-normal text-silkscreen">
-                <span>
-                  {replaced.length ? `Back up the ${replaced.length === 1 ? "replaced slot" : `${replaced.length} replaced slots`} first` : "Back up first (not needed, the slots are empty)"}
-                </span>
-                {replaced.length > 0 && (
-                  <span className="text-xs text-silkscreen-3">
-                    {plan.native ? "Always done before the pedal changes slots itself. Saves them to Replaced presets on this computer" : "Saves them to Replaced presets on this computer"}
-                  </span>
-                )}
-              </Label>
-            </div>
+            <p className="text-sm text-pretty text-silkscreen-2">
+              {replaced.length
+                ? `${replaced.length === 1 ? "The replaced preset is" : `The ${replaced.length} replaced presets are`} saved to Replaced presets on this computer first. If that fails, nothing is written.`
+                : "These slots are empty, so there is nothing to back up."}
+            </p>
           </>
         )}
 

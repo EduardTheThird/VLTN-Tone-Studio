@@ -55,6 +55,19 @@ export function fingerprint(text: string): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, "0");
 }
 
+/** Options that are notes for the player and change nothing that sounds or shows on stage. */
+const NOTE_OPTIONS = ["rehearsalRanges", "lyricTimings", "previousChart", "lyricsMade", "lyricsLanguage"];
+
+/** A song's options without its notes, and null when nothing is left. A value that cannot be read counts as it is. */
+function playedOptions(json: string | undefined): unknown {
+  try {
+    const kept = Object.entries(JSON.parse(json || "{}") as object).filter(([name]) => !NOTE_OPTIONS.includes(name));
+    return kept.length ? kept : null;
+  } catch {
+    return json;
+  }
+}
+
 /** The fingerprint of each part of one entry: the saved song and the entry's own settings. */
 export function entryParts(song: FrozenSong, override: EntryOverride | null | undefined): Record<FrozenPart, string> {
   const s = song.settings;
@@ -65,7 +78,7 @@ export function entryParts(song: FrozenSong, override: EntryOverride | null | un
     chart: part([s[""], s[":chart"], song.chart?.sha256, song.chart?.annotations?.sha256]),
     tempo: part(s[":bpm"]),
     lyrics: part(s[":lyrics"]),
-    setup: part(s[":options"]),
+    setup: part(playedOptions(s[":options"])),
     entry: part(override ?? null),
   };
 }

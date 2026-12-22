@@ -1,7 +1,6 @@
 // Preset setlist actions for remote control: next, previous and go to item n of the open setlist. The song performance session runs
 // them while Songs & sets is open; `useSetlistRemote` runs the same bindings on every other screen, where that session is not mounted.
 import { useEffect } from "react";
-import { requestPresetSwitch } from "@/app/preset-switch";
 import { showToast } from "@/app/notify";
 import { useNav } from "@/state/nav";
 import { useDevice } from "@/state/device";
@@ -9,7 +8,8 @@ import { pedalName } from "@/state/device-model";
 import { ACTIONS, actionLabel, type Hint, isActionId, runAction, type ActionHost } from "@/song/performance/actions";
 import { dialogOpen, isTypingTarget, RemoteRouter, type Binding, type Route } from "@/song/performance/bindings";
 import { rememberedPort, useMidiConfiguration } from "@/song/performance/midi-configuration";
-import { indexOfSlot, stepIndex, type Setlist } from "./setlist";
+import { followPedal, goToItem, usePlace } from "./place";
+import { placeOf, stepIndex, type Setlist } from "./setlist";
 import { useSetlists } from "./store";
 import { markShowMoment, recordShowAction } from "@/song/performance/show-log-store";
 
@@ -23,14 +23,14 @@ function playable(): { list: Setlist; at: number } | { hint: string } {
   if (device.device !== list.device) return { hint: `${list.name} is for the ${pedalName(list.device)}, and the ${pedalName(device.device)} is connected.` };
   if (!list.items.length) return { hint: `${list.name} has no presets yet.` };
   if (device.busy) return { hint: "The pedal is busy. Try again in a moment." };
-  return { list, at: indexOfSlot(list.items, device.slot) };
+  return { list, at: placeOf(list.items, device.slot, usePlace.getState().itemId) };
 }
 
 /** Switches to the next (1) or previous (-1) preset of the open setlist. From outside the list, next starts at the top. Wraps around. */
 export function stepPreset(dir: 1 | -1): Hint {
   const state = playable();
   if ("hint" in state) return state.hint;
-  void requestPresetSwitch(state.list.items[stepIndex(state.at, dir, state.list.items.length)].slot);
+  void goToItem(state.list.items[stepIndex(state.at, dir, state.list.items.length)]);
 }
 
 /** Switches to item `n` (from 1) of the open setlist. */
@@ -39,7 +39,7 @@ export function selectPreset(n: number): Hint {
   if ("hint" in state) return state.hint;
   const item = state.list.items[n - 1];
   if (!item) return `${state.list.name} has ${state.list.items.length} presets.`;
-  void requestPresetSwitch(item.slot);
+  void goToItem(item);
 }
 
 /** Whether a binding runs a preset setlist action. */
@@ -74,6 +74,7 @@ export function useSetlistRemote(): void {
   const away = useNav((s) => s.screen !== "song");
   const bindings = useMidiConfiguration((s) => s.bindings);
   const input = useMidiConfiguration((s) => s.input);
+  useEffect(followPedal, []);
   useEffect(() => {
     if (!away) return;
     const ours = bindings.filter(runsAway);
@@ -93,13 +94,25 @@ export function useSetlistRemote(): void {
     if (input?.transport === "system" && ours.some(({ source }) => source === "midi") && typeof navigator.requestMIDIAccess === "function") {
       void navigator.requestMIDIAccess({ sysex: true }).then(
         (access) => {
-          const port = rememberedPort([...access.inputs.values()], input);
-          if (gone || !port) return;
+          if (gone) return;
+          let port: MIDIInput | null = null;
           const handler = (e: MIDIMessageEvent) => {
             if (e.data) run(router.midi(e.data, ours));
           };
-          port.addEventListener("midimessage", handler);
-          stop = () => port.removeEventListener("midimessage", handler);
+          // A footswitch plugged in, or plugged in again, while this screen is open is picked up here.
+          const bind = () => {
+            const found = rememberedPort([...access.inputs.values()], input) ?? null;
+            if (found === port) return;
+            port?.removeEventListener("midimessage", handler);
+            port = found;
+            port?.addEventListener("midimessage", handler);
+          };
+          bind();
+          access.addEventListener("statechange", bind);
+          stop = () => {
+            access.removeEventListener("statechange", bind);
+            port?.removeEventListener("midimessage", handler);
+          };
         },
         () => {},
       );

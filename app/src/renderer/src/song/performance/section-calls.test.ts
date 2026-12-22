@@ -7,6 +7,9 @@ const section = (id: string, name: string, start: number): Section => ({ id, nam
 describe("callKind", () => {
   it("reads the kind of call from the section's name", () => {
     expect(callKind("Verse 2")).toBe("guide-verse");
+    expect(callKind("Verse2")).toBe("guide-verse");
+    expect(callKind("CHORUS1")).toBe("guide-chorus");
+    expect(callKind("Middle8")).toBe("guide-bridge");
     expect(callKind("Pre-chorus")).toBe("guide-pre");
     expect(callKind("Prechorus")).toBe("guide-pre");
     expect(callKind("Final chorus")).toBe("guide-chorus");

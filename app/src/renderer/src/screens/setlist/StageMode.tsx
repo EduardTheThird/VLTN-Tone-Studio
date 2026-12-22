@@ -1,13 +1,13 @@
 import { useEffect } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, SunIcon, XIcon } from "lucide-react";
-import { requestPresetSwitch } from "@/app/preset-switch";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useDevice } from "@/state/device";
 import { useTheme } from "@/state/theme";
 import { useStagePower } from "@/screens/song/use-stage-power";
 import { DEFAULT_DEVICE, pedalName, profileOrDefault } from "@/state/device-model";
-import { drift, indexOfSlot, stepIndex } from "./setlist";
+import { goToItem, usePlace } from "./place";
+import { drift, placeOf, stepIndex } from "./setlist";
 import { useSetlists } from "./store";
 
 /**
@@ -27,14 +27,15 @@ export function StageMode() {
   const busy = useDevice((s) => s.busy !== null);
   const list = lists.find((l) => l.id === currentId && l.device === device);
   const items = list?.items ?? [];
-  const at = indexOfSlot(items, connected ? slot : null);
+  const lastId = usePlace((s) => s.itemId);
+  const at = placeOf(items, connected ? slot : null, lastId);
   const can = connected && !busy && items.length > 0;
   const theme = useTheme((s) => s.theme);
   const powerError = useStagePower(stage && !!list);
 
   const go = (dir: 1 | -1) => {
     const target = items[stepIndex(at, dir, items.length)];
-    if (can && target) void requestPresetSwitch(target.slot);
+    if (can && target) void goToItem(target);
   };
 
   // Leave stage mode when the setlist goes away (deleted, or another pedal model connected).
@@ -113,7 +114,7 @@ export function StageMode() {
           {current ? (
             <>
               <span className="text-2xl font-semibold text-silkscreen-3 tabular-nums">{slotLabel(current.slot)}</span>
-              <h1 className={cn("m-0 max-w-full truncate text-[clamp(56px,12vw,180px)] leading-none font-bold tracking-[-0.03em]", warn && "text-led-warn")}>{current.name}</h1>
+              <h1 className={cn("m-0 max-w-full truncate px-[0.06em] text-[clamp(56px,12vw,180px)] leading-none font-bold tracking-[-0.03em]", warn && "text-led-warn")}>{current.name}</h1>
               {current.note && <p className="m-0 text-3xl text-silkscreen-2">{current.note}</p>}
             </>
           ) : (

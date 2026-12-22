@@ -55,6 +55,16 @@ describe("hardware evidence (spec 245)", () => {
     expect(same.text).not.toContain("not read");
   });
 
+  it("goes by the check on this pedal's firmware when a newer check was on another", () => {
+    const check = (firmware: string, result: "passed" | "failed", date: string): HardwareResult => ({ device: "gp150", firmware, transport: "usb", operation: "writes", result, date, rig: "GP-150", note: "Checked." });
+    const results = [check("1.2.0", "passed", "2026-11-01"), check("1.3.0", "failed", "2026-11-20")];
+    const [line] = evidenceFor({ device: "gp150", firmware: "1.2.0", transport: "usb", only: ["writes"], results });
+    expect(line.level).toBe("observed");
+    expect(line.text).toBe("Passed on one setup (GP-150, firmware 1.2.0, 1 Nov 2026): Checked. Later it failed (GP-150, firmware 1.3.0, 20 Nov 2026): Checked.");
+    const [newer] = evidenceFor({ device: "gp150", firmware: "1.3.0", transport: "usb", only: ["writes"], results });
+    expect(newer.level).toBe("failed");
+  });
+
   it("shows failures, documented commands and policy apart from passes", () => {
     const bt = evidenceFor({ device: "gp180", firmware: "1.1.1", transport: "bluetooth" });
     expect(level(bt, "backup")).toBe("unavailable");

@@ -10,7 +10,8 @@ import type { Section } from "./sections";
 
 /** The kind of call a section takes from its name, or null when the name says nothing the calls cover. */
 export function callKind(name: string): GuideSlot | null {
-  const text = name.toLocaleLowerCase();
+  // "Verse2" is a verse: a number written against the word is set apart first.
+  const text = name.toLocaleLowerCase().replace(/(\p{L})(\d)/gu, "$1 $2");
   if (/\bpre[- ]?chorus\b/.test(text)) return "guide-pre";
   if (/\b(chorus|refrain|hook)\b/.test(text)) return "guide-chorus";
   if (/\bverse\b/.test(text)) return "guide-verse";
