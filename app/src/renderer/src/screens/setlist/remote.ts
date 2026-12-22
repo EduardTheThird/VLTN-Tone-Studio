@@ -8,7 +8,7 @@ import { pedalName } from "@/state/device-model";
 import { ACTIONS, actionLabel, type Hint, isActionId, runAction, type ActionHost } from "@/song/performance/actions";
 import { dialogOpen, isTypingTarget, RemoteRouter, type Binding, type Route } from "@/song/performance/bindings";
 import { rememberedPort, useMidiConfiguration } from "@/song/performance/midi-configuration";
-import { goToItem, usePlace } from "./place";
+import { followPedal, goToItem, usePlace } from "./place";
 import { placeOf, stepIndex, type Setlist } from "./setlist";
 import { useSetlists } from "./store";
 import { markShowMoment, recordShowAction } from "@/song/performance/show-log-store";
@@ -74,6 +74,7 @@ export function useSetlistRemote(): void {
   const away = useNav((s) => s.screen !== "song");
   const bindings = useMidiConfiguration((s) => s.bindings);
   const input = useMidiConfiguration((s) => s.input);
+  useEffect(followPedal, []);
   useEffect(() => {
     if (!away) return;
     const ours = bindings.filter(runsAway);

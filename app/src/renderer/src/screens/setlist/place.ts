@@ -16,11 +16,16 @@ export async function goToItem(item: SetlistItem): Promise<void> {
   if (useDevice.getState().slot === item.slot) usePlace.setState({ itemId: item.id });
 }
 
-/** When the pedal changes preset, by its own footswitch for one, the place moves on to the next item that uses that slot. */
-useDevice.subscribe(({ slot }, before) => {
-  if (slot === before.slot || slot === null) return;
-  const { setlists, currentId } = useSetlists.getState();
-  const items = setlists.find(({ id }) => id === currentId)?.items ?? [];
-  const at = placeOf(items, slot, usePlace.getState().itemId);
-  if (at >= 0) usePlace.setState({ itemId: items[at].id });
-});
+/**
+ * When the pedal changes preset, by its own footswitch for one, the place moves on to the next item that uses that slot. Runs for as long
+ * as the app does (see useSetlistRemote). Returns a function that stops it.
+ */
+export function followPedal(): () => void {
+  return useDevice.subscribe(({ slot }, before) => {
+    if (slot === before.slot || slot === null) return;
+    const { setlists, currentId } = useSetlists.getState();
+    const items = setlists.find(({ id }) => id === currentId)?.items ?? [];
+    const at = placeOf(items, slot, usePlace.getState().itemId);
+    if (at >= 0) usePlace.setState({ itemId: items[at].id });
+  });
+}

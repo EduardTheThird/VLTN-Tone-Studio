@@ -114,7 +114,7 @@ export function StageMode() {
           {current ? (
             <>
               <span className="text-2xl font-semibold text-silkscreen-3 tabular-nums">{slotLabel(current.slot)}</span>
-              <h1 className={cn("m-0 max-w-full truncate text-[clamp(56px,12vw,180px)] leading-none font-bold tracking-[-0.03em]", warn && "text-led-warn")}>{current.name}</h1>
+              <h1 className={cn("m-0 max-w-full truncate px-[0.06em] text-[clamp(56px,12vw,180px)] leading-none font-bold tracking-[-0.03em]", warn && "text-led-warn")}>{current.name}</h1>
               {current.note && <p className="m-0 text-3xl text-silkscreen-2">{current.note}</p>}
             </>
           ) : (

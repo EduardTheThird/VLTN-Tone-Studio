@@ -6,7 +6,7 @@ import { useNav } from "@/state/nav";
 import { useMidiConfiguration } from "@/song/performance/midi-configuration";
 import type { Binding } from "@/song/performance/bindings";
 import { selectPreset, stepPreset, useSetlistRemote } from "./remote";
-import { usePlace } from "./place";
+import { followPedal, usePlace } from "./place";
 import { useSetlists } from "./store";
 import { resetShowLogForTests, showLogData } from "@/song/performance/show-log-store";
 
@@ -73,9 +73,11 @@ it("steps past a preset the set uses more than once, also twice in a row", async
 
 it("follows the pedal's own footswitch to the next use of a preset", () => {
   useSetlists.setState({ setlists: [{ ...gig, items: [4, 9, 4, 2].map((slot, i) => ({ id: `i${i}`, slot, name: "Preset", note: "" })) }] });
+  const stop = followPedal();
   pedal({ slot: 4 });
   pedal({ slot: 9 });
   pedal({ slot: 4 });
+  stop();
   expect(usePlace.getState().itemId).toBe("i2");
   stepPreset(1);
   expect(switched).toEqual([2]);
