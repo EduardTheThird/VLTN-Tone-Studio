@@ -538,3 +538,13 @@ describe("bench results in the show check (spec 222)", () => {
     expect(report.notes.join(" ")).toContain("RC-10R: Bench test on 16 Dec 2026, USB MIDI");
   });
 });
+
+it("says which songs need a named output this computer lacks or has switched off", () => {
+  const song = { ...saved.song!, settings: { ":bpm": "120", "": "[00:01] {midi:>lights pc 1 2}" } };
+  const check = (destinations: NonNullable<Parameters<typeof playlistPreflight>[2]["destinations"]>) =>
+    playlistPreflight(["one"], [{ ...saved, song }], { ...config, destinations })[0].warnings.join(" ");
+  const lights = { role: "lights", label: "Lights", port: { id: "p", name: "UM-ONE", transport: "system" as const }, clock: false, send: true };
+  expect(check([])).toContain("1 cue goes to >lights, and no MIDI output has that name here");
+  expect(check([{ ...lights, send: false }])).toContain("sending to Lights is off");
+  expect(check([lights])).not.toContain("lights");
+});

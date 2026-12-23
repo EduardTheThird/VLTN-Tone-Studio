@@ -2,17 +2,17 @@ import { rigTempoLoadKey } from "./rig-tempo";
 import { readCueDelay } from "@/song/audio/loopback-delay";
 import { useOutputSettings } from "@/song/audio/output-settings";
 import { CLOCK_PPQN } from "./beat-clock";
-import { StemPlayer } from "@/song/stems/player";
 import { useSongLibrary } from "@/song/library";
 import { setStageBusy } from "@/state/stage-activity";
 import { startPlaybackClock } from "@/song/performance/playback-clock";
-import { midiNow, prepareMidiScheduler, startMidiScheduler } from "@/song/performance/midi-scheduler-client";
+import { prepareMidiScheduler, startMidiScheduler } from "@/song/performance/midi-scheduler-client";
 import { hasPedalRhythm, rhythmMemory, rhythmMemoryKey } from "./rhythm-runtime";
 import { BLUETOOTH_LOOKAHEAD, SYSTEM_LOOKAHEAD } from "@/song/performance/midi-scheduler";
 import { timecodeOffsetFrames } from "@/song/performance/timecode";
 import { useMidiDiagnostics } from "@/song/performance/midi-diagnostics";
 import { rememberedPort } from "@/song/performance/midi-configuration";
 import {
+  checkpointOf,
   CHASE_SKIP_SECONDS,
   BLUETOOTH_PORT_ID,
   chaseTriggers,
@@ -62,6 +62,7 @@ export class SessionEffects {
       this.bluetoothLostEffect(),
       this.armingFollowsOutputEffect(),
       this.remoteInputEffect(),
+      ...this.core.destinations.effects(),
     ];
   }
 
@@ -506,9 +507,4 @@ export class SessionEffects {
       fault(e instanceof Error ? e.message : String(e));
     }
   }
-}
-
-/** The player's matched (position, clock time) pair, or the position against the clock now for a player that cannot give one. */
-function checkpointOf(player: Pick<StemPlayer, "position"> & Partial<Pick<StemPlayer, "checkpoint">>): { position: number; at: number } {
-  return player.checkpoint ? player.checkpoint() : { position: player.position, at: midiNow() };
 }

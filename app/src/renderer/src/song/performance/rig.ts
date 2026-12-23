@@ -1,4 +1,5 @@
 import { lrcTime, midiCommand, parseChart, expandSectionCues, type Cue } from "./chart";
+import { splitCues } from "./midi-destinations";
 import { managedChartBlock, replaceManagedChart } from "./managed-chart";
 import type { MidiMacro } from "./midi-macros";
 import { actionCommands, DEFAULT_PEDAL_CHANNELS, PEDAL_PROFILES, type MidiAction, type PedalProfile } from "./pedal-profiles";
@@ -227,7 +228,7 @@ export function importRigCues(rig: SongRig, chart: string, library: RigLibrary, 
   let imported = 0;
   let updated = rig;
   const banks = new Map<number, number>();
-  const ordered = expandSectionCues(parseChart(handChart, macros), sections).slice().sort((a, b) => Number(b.trigger === "load") - Number(a.trigger === "load") || a.time - b.time);
+  const ordered = expandSectionCues(splitCues(parseChart(handChart, macros)).main, sections).slice().sort((a, b) => Number(b.trigger === "load") - Number(a.trigger === "load") || a.time - b.time);
   for (const cue of ordered) {
     if (cue.trigger && cue.trigger !== "load") continue;
     for (let i = 0; i < cue.messages.length; i++) {

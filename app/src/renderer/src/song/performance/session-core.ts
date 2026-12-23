@@ -13,6 +13,8 @@ import type { TimecodeSetting } from "@/song/performance/timecode";
 import type { Section, SectionLive } from "@/song/performance/sections";
 import type { PortChoice } from "@/song/performance/midi-configuration";
 import type { BleMidiConnection } from "@/bluetooth/connection";
+import { midiNow } from "@/song/performance/midi-scheduler-client";
+import type { DestinationView } from "./session-destinations";
 import type { ActionHost, ViewHost } from "./actions";
 import type { Binding } from "./bindings";
 import type { PerformanceSession } from "./session";
@@ -106,6 +108,10 @@ export interface SessionState {
   playlistPlaying: boolean;
   busy: boolean;
   cues: Cue[];
+  /** The song's cues for the named outputs besides the main one (spec 229). The main output never sees them. */
+  routedCues: Cue[];
+  /** How each named output stands, in the order of the MIDI setup. */
+  destinations: DestinationView[];
   parseError: string;
   bpm: number;
   /** Quarter-note tempo resolved by the managed rhythm plan. Null uses the ordinary song tempo. */
@@ -158,7 +164,7 @@ export type SessionInputs = Pick<
   SessionState,
   "bluetooth" | "tempoOnStart" | "tempoChannel" | "savedOutput" | "savedInput" | "queued" | "playlistPlaying" | "busy" | "cues" | "parseError" | "bpm"
 > &
-  Partial<Pick<SessionState, "timing" | "sections" | "bindings" | "timecode" | "rhythmTempo" | "preparationSettings" | "clockGrid">>;
+  Partial<Pick<SessionState, "routedCues" | "timing" | "sections" | "bindings" | "timecode" | "rhythmTempo" | "preparationSettings" | "clockGrid">>;
 
 /** The actions the session carries out itself: transport, songs, sections and arming. The screen supplies the rest (see `setView`). */
 export type SessionHost = Omit<ActionHost, keyof ViewHost>;
@@ -254,8 +260,14 @@ export type SessionCore = Pick<
   | "armRemembered"
   | "rearmAfterReconnect"
   | "songUnderWay"
+  | "cuesHeld"
   | "loadSent"
   | "loadState"
+  | "destinations"
+  | "midiPlan"
+  | "starts"
+  | "startedFrom"
+  | "playCommands"
   | "chaseSkipAt"
   | "armed"
   | "autoplayPending"
@@ -363,3 +375,8 @@ export type SessionCore = Pick<
   | "view"
   | "wirePlayer"
 >;
+
+/** The player's matched (position, clock time) pair, or the position against the clock now for a player that cannot give one. */
+export function checkpointOf(player: Pick<StemPlayer, "position"> & Partial<Pick<StemPlayer, "checkpoint">>): { position: number; at: number } {
+  return player.checkpoint ? player.checkpoint() : { position: player.position, at: midiNow() };
+}

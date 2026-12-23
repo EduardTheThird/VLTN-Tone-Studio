@@ -161,6 +161,24 @@ After a replay, the Workbench's **Export result for the app** saves a small `rc1
 - Looper, tap tempo and trigger controllers are not replayed. Add `{chase}` or `{nochase}` to change that for one cue.
 - **MIDI preflight & timing** warns about cues past the audio, conflicts and missing note-offs. Warnings never block a cue.
 
+### More MIDI outputs
+
+Lights, a looper or a second board can sit on a USB port of its own while the pedal stays on the main output, which may be Bluetooth.
+
+1. Select **Enable USB / system MIDI**, then open **More MIDI outputs** in the MIDI view.
+2. Type a name, such as Lights, and select **Add output**. You can have three.
+3. Choose its port. Each output needs one of its own, and the main output's can't be shared.
+4. Switch on **Send to Lights**. It is remembered across songs and restarts, apart from **Send cues**.
+5. In **Song MIDI cues**, set **Goes to** to the output, or write its name before the command: `{midi:>lights pc 1 5}`. The [MIDI pedal guide](MIDI-PEDALS.md#cues-for-another-output) has the forms.
+
+- An output that is missing, off or unplugged holds its own cues. They never go to another output, and the others play on. The **MIDI check** and **Check playlist** say which songs need it.
+- One that comes back during a song says **Check the device, then send to it again**. Sending again brings it to the state the song has at that place.
+- Pause, seek, sleep and the end of a song clean up each output like the main one. **Panic / stop MIDI** and **Disarm** turn them all off. After a sleep, **Send cues** turns on again the ones you had on.
+- **MIDI clock** on a named output is sent only while the app clock and timecode are off for the main one, so two devices never follow two clocks from one song. Its tempo is the song's.
+- **Before song preparation**, song tempo, timecode, the RC-10R's drums and the count-in belong to the main output. A named output gets its opening state as the song starts.
+
+This has been tested with simulated outputs only. Try your own devices together before a show.
+
 ### Before song preparation
 
 Some pedals need time to load a preset before the music starts.

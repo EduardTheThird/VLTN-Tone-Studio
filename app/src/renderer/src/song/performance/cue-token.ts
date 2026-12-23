@@ -1,6 +1,7 @@
 import { MIDI_TRIGGER_PATTERN, preparationWaitMs } from "./preparation-wait";
 import { sectionTokenText, type Cue } from "./chart";
 import { expandCommand, type MidiMacro } from "./midi-macros";
+import { splitDestination } from "./midi-destinations";
 
 const TRIGGER_TOKEN = new RegExp(String.raw`^\{midi@(${MIDI_TRIGGER_PATTERN}):([^}]*)\}$`);
 const SECTION_TOKEN = /^\{midi@section\s+(?:"([^"}]*)"|([^":}]*?))\s*:([^}]*)\}$/;
@@ -29,16 +30,16 @@ export function cueTokenFor(cue: Cue, command: string, macros: readonly MidiMacr
     const section = SECTION_TEXT.exec(text),
       name = (section?.[1] ?? section?.[2] ?? "").trim();
     if (!section || !name) throw new Error('A section cue is written @section Chorus: pc 1 5, or @section "Chorus 2": pc 1 5 for one section.');
-    expandCommand(section[3], macros);
+    expandCommand(splitDestination(section[3]).command, macros);
     return `{midi@section ${section[1] !== undefined ? `"${name}"` : name}: ${section[3].trim()}}`;
   }
   if (cue.trigger) {
     if (!trigger) throw new Error("A trigger cue is written @load, @prepare, @play, @stop or @end, then the command.");
     preparationWaitMs(trigger[1]);
-    expandCommand(trigger[2], macros);
+    expandCommand(splitDestination(trigger[2]).command, macros);
     return `{midi@${trigger[1]}:${trigger[2]}}`;
   }
   if (!text || text.startsWith("@")) throw new Error("Write the command, such as pc 1 5.");
-  expandCommand(text, macros);
+  expandCommand(splitDestination(text).command, macros);
   return `{midi:${text}}`;
 }

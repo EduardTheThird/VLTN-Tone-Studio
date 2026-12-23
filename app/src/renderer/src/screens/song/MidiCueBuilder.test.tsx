@@ -3,6 +3,7 @@ import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MidiCueBuilder } from "./MidiCueBuilder";
+import { useMidiConfiguration } from "@/song/performance/midi-configuration";
 import { parseChart, removeCueToken, replaceCueToken } from "@/song/performance/chart";
 import { setClockPosition } from "@/song/performance/playback-clock";
 afterEach(() => {
@@ -210,4 +211,38 @@ it("stores one Wait after on the whole bank/preset group and preserves it when R
   fireEvent.change(screen.getByLabelText("New preparation command wait after"), { target: { value: "0.2" } });
   fireEvent.click(screen.getByText("Add MIDI cue"));
   expect(chartText()).toContain("{midi@prepare wait=0.2:pc 1 0}");
+});
+
+it("writes a cue for the output chosen under Goes to, tests it there, and lists where each cue goes", () => {
+  useMidiConfiguration.setState({ destinations: [{ role: "lights", label: "Lights", port: null, clock: false, send: true }] });
+  try {
+    const add = vi.fn(),
+      test = vi.fn();
+    render(
+      <MidiCueBuilder
+        cues={parseChart("[00:10] {midi:>lights pc 1 5}\n[00:12] {midi:>looper pc 1 6}")}
+        onAdd={add}
+        onRemove={() => null}
+        onReplace={() => false}
+        onTest={test}
+        canTest={false}
+        sending={["lights"]}
+      />,
+    );
+    expect(screen.getByText("To Lights")).toBeTruthy();
+    expect(screen.getByText("To >looper (no output here)")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Cue output"), { target: { value: "lights" } });
+    fireEvent.change(screen.getByLabelText("Cue command number"), { target: { value: "7" } });
+    fireEvent.click(screen.getByText("Add MIDI cue"));
+    expect(add).toHaveBeenLastCalledWith(expect.stringMatching(/^\[00:00\.?0*\] \{midi:>lights pc 1 7\}$/));
+    fireEvent.click(screen.getByText("Send MIDI now"));
+    expect(test).toHaveBeenLastCalledWith([192, 7], "lights");
+    add.mockClear();
+    fireEvent.change(screen.getByLabelText("Cue when"), { target: { value: "prepare" } });
+    fireEvent.click(screen.getByText("Add MIDI cue"));
+    expect(add).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("Before song commands go to the main output");
+  } finally {
+    useMidiConfiguration.setState({ destinations: [] });
+  }
 });

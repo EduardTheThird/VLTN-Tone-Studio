@@ -27,6 +27,7 @@ import { MidiHealth } from "./MidiHealth";
 import { TimecodeSettings } from "./TimecodeSettings";
 import { HelpNote } from "@/components/ui/help-note";
 import { ControlSetups } from "./ControlSetups";
+import { MoreMidiOutputs } from "./MoreMidiOutputs";
 import { MidiDeviceCheck } from "./MidiDeviceCheck";
 import { MidiCuePreview, type CueSheetSong } from "./MidiCuePreview";
 import { ShowReport } from "./ShowReport";
@@ -59,6 +60,7 @@ export function SessionMidiHealth({
 }) {
   const armed = useSession(session, selectArmed);
   const cues = useSession(session, (s) => s.cues);
+  const routed = useSession(session, (s) => s.routedCues);
   const parseError = useSession(session, (s) => s.parseError);
   const sections = useSession(session, (s) => s.sections);
   const player = useSession(session, (s) => s.player);
@@ -113,6 +115,7 @@ export function SessionMidiHealth({
         myRig={<MyRig session={session} />}
         rigChannelWarnings={rigWarnings}
         cues={cues}
+        routed={routed}
         sections={sections}
         duration={player?.length ?? 0}
         range={range}
@@ -181,6 +184,9 @@ export function PerformanceMidiSetup({
   const inputId = useSession(session, (s) => s.inputId);
   const midiStatus = useSession(session, (s) => s.midiStatus);
   const cues = useSession(session, (s) => s.cues);
+  const routed = useSession(session, (s) => s.routedCues);
+  const views = useSession(session, (s) => s.destinations);
+  const sending = useMemo(() => views.filter((view) => view.state === "on").map((view) => view.role), [views]);
   const sections = useSession(session, (s) => s.sections);
   const parseError = useSession(session, (s) => s.parseError);
   const output = useSession(session, selectOutput);
@@ -388,6 +394,7 @@ export function PerformanceMidiSetup({
           ? `${portId === "bluetooth-midi" ? "Bluetooth" : "System MIDI"} output: ${output.name} · ${armed ? "Song cues enabled" : "Song cues off"}`
           : "Connect Bluetooth MIDI or enable USB / system MIDI, then select an output."}
       </p>
+      <MoreMidiOutputs session={session} />
       <ControlSetups session={session} />
       <MidiDeviceCheck session={session} />
       <HelpNote>
@@ -405,8 +412,9 @@ export function PerformanceMidiSetup({
       <MidiFileField file={midiFile} onChange={onMidiFile} />
       {midiConfig.showCommands && (
         <MidiCueBuilder
-          cues={cues}
+          cues={routed.length ? [...cues, ...routed].sort((a, b) => a.time - b.time) : cues}
           sections={sections}
+          sending={sending}
           canTest={output?.state === "connected" && armed}
           onAdd={(line) => onSaveChart([chart.trimEnd(), line].filter(Boolean).join("\n"))}
           locked={armed && (playing || starting)}
@@ -452,7 +460,12 @@ export function PerformanceMidiSetup({
             onSaveChart(next);
             return true;
           }}
-          onTest={(bytes) => {
+          onTest={(bytes, role) => {
+            if (role) {
+              session.destinations.sendNow(role, bytes);
+              session.setMidiStatus(`MIDI command queued for ${role}. Check whether the device responds.`);
+              return;
+            }
             if (!armed || output?.state !== "connected") return;
             session.sendPerformance(bytes);
             session.setMidiStatus(`MIDI command queued for ${output.name}. Check whether the downstream pedal responds.`);

@@ -12,8 +12,8 @@ const cue = (time: number, messages: number[][], extra: Partial<Cue> = {}) => ({
 const start = cue(0, [[0xb1, 80, 127]], { managed: "rhythm", label: "RC-10R: Start" });
 const patch = cue(4, [[0xc0, 5]], { label: "Verse patch" });
 
-function show(sent: Cue[], all: Cue[]) {
-  const store = createStore(() => ({ cues: sent, sections: [], bpm: 120, clock: false, clockGrid: null, parseError: "" }));
+function show(sent: Cue[], all: Cue[], routed: Cue[] = []) {
+  const store = createStore(() => ({ cues: sent, routedCues: routed, sections: [], bpm: 120, clock: false, clockGrid: null, parseError: "" }));
   render(<MidiCuePreview session={{ store } as unknown as PerformanceSession} song={{ title: "Opening", beatsPerBar: 4, firstBeatSec: 0, pedals: [], cues: all }} />);
   const details = screen.getByText("Preview MIDI cues").closest("details")!;
   details.open = true;
@@ -46,4 +46,10 @@ it("adds no note when the pedal plays", () => {
   show([start, patch], [start, patch]);
   expect(screen.getByText("RC-10R: Start")).toBeTruthy();
   expect(screen.queryByText(/this list leaves them out/)).toBeNull();
+});
+
+it("lists cues for a named output with where they go, and leaves them out of the bench sheet", () => {
+  show([patch], [patch], [cue(2, [[0xc0, 7]], { label: "Blue wash", role: "lights" })]);
+  expect(screen.getByText("Blue wash").closest("tr")!.textContent).toContain("Chart, to >lights");
+  expect(exported()).toEqual([[0xc0, 5]]);
 });

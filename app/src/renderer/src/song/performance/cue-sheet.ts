@@ -26,7 +26,7 @@ export function previewCueRows(cues: readonly Cue[], sections: readonly { name: 
   return events.flatMap((cue) => cue.messages.map((bytes) => ({
     when: cue.trigger && cue.trigger !== "section" ? TRIGGER_LABELS[cue.trigger] : `${cue.time.toFixed(3)} s`,
     title: cue.label || cue.text,
-    source: cue.fromFile ? "MIDI file" : "Chart",
+    source: `${cue.fromFile ? "MIDI file" : "Chart"}${cue.role ? `, to >${cue.role}` : ""}`,
     bytes: hexBytes(bytes),
     status: !cue.trigger && (cue.time < start || (end !== undefined && cue.time > end)) ? "Outside trim" : "",
   })));

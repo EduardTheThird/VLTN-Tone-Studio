@@ -37,6 +37,19 @@ export function loadStateCues(cues: readonly Cue[], triggers: ReadonlySet<string
   });
 }
 
+/**
+ * The state the song's On load commands set, as cues before its start for the chase, and the messages of it that still stand on the pedals,
+ * which a start leaves out.
+ */
+export function loadState(cues: readonly Cue[], triggers: ReadonlySet<string>, sent: SentState): { cues: Cue[]; standing: number[][] } {
+  const load = loadStateCues(cues, triggers);
+  const messages = load.flatMap((cue) => cue.messages);
+  // A channel's bank and program are one recall, so it goes out whole or not at all.
+  const isPreset = (bytes: number[]) => (bytes[0] & 240) === 0xc0 || bytes[1] === 0 || bytes[1] === 32;
+  const recalled = new Set(messages.filter((bytes) => isPreset(bytes) && sent.replaced(bytes)).map((bytes) => bytes[0] & 15));
+  return { cues: load, standing: messages.filter((bytes) => (isPreset(bytes) ? !recalled.has(bytes[0] & 15) : !sent.replaced(bytes))) };
+}
+
 /** A 127 followed by a 0 within this many seconds is a switch pressed and let go, not an effect that stays on. */
 const PULSE_SECONDS = 2;
 
@@ -59,6 +72,13 @@ export function switchControllers(cues: readonly Cue[]): ReadonlySet<string> {
   }
   return switches;
 }
+
+/** The messages that end the notes on these channels. CC64 is sustain on synths. */
+export const noteCleanup = (channels: Iterable<number>): number[][] =>
+  [...channels].flatMap((ch) => [
+    [176 + ch, 64, 0],
+    [176 + ch, 123, 0],
+  ]);
 
 /** What this session last sent for each program and controller, so state that still stands is not sent again. */
 export class SentState {

@@ -4,9 +4,8 @@ import { midiNow, type SchedulerDegraded } from "@/song/performance/midi-schedul
 import { configuredPedals, usePedalLibrary } from "@/song/performance/pedal-library";
 import { canStartRhythm, hasPedalRhythm } from "./rhythm-runtime";
 import { TriggerPulses } from "./trigger-pulse";
-import { loadStateCues, SentState, switchControllers } from "./load-state";
+import { loadState, noteCleanup, SentState, switchControllers } from "./load-state";
 import { chaseTriggerSet } from "./midi-chase";
-import { isPresetMessage } from "./start-preparation";
 import { orderForPedal } from "@/song/performance/midi-pedal-order";
 import type { Section } from "@/song/performance/sections";
 import { useMidiDiagnostics } from "@/song/performance/midi-diagnostics";
@@ -83,16 +82,9 @@ export class SessionOutput {
     }
   }
 
-  /**
-   * The state the song's On load commands set, as cues before its start for the chase, and the messages of it that still stand on the pedals,
-   * which a start leaves out (see load-state.ts).
-   */
-  loadState(s: Pick<SessionState, "cues">): { cues: Cue[]; standing: number[][] } {
-    const cues = loadStateCues(s.cues, chaseTriggerSet(chaseTriggers()));
-    const messages = cues.flatMap((cue) => cue.messages);
-    // A channel's bank and program are one recall, so it goes out whole or not at all.
-    const recalled = new Set(messages.filter((bytes) => isPresetMessage(bytes) && this.sentState.replaced(bytes)).map((bytes) => bytes[0] & 15));
-    return { cues, standing: messages.filter((bytes) => (isPresetMessage(bytes) ? !recalled.has(bytes[0] & 15) : !this.sentState.replaced(bytes))) };
+  /** What the song's On load commands set, for the chase, and what of it still stands on the pedals (see load-state.ts). */
+  loadState(s: Pick<SessionState, "cues">) {
+    return loadState(s.cues, chaseTriggerSet(chaseTriggers()), this.sentState);
   }
 
   /** The messages of the song's triggers of one kind, in chart order. */
@@ -109,6 +101,8 @@ export class SessionOutput {
    * these messages are held and sent by `flush`, once the effects are done.
    */
   sendTriggers(kind: MidiTrigger, cues: Cue[] = this.core.state.cues): void {
+    const hold = (kind === "stop" || kind === "end") && (this.core.batchDepth > 0 || this.core.flushing);
+    if (cues === this.core.state.cues && kind !== "load") this.core.destinations.sendTriggers(kind, hold);
     if (!this.core.armed) return;
     try {
       const messages = orderForPedal(
@@ -116,7 +110,7 @@ export class SessionOutput {
         this.core.state.tempoChannel,
         (bytes) => bytes,
       );
-      if ((kind === "stop" || kind === "end") && (this.core.batchDepth > 0 || this.core.flushing)) {
+      if (hold) {
         for (const bytes of messages) this.heldTriggers.push({ bytes, kind });
         return;
       }
@@ -128,6 +122,7 @@ export class SessionOutput {
 
   /** Sends the stop and end messages held by `sendTriggers`, in the order they were queued. */
   sendHeldTriggers(): void {
+    this.core.destinations.sendHeld();
     while (this.heldTriggers.length) {
       const { bytes, kind } = this.heldTriggers.shift()!;
       try {
@@ -171,6 +166,7 @@ export class SessionOutput {
     // The performer's own choice settles a reconnect notice, and turning cues on sends the song's load triggers again (spec 215).
     if (this.core.state.reconnected) this.core.set({ reconnected: null });
     if (on) this.core.loadSent = null;
+    if (on) this.core.destinations.resume();
     // Send cues brings the pedals up to date, so an earlier "Send from the next cue" no longer holds.
     this.core.chaseSkipAt = null;
     // The pedal still hears us, so its drums get their Stop before the cues go off. A lost cable can't do that (see pedal-drums-check.ts).
@@ -184,6 +180,7 @@ export class SessionOutput {
   /** The explicit stop: disarms and turns the remembered preference off. */
   disarm = () => {
     if (hasPedalRhythm(this.core.state.cues)) this.core.pause();
+    this.core.destinations.disarm();
     this.sendCues(false);
   };
 
@@ -276,10 +273,7 @@ export class SessionOutput {
         ...held.filter((bytes) => !this.isRc10rTrigger(bytes)).map((bytes) => ({ bytes, label: "Switch release" })),
         // CC64 is sustain on synths but looper Stop on the GP-150 / GP-180. Release only
         // channels where this session actually queued note messages.
-        ...[...this.noteChannels].flatMap((ch) => [
-          { bytes: [176 + ch, 64, 0], label: "Note cleanup" },
-          { bytes: [176 + ch, 123, 0], label: "Note cleanup" },
-        ]),
+        ...noteCleanup(this.noteChannels).map((bytes) => ({ bytes, label: "Note cleanup" })),
       ];
       if (!armed || output.state !== "connected") {
         // A second stop has nothing new to add: the first one already noted what was left on.
@@ -419,7 +413,7 @@ export class SessionOutput {
         : "USB / system MIDI is enabled, but no outputs are available. Connect the pedal and close other MIDI apps, then try again.";
       if (wasArmed && remembered) midiStatus = RECONNECTED_STATUS;
       else if (this.core.state.slept?.cuesWereOn && remembered) midiStatus = SLEPT_STATUS;
-      else if (wasArmed) useMidiDiagnostics.getState().fault("System MIDI output disconnected. Cues disarmed.");
+      else if (wasArmed && portId !== BLUETOOTH_PORT_ID) useMidiDiagnostics.getState().fault("System MIDI output disconnected. Cues disarmed.");
       this.core.batch(() => {
         this.core.set({ access: next, midiStatus });
         const device = next.outputs.get(portId)?.name || portId;

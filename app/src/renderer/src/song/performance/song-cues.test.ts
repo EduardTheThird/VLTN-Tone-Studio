@@ -58,7 +58,7 @@ describe("songCues", () => {
   });
   it("reports a malformed macro in the chart, and blocks the cues", () => {
     const result = songCues("[00:01] {midi:$NOPE}", macros, null);
-    expect(result).toEqual({ cues: [], error: expect.stringMatching(/Unknown macro \$NOPE/), part: "chart" });
+    expect(result).toEqual({ cues: [], routed: [], error: expect.stringMatching(/Unknown macro \$NOPE/), part: "chart" });
   });
   it("reports a MIDI file that cannot be read, named by the file", () => {
     const bad = { name: "broken.mid", data: btoa("not a midi file") };

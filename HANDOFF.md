@@ -2,13 +2,14 @@
 
 Where the fork stands, for the next person or coding agent. Read [AGENTS.md](AGENTS.md) first, especially "In this fork": work stays in this fork and never goes to the original project.
 
-## Status 16 Dec 2026
+## Status 23 Dec 2026
 
-- **Version:** `app/package.json` says 0.9.68. The latest release is [v0.9.68](CHANGELOG.md), published 11 Dec 2026. Everything merged since (fork PRs #7 to #29) is under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) and is not released yet.
-- **Last merged PR:** #29 "feat(sets): add a plan for finishing a song if the playback stops" (16 Dec 2026). `main` is at `4409558`, last commit 16 Dec 2026.
-- **Recent rounds:** 13 Dec: the Onyx8 click strip kept out of the PA with a line-check question, hold or press twice to pause on stage, honest Panic and reconnect wording (#23 to #25). 16 Dec: pause before sleep and stay silent on wake (#26), late note and switch releases never lost (#27), a reconnecting pedal recalls nothing mid-song (#28), a per-song plan for finishing on guitar if playback stops (#29).
-- **Tests:** not run in this pass. Last recorded result on `4409558` (16 Dec 2026): typecheck clean, 512 Vitest files with 5,907 passed and 5 skipped, toolkit 181 passed (unconfirmed here; from the owner's notes). Builds on all three operating systems and CodeQL passed on PR #29.
-- **Hardware proof:** most of the new show-day behaviour has run only in simulators and tests. The owner's hardware and listening checks are still open (see below).
+- **Version:** `app/package.json` says 0.9.69, published as the latest release on 22 Dec 2026. Everything merged since is under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) and is not released yet.
+- **Merged since the release:** #73 (nine fixes from a second look at the last rounds), #74 (what a stop leaves on the pedals, and the simulated show), #75 (More MIDI outputs, spec 229 phase 2).
+- **The simulated show:** `song/performance/session-show-sim.test.ts` runs random, repeatable shows (pauses, seeks, sleep, pulled cables, stage mode, Panic, two outputs) against the real session, scheduler and client. It found the bugs fixed in #74. Run more of them after a change to the transport or MIDI: `SHOW_SEEDS=2000 npx vitest run src/renderer/src/song/performance/session-show-sim.test.ts`. A failure names its seed and prints the steps.
+- **Named outputs:** `session-destinations.ts` gives each `>name` output its own scheduler, port, remembered state and cleanup. The main output stays in `session-output.ts`. Before song commands, song tempo, timecode and the RC-10R's drums belong to the main output.
+- **Tests:** typecheck clean, 6,436 Vitest tests passed and 5 skipped, toolkit 181 passed (23 Dec 2026). GitHub Actions does not run on this private fork now, so run every check yourself before a merge.
+- **Hardware proof:** none of the work since the release has been tried on a real unit, and the owner's earlier hardware and listening checks are still open (see below).
 
 ## What's next, in priority order
 
@@ -29,6 +30,7 @@ From [specs/README.md](specs/README.md) and [docs/ROADMAP.md](docs/ROADMAP.md); 
 
 ## Waits on the owner
 
+- Hardware checks for the 23 Dec work: rows 2312-H1 and 229-H1 in the resources repo's hardware test plan.
 - Hardware and listening checks on the real rig for the 13 and 16 Dec rounds (sleep and wake, late releases, mid-song reconnect, the guitar-only plan, the Onyx8 desk checks).
 - Whether GP-200LT and GP-200JR stay read-only.
 - When to cut the next release.

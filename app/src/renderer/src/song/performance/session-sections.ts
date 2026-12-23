@@ -68,11 +68,17 @@ export class SessionSections {
 
   /** Tells the scheduler the waiting plan. Called on each decision, and when a scheduler starts while a plan waits. */
   sendPlan(): void {
-    const schedule = this.core.section?.schedule ?? this.renderSchedule();
+    const schedule = this.midiPlan();
     // Without sections there is never a plan to send or to clear, so the scheduler is not touched.
     if (!schedule && !this.planSent) return;
     this.planSent = schedule !== null;
     this.core.scheduler?.plan(schedule?.cap ?? null, schedule?.jump ?? null);
+    this.core.destinations.plan(schedule?.cap ?? null, schedule?.jump ?? null);
+  }
+
+  /** The boundary the schedulers have to follow now, or null: what a scheduler that starts part-way is told. */
+  midiPlan(): { cap: number; jump: SchedulerJump | null } | null {
+    return this.core.section?.schedule ?? this.renderSchedule();
   }
 
   /** The MIDI plan of a render swap: cues are held after its song time, and the schedule takes the new rate at its audio time. */

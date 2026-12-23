@@ -64,7 +64,9 @@ export interface PresetCueTarget {
  * The preset a cue recalls: its messages are the banked recall the profile builds, CC0 (bank) then a program change, both on `pedalChannel`
  * (1–16). Null for any other cue.
  */
-export function presetCueTarget(cue: Pick<Cue, "messages" | "label">, pedalChannel: number): PresetCueTarget | null {
+export function presetCueTarget(cue: Pick<Cue, "messages" | "label" | "role">, pedalChannel: number): PresetCueTarget | null {
+  // A cue for another output is not for this pedal, whatever its channel.
+  if (cue.role) return null;
   const [bank, program] = cue.messages;
   const status = pedalChannel - 1;
   if (cue.messages.length !== 2 || bank[0] !== (0xb0 | status) || bank[1] !== 0 || program[0] !== (0xc0 | status)) return null;

@@ -38,6 +38,21 @@ When you start in the middle of a song, the latest song select is replayed as st
 
 To run a performance action, such as next section, play or pause, or tap tempo, from a footswitch or controller, learn it under **Remote control** in [Performance](PERFORMANCE.md#remote-control). To load a song from a program change or Song Select, see [Load songs from MIDI](PERFORMANCE.md#load-songs-from-midi).
 
+### Cues for another output
+
+A name after `>` sends a cue to one of your [other MIDI outputs](PERFORMANCE.md#more-midi-outputs) instead of the main one:
+
+```text
+[01:20.00] {midi:>lights pc 1 5}
+{midi@load: >lights pc 1 0}
+{midi@section Chorus: >lights cc 1 20 127}
+[01:20.00] {midi:>looper $LOOP_REC}
+```
+
+The name is the one shown beside the output, in lower case. It works on timed cues, cues on a section, and load, play, stop and end triggers, but not on Before song commands. Put commands for different outputs on separate lines. The name travels with the song and the port does not, so on another computer add an output with the same name.
+
+### Macros and song MIDI files
+
 **Macros** are named lists of commands. They are shared by every song and kept with your MIDI setup. Save a pedal command with **Save as macro** in the pedal picker, or a raw command in the command builder, then use it in a chart as `{midi:$CODE}`:
 
 ```text

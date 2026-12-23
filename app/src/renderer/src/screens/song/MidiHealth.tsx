@@ -5,6 +5,7 @@ import { ArrangementAdvice } from "./ArrangementAdvice";
 import type { PreparationSettings } from "@/song/performance/start-preparation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Cue } from "@/song/performance/chart";
+import { useMidiConfiguration } from "@/song/performance/midi-configuration";
 import { midiPreflight } from "@/song/performance/midi-preflight";
 import type { Section } from "@/song/performance/sections";
 import type { TimecodeRate } from "@/song/performance/timecode";
@@ -41,6 +42,7 @@ export function MidiHealth({
   rigChannelWarnings,
   rigTempo,
   rigAudio,
+  routed,
 }: {
   cues: Cue[];
   songKey?: string;
@@ -66,7 +68,10 @@ export function MidiHealth({
   timecode?: { fps: TimecodeRate; offset: string; bluetooth: boolean };
   /** The song chose RC-10R drums, and whether the cues are armed */
   pedalDrums?: { chosen: boolean; armed: boolean };
+  /** The song's cues for named outputs */
+  routed?: readonly Cue[];
 }) {
+  const destinations = useMidiConfiguration((s) => s.destinations);
   const library = usePedalLibrary();
   const presetNames = useKnownPresetNames();
   const manualPresets = useManualPresetProfiles();
@@ -90,6 +95,8 @@ export function MidiHealth({
         rigChannelWarnings,
         rigTempo,
         pedalDrums,
+        routed,
+        destinations,
         pedals: configuredPedals(library),
       }),
     [
@@ -112,6 +119,8 @@ export function MidiHealth({
       rigTempo,
       pedalDrums?.chosen,
       pedalDrums?.armed,
+      routed,
+      destinations,
       library.channels,
       library.profiles,
       library.assignments,

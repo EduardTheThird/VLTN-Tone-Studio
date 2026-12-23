@@ -32,6 +32,7 @@ export function MidiCuePreview({ session, range, song, songKey }: {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const cues = useSession(session, (s) => s.cues);
+  const routed = useSession(session, (s) => s.routedCues);
   const sections = useSession(session, (s) => s.sections);
   const bpm = useSession(session, (s) => s.bpm);
   const clock = useSession(session, (s) => s.clock);
@@ -39,8 +40,8 @@ export function MidiCuePreview({ session, range, song, songKey }: {
   const parseError = useSession(session, (s) => s.parseError);
   const start = range?.start ?? 0;
   const end = range?.end;
-  const rows = useMemo(() => (open && !parseError ? previewCueRows(cues, sections, start, end) : []), [open, parseError, cues, sections, start, end]);
-  const unmatched = open && !parseError ? cues.filter((cue) => cue.section && matchingSections(cue.section, sections).length === 0) : [];
+  const rows = useMemo(() => (open && !parseError ? previewCueRows([...cues, ...routed], sections, start, end) : []), [open, parseError, cues, routed, sections, start, end]);
+  const unmatched = open && !parseError ? [...cues, ...routed].filter((cue) => cue.section && matchingSections(cue.section, sections).length === 0) : [];
   // Built while the preview is open, for the export and the bench results. Keyed on the song's fields: the caller passes a new object
   // each render.
   const title = song?.title;

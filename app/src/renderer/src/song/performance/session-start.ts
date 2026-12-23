@@ -285,6 +285,9 @@ export class SessionStart {
       const clockLead = armed && this.core.state.clock && !this.core.state.timecode.enabled && countIn === 0 && drummerMs === 0 ? CLOCK_LEAD_MS : 0;
       const lead = Math.max(chaseLead, clockLead) / 1000;
       this.core.transportAt = lead ? midiNow() + lead * 1000 : null;
+      this.core.starts++;
+      this.core.startedFrom = chaseStart;
+      this.core.playCommands = !loopPass;
       await player.play({
         bpm: pulseBpm,
         countInBeats: countIn,

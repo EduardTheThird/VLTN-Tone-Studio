@@ -4,6 +4,10 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+### Added
+
+- **More MIDI outputs.** Lights, a looper or a second board can have its own USB port and its own cues, beside the main output. Add up to three by name in **MIDI setup**, choose **Goes to** when you build a cue, or write the name in the chart: `{midi:>lights pc 1 5}`. Each output has its own **Send** switch, timing and cleanup, so one that is unplugged or fails holds only its own cues. After it comes back mid-song it waits for you, and it then gets the state the song has at that place. App MIDI clock can go to one of them instead of the main output. The MIDI check and **Check playlist** say when a song's cues go to an output this computer lacks or that is off. Songs with no named cues play as before (spec 229).
+
 ### Fixed
 
 - **Back to the top** after the computer slept or the audio stopped now works in stage mode. It did nothing there, and a song with RC-10R drums, which offers no other way on, stayed stuck part-way.

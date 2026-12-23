@@ -55,6 +55,7 @@ import {
   type SessionOptions,
   type SessionState,
 } from "./session-core";
+import { SessionDestinations } from "./session-destinations";
 import { SessionOutput } from "./session-output";
 import { SessionRemote } from "./session-remote";
 import { SessionSections } from "./session-sections";
@@ -161,6 +162,12 @@ export class PerformanceSession {
   loadSent: { player: StemPlayer; output: string } | null = null;
   /** Song time the performer chose to send from after a reconnect: the scheduler that starts there sends no chase of earlier cues. */
   chaseSkipAt: number | null = null;
+  /** The named MIDI outputs besides the main one (spec 229). */
+  readonly destinations = new SessionDestinations(this);
+  /** Starts of this song, the song time the last one began at, and whether it was a Play rather than a loop pass, for the named outputs. */
+  starts = 0;
+  startedFrom: number | null = null;
+  playCommands = true;
   scheduler: ReturnType<typeof startMidiScheduler> | null = null;
   prepared: ReturnType<typeof prepareMidiScheduler> | null = null;
   readyWorker: Worker | null = null;
@@ -268,6 +275,8 @@ export class PerformanceSession {
       mainLost: null,
       slept: null,
       reconnected: null,
+      routedCues: [],
+      destinations: [],
       portsVersion: 0,
       rhythmTempo: null,
       rhythmRestart: false,
@@ -498,6 +507,7 @@ export class PerformanceSession {
   /** Starts the effects. Safe to call again after `dispose()`. */
   bind() {
     this.bound = true;
+    this.destinations.bind();
     this.unsubscribe = this.store.subscribe(() => this.flush());
     this.unsubscribeShow = observeShowSession(this.store);
     this.unsubscribeResume = host.song.onSystemResume?.(this.systemResumed) ?? null;
@@ -510,8 +520,8 @@ export class PerformanceSession {
     this.flush();
     // A USB output is only reachable once system MIDI is open, so a remembered Send cues for it opens it, and opening arms it.
     const { savedOutput, access } = this.state;
-    if (!access && savedOutput?.transport === "system" && this.rememberedFor(savedOutput.id) && typeof navigator.requestMIDIAccess === "function")
-      void this.openMidi();
+    const main = savedOutput?.transport === "system" && this.rememberedFor(savedOutput.id);
+    if (!access && (main || this.destinations.wantsMidi) && typeof navigator.requestMIDIAccess === "function") void this.openMidi();
   }
 
   /** Runs every effect cleanup, which stops the scheduler and sends the final panic. */
@@ -540,6 +550,7 @@ export class PerformanceSession {
       effect.last = undefined;
     }
     this.bound = false;
+    this.destinations.unbind();
     this.view = NO_VIEW;
   }
 
@@ -757,6 +768,11 @@ export class PerformanceSession {
   }
 
   /** Whether a song is playing, about to start, or paused part-way through. */
+  /** No cue goes out now, whatever the performer has switched on: the song is rehearsed on its own, or the computer slept. */
+  get cuesHeld(): boolean {
+    return !!this.state.rehearsal || !!this.state.slept;
+  }
+
   songUnderWay() {
     return this.outputPart.songUnderWay();
   }
@@ -852,6 +868,7 @@ export class PerformanceSession {
     this.batch(() => {
       // Cues go off with the sleep: the ports from before are stale, and a wake must not send a recall or a start unasked.
       if (cuesWereOn) this.outputPart.setArmed(false);
+      this.destinations.hold();
       this.set({ slept: { position, cuesWereOn, pedalDrums, ...(cause ? { cause } : {}) } });
     });
   }
@@ -1111,6 +1128,10 @@ export class PerformanceSession {
   }
 
   /** Tells the scheduler the waiting plan. Called on each decision, and when a scheduler starts while a plan waits. */
+  midiPlan() {
+    return this.sectionsPart.midiPlan();
+  }
+
   sendPlan() {
     return this.sectionsPart.sendPlan();
   }
