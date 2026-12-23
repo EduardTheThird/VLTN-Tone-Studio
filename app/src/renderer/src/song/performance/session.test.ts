@@ -5,6 +5,7 @@ import type { MidiSchedule, SchedulerConfig } from "./midi-scheduler";
 import { PerformanceSession, carriedInto, selectArmed, type SessionInputs } from "./session";
 import { SONG_TRIGGER_DEFAULTS, type SongTriggerSettings } from "./song-triggers";
 import { usePracticeMute } from "./practice-mute";
+import { resetShowLogForTests, showLogData } from "./show-log-store";
 import { resetMarkedMomentsForTests, useMarkedMoments } from "./marked-moments";
 import { defaultBindings, startLearn, stopLearn, useRemoteLearn, type Binding } from "./bindings";
 import { useMidiConfiguration } from "./midi-configuration";
@@ -628,6 +629,21 @@ describe("sleep (spec 217)", () => {
     expect(session.state.playing).toBe(false);
   });
 
+  it("goes back to the top in stage mode too, where the notice is the only way on for a song with RC-10R drums", async () => {
+    const { session } = armedSession(output(), { cues: parseChart("[00:00] {midi:pc 1 5}") });
+    session.locked = true;
+    await session.play();
+    mocks.position = 30;
+    mocks.suspend?.();
+    await session.restartAfterSleep();
+    expect(session.state.slept).toBeNull();
+    expect(mocks.position).toBe(0);
+    expect(session.state.playing).toBe(false);
+    // The lock itself still holds for an ordinary seek.
+    await session.seek(20);
+    expect(mocks.position).toBe(0);
+  });
+
   it("stops listening for sleep when disposed", () => {
     const { session } = armedSession();
     expect(mocks.suspend).toBeTypeOf("function");
@@ -661,6 +677,35 @@ describe("reconnect without recall (spec 215)", () => {
     expect(bytesTo(back)).not.toContainEqual([192, 1]);
     expect(mocks.configs.length).toBeGreaterThan(before);
     expect(mocks.configs.at(-1)!.openingChase).toBe(false);
+  });
+
+  it.each([0, 8])("recalls nothing on the next Play when the choice was made with the song stopped and Before song preparation on (%i pre-roll beats)", async (preRollBeats) => {
+    useMidiConfiguration.setState({ sendCues: { on: true, outputId: "usb" } });
+    const { session, access } = armedSession(output(), {
+      cues: parseChart(chart.replace("load", "prepare").concat("\n[00:10] {midi:pc 1 9}")),
+      preparationSettings: { enabled: true, settleMs: 0, openingPresets: true },
+      bpm: 120,
+    });
+    await session.play();
+    await vi.waitFor(() => expect(session.state.playing).toBe(true));
+    mocks.position = 30;
+    const back = output();
+    (access.outputs as unknown as Map<string, unknown>).set("usb", back);
+    access.dispatchEvent(new Event("statechange"));
+    expect(session.state.reconnected).not.toBeNull();
+    session.pause();
+    session.sendCuesAfterReconnect();
+    session.update({ timing: { ...session.state.timing, preRollBeats } });
+    await session.play();
+    await vi.waitFor(() => expect(session.state.playing).toBe(true));
+    expect(bytesTo(back)).not.toContainEqual([192, 1]);
+    expect(bytesTo(back)).not.toContainEqual([192, 9]);
+    expect(mocks.configs.at(-1)!.openingChase).toBe(false);
+    // The choice was for that start only: the next one prepares the pedals as usual.
+    session.pause();
+    await session.play();
+    await vi.waitFor(() => expect(session.state.playing).toBe(true));
+    expect(bytesTo(back)).toContainEqual([192, 9]);
   });
 
   it("re-arms a returning output at once when no song is under way, without sending the load triggers again", () => {
@@ -997,9 +1042,12 @@ it("chains the next playlist song near the end, takes it over at its join, and d
   unload();
   session.dispose();
   expect((outgoing as unknown as { disposed: boolean }).disposed).toBe(true);
+  resetShowLogForTests();
   const joined = joinedSession(out, access);
   expect(joined.session.state.player).toBe(incoming);
   expect(joined.session.state.playing).toBe(true);
+  // The show log hears that the joined song plays, or the run sheet would call it never played.
+  expect(showLogData().events.map((event) => event.kind)).toEqual(["song", "play"]);
   expect(mocks.library.handover).toBeNull();
   expect(mocks.players).toHaveLength(2);
   expect(out.send.mock.calls.some(([bytes]) => bytes?.[0] === 252)).toBe(false);

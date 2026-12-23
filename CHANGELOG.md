@@ -4,6 +4,13 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 
 ## [Unreleased]
 
+### Fixed
+
+- **Back to the top** after the computer slept or the audio stopped now works in stage mode. It did nothing there, and a song with RC-10R drums, which offers no other way on, stayed stuck part-way.
+- **Send from the next cue**, chosen with the song stopped, no longer recalls the patch on the next Play when **Before song preparation** is on, or when a pre-roll starts the song well before that place.
+- **Show report** and **Release run sheet** count a song that joined the one before without a gap as played. It was listed as never played, so a run with such a join could not pass.
+- The show-day drill says what a pedal that comes back mid-song does now: cues stay off until you choose **Send from the next cue**.
+
 ## [0.9.69] — 2026-12-22
 
 ### Added

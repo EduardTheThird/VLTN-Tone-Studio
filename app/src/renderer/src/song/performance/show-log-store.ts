@@ -111,8 +111,12 @@ export function clearShowLog(): void {
 
 type Transitions = Pick<SessionState, "playing" | "armedOutput" | "mainLost" | "slept" | "reconnected">;
 
-/** Notes a performance session's transport and connection changes. Returns the function that stops it. */
-export function observeShowSession(store: Pick<StoreApi<Transitions>, "subscribe">): () => void {
+/**
+ * Notes a performance session's transport and connection changes. Returns the function that stops it. A song that joined the one before
+ * without a gap is already playing when its session starts, so that counts as its Play.
+ */
+export function observeShowSession(store: Pick<StoreApi<Transitions>, "subscribe" | "getState">): () => void {
+  if (store.getState().playing) recordShow("play");
   return store.subscribe((s, p) => {
     if (s.playing !== p.playing) recordShow(s.playing ? "play" : "stop");
     if (!!s.armedOutput !== !!p.armedOutput) recordShow(s.armedOutput ? "armed" : "disarmed");

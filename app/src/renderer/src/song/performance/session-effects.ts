@@ -13,6 +13,7 @@ import { timecodeOffsetFrames } from "@/song/performance/timecode";
 import { useMidiDiagnostics } from "@/song/performance/midi-diagnostics";
 import { rememberedPort } from "@/song/performance/midi-configuration";
 import {
+  CHASE_SKIP_SECONDS,
   BLUETOOTH_PORT_ID,
   chaseTriggers,
   type Effect,
@@ -430,7 +431,7 @@ export class SessionEffects {
       this.core.startPosition = null;
       // After a mid-song reconnect the performer chose to send from the next cue: this start recalls nothing (spec 215). A seek since then
       // moved the song, so a start somewhere else chases as usual.
-      const skipChase = this.core.chaseSkipAt !== null && Math.abs(this.core.chaseSkipAt - cuePosition) < 2;
+      const skipChase = this.core.chaseSkipAt !== null && Math.abs(this.core.chaseSkipAt - cuePosition) < CHASE_SKIP_SECONDS;
       this.core.chaseSkipAt = null;
       const rate = player.playbackRate;
       const origin = start.at - (position * 1000) / rate;
