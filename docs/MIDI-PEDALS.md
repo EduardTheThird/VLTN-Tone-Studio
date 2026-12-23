@@ -24,7 +24,7 @@ Channel selection addresses the pedal; it does not change its physical receive-c
 
 A name matches without its trailing number and ignoring case. Put each on its own line, with no timestamp and one command. In **Song MIDI cues**, set **When** to **On section** and choose "Every Chorus" or "Chorus 2 only"; the table then lists the cue as "Every Chorus (3×)" with the times as a tooltip. Jumping to a section, looping it, or starting in the middle of it sends its cues, the same as timed cues. A section at the very start of the song sends its cue before the audio, like a cue at 0:00. Preflight warns about a name that matches no section.
 
-A trigger holds one command and is sent only while **Send cues** is on. Jumping or looping back does not send a play trigger again, and a trigger is not replayed when you start in the middle of a song. Across a gapless join, the outgoing song's end and stop are sent first, then the next song's load and play.
+A trigger holds one command and is sent only while **Send cues** is on. Jumping or looping back does not send a play trigger again, and a trigger is not replayed when you start in the middle of a song. The one exception is what a load command set: when a later cue of the song has changed that patch or controller, going back to before the first such cue puts the loaded value back. Add `{nochase}` to the load line to keep it from being sent again. Across a gapless join, the outgoing song's end and stop are sent first, then the next song's load and play.
 
 **More command forms** work in cues as well as triggers:
 

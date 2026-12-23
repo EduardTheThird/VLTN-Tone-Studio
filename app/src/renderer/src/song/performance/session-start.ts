@@ -271,11 +271,12 @@ export class SessionStart {
       this.core.countInMs = Math.max(pulseBpm > 0 ? (countIn * beatSeconds(pulseBpm) * 1000) / player.playbackRate : 0, drummerMs);
       // A chase that the pedals need before the song begins holds the audio back by CHASE_LEAD_MS, so it goes out first. Nothing is held
       // when the output is not armed, or when there is no state to chase (a start from the beginning, or no cues before the position).
-      const settled = new Set(this.core.openingPrepared?.messages.map((bytes) => bytes.join(",")));
+      const load = this.core.loadState(this.core.state);
+      const settled = new Set([...(this.core.openingPrepared?.messages ?? []), ...load.standing].map((bytes) => bytes.join(",")));
       const chaseLead =
         armed &&
         !recallsNothing &&
-        computeChaseState(this.core.playCues(this.core.state), chaseStart, chaseTriggerSet(chaseTriggers())).some(
+        computeChaseState([...load.cues, ...this.core.playCues(this.core.state)], chaseStart, chaseTriggerSet(chaseTriggers())).some(
           (message) => !settled.has(message.bytes.join(",")),
         )
           ? CHASE_LEAD_MS

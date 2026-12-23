@@ -156,7 +156,8 @@ After a replay, the Workbench's **Export result for the app** saves a small `rc1
 - Pick an output and switch on **Send cues**. This is called arming. It is remembered for that output across songs and restarts. If the output drops and comes back mid-song, the app waits for you before sending again, so a reconnect never recalls a patch.
 - **Disarm** or **Panic / stop MIDI** turns it off. Removing the port disarms.
 - Pausing, seeking or leaving the Song screen clears queued cues.
-- After a seek, the app first sends the latest bank, program change and controller values, so the pedals match the new position.
+- After a seek, the app first sends the latest bank, program change and controller values, so the pedals match the new position. Before the song's first patch cue, that is the patch its On load command set.
+- A stop lets go of a switch that a cue had pressed (127, then 0 within two seconds). If the cable was out, the release, the notes and the clock's Stop follow when you turn cues on for that pedal again.
 - Looper, tap tempo and trigger controllers are not replayed. Add `{chase}` or `{nochase}` to change that for one cue.
 - **MIDI preflight & timing** warns about cues past the audio, conflicts and missing note-offs. Warnings never block a cue.
 

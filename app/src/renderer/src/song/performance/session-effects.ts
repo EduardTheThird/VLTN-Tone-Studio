@@ -446,10 +446,12 @@ export class SessionEffects {
       const timecodeTail = this.core.incomingTail;
       this.core.incomingTail = null;
       const songKey = this.core.songSettingsKey;
+      const load = this.core.loadState(s);
       let lastPulse: number | undefined;
       const handle = startMidiScheduler(
         {
-          cues: this.core.playCues(s),
+          cues: load.cues.length ? [...load.cues, ...this.core.playCues(s)] : this.core.playCues(s),
+          standing: load.standing.length ? load.standing : undefined,
           position: cuePosition,
           duration: player.duration,
           origin,

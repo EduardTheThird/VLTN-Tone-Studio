@@ -4,6 +4,9 @@ import { midiNow, type SchedulerDegraded } from "@/song/performance/midi-schedul
 import { configuredPedals, usePedalLibrary } from "@/song/performance/pedal-library";
 import { canStartRhythm, hasPedalRhythm } from "./rhythm-runtime";
 import { TriggerPulses } from "./trigger-pulse";
+import { loadStateCues, SentState, switchControllers } from "./load-state";
+import { chaseTriggerSet } from "./midi-chase";
+import { isPresetMessage } from "./start-preparation";
 import { orderForPedal } from "@/song/performance/midi-pedal-order";
 import type { Section } from "@/song/performance/sections";
 import { useMidiDiagnostics } from "@/song/performance/midi-diagnostics";
@@ -11,6 +14,7 @@ import { useMidiConfiguration } from "@/song/performance/midi-configuration";
 import { usePedalDrumsCheck } from "@/song/performance/pedal-drums-check";
 import {
   BLUETOOTH_PORT_ID,
+  chaseTriggers,
   type MidiOutput,
   type PanicContext,
   portIsDead,
@@ -28,6 +32,8 @@ const rc10rPulses = new TriggerPulses();
 
 /** How far ahead of a cue its message may already have gone out (s). */
 const RHYTHM_SENT_AHEAD_S = 0.5;
+
+const TRANSPORT_STOP = { bytes: [252], label: "Transport Stop" };
 
 /** MIDI output: arming, sending, panic, the song's triggers and opening system MIDI. */
 export class SessionOutput {
@@ -51,6 +57,42 @@ export class SessionOutput {
     const value = expandSectionCues(s.cues, s.sections);
     this.expandedCues = { cues: s.cues, sections: s.sections, value };
     return value;
+  }
+
+  private sentState = new SentState();
+  /** Cleanup that a cable pulled mid-song kept from the pedal, by the output it is for. It goes out when cues reach that pedal again. */
+  private owed: { output: string; messages: { bytes: number[]; label: string }[] } | null = null;
+
+  private sendCleanup(output: MidiOutput, messages: readonly { bytes: number[]; label: string }[]): void {
+    for (const { bytes, label } of messages) {
+      output.send(bytes);
+      this.recordQueued(bytes, undefined, label);
+    }
+  }
+
+  private payCleanup(): void {
+    const { owed } = this;
+    const output = this.core.output;
+    if (!owed || !output || output.state !== "connected") return;
+    this.owed = null;
+    if (owed.output !== outputIdentity(this.core.state.portId, output)) return;
+    try {
+      this.sendCleanup(output, owed.messages);
+    } catch (e) {
+      useMidiDiagnostics.getState().fault(String(e));
+    }
+  }
+
+  /**
+   * The state the song's On load commands set, as cues before its start for the chase, and the messages of it that still stand on the pedals,
+   * which a start leaves out (see load-state.ts).
+   */
+  loadState(s: Pick<SessionState, "cues">): { cues: Cue[]; standing: number[][] } {
+    const cues = loadStateCues(s.cues, chaseTriggerSet(chaseTriggers()));
+    const messages = cues.flatMap((cue) => cue.messages);
+    // A channel's bank and program are one recall, so it goes out whole or not at all.
+    const recalled = new Set(messages.filter((bytes) => isPresetMessage(bytes) && this.sentState.replaced(bytes)).map((bytes) => bytes[0] & 15));
+    return { cues, standing: messages.filter((bytes) => (isPresetMessage(bytes) ? !recalled.has(bytes[0] & 15) : !this.sentState.replaced(bytes))) };
   }
 
   /** The messages of the song's triggers of one kind, in chart order. */
@@ -102,6 +144,7 @@ export class SessionOutput {
 
   /** Arms or disarms this session only. Faults and output changes use it, so they leave the remembered preference alone. */
   setArmed = (value: boolean) => {
+    if (!value) this.core.chaseSkipAt = null;
     if (value && this.core.state.rehearsal) return;
     if (this.core.playPending && this.core.state.preparing) this.core.pause();
     const wasPlaying = this.core.state.playing && hasPedalRhythm(this.core.state.cues);
@@ -115,7 +158,10 @@ export class SessionOutput {
       if (!value && pedalStarted) usePedalDrumsCheck.getState().mark();
     }
     // Cues drive the pedal again, so the next Play starts or stops it on purpose.
-    if (value && this.core.armed) usePedalDrumsCheck.getState().clear();
+    if (value && this.core.armed) {
+      usePedalDrumsCheck.getState().clear();
+      this.payCleanup();
+    }
   };
 
   /** The Send cues choice: arms or disarms, and remembers it for the selected output so later songs and sessions follow. */
@@ -125,6 +171,13 @@ export class SessionOutput {
     // The performer's own choice settles a reconnect notice, and turning cues on sends the song's load triggers again (spec 215).
     if (this.core.state.reconnected) this.core.set({ reconnected: null });
     if (on) this.core.loadSent = null;
+    // Send cues brings the pedals up to date, so an earlier "Send from the next cue" no longer holds.
+    this.core.chaseSkipAt = null;
+    // The pedal still hears us, so its drums get their Stop before the cues go off. A lost cable can't do that (see pedal-drums-check.ts).
+    if (!on && this.core.state.playing && this.core.armed && !portIsDead(this.core.output) && hasPedalRhythm(this.core.state.cues)) {
+      this.core.pause();
+      this.core.set({ rhythmRestart: true });
+    }
     this.setArmed(on);
   };
 
@@ -147,6 +200,7 @@ export class SessionOutput {
     const output = this.core.output;
     if (!output || output.state !== "connected" || !this.rememberedFor(this.core.state.portId)) return false;
     this.core.set({ armedOutput: output, armedByPreference: true });
+    this.payCleanup();
     return true;
   }
 
@@ -163,10 +217,12 @@ export class SessionOutput {
    * has turned the preference off, so nothing arms. Returns whether it armed.
    */
   rearmAfterReconnect(device: string, { sameDevice, midSong }: { sameDevice: boolean; midSong: boolean }): boolean {
-    const { portId, rehearsal, slept, cues } = this.core.state;
+    const { portId, rehearsal, slept, cues, armedOutput } = this.core.state;
     if (rehearsal || slept || !this.rememberedFor(portId)) return false;
     const output = this.core.output;
     if (!output || output.state !== "connected") return false;
+    // MIDI was opened again and gave back the port that is armed: nothing went away, so there is nothing to ask.
+    if (armedOutput === output) return true;
     if (midSong) {
       this.core.set({ reconnected: { device, pedalDrums: hasPedalRhythm(cues) }, midiStatus: RECONNECT_CHECK_STATUS });
       return false;
@@ -214,7 +270,21 @@ export class SessionOutput {
     this.core.clearQueuedRig();
     try {
       (output as { clear?: () => void }).clear?.();
+      // A pause between a switch's press and its release would leave the pedal holding it for as long as the song stands.
+      const held = this.sentState.cleared(performance.now(), switchControllers(this.playCues(this.core.state)));
+      const cleanup = [
+        ...held.filter((bytes) => !this.isRc10rTrigger(bytes)).map((bytes) => ({ bytes, label: "Switch release" })),
+        // CC64 is sustain on synths but looper Stop on the GP-150 / GP-180. Release only
+        // channels where this session actually queued note messages.
+        ...[...this.noteChannels].flatMap((ch) => [
+          { bytes: [176 + ch, 64, 0], label: "Note cleanup" },
+          { bytes: [176 + ch, 123, 0], label: "Note cleanup" },
+        ]),
+      ];
       if (!armed || output.state !== "connected") {
+        // A second stop has nothing new to add: the first one already noted what was left on.
+        const messages = [...cleanup, ...(clock ? [TRANSPORT_STOP] : [])];
+        if (armed && messages.length) this.owed = { output: outputIdentity(this.core.state.portId, output), messages };
         this.noteChannels.clear();
         return;
       }
@@ -222,20 +292,10 @@ export class SessionOutput {
         output.send(release.bytes, release.timestamp);
         this.recordQueued(release.bytes, release.timestamp, "RC-10R control release");
       }
-      // CC64 is sustain on synths but looper Stop on the GP-150 / GP-180. Release only
-      // channels where this session actually queued note messages.
-      for (const ch of this.noteChannels)
-        for (const bytes of [
-          [176 + ch, 64, 0],
-          [176 + ch, 123, 0],
-        ]) {
-          output.send(bytes);
-          this.recordQueued(bytes, undefined, "Note cleanup");
-        }
+      this.sendCleanup(output, cleanup);
       this.noteChannels.clear();
       if (clock && this.core.stoppedOn !== output) {
-        output.send([252]);
-        this.recordQueued([252], undefined, "Transport Stop");
+        this.sendCleanup(output, [TRANSPORT_STOP]);
         this.core.stoppedOn = output;
       }
     } catch (e) {
@@ -281,6 +341,7 @@ export class SessionOutput {
       return;
     }
     if (this.core.output) this.core.observeRig(bytes, false, timestamp);
+    this.sentState.note(bytes, timestamp ?? performance.now());
     this.recordQueued(bytes, timestamp, label);
     if ((bytes[0] & 240) === 144 || (bytes[0] & 240) === 128) this.noteChannels.add(bytes[0] & 15);
   };
