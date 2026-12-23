@@ -351,6 +351,31 @@ describe("signing in", () => {
     for (const socket of pending) socket.close();
   });
 
+  it("survives a broken frame from a connection it is turning away", async () => {
+    const { port, pin } = await started();
+    const pending = [];
+    for (let i = 0; i < 8; i++) pending.push(await connect(port));
+    // The ninth sends a frame with a reserved opcode straight after its upgrade request. Vitest fails the run on an uncaught error.
+    const raw: Socket = netConnect(port, "127.0.0.1");
+    raw.on("error", () => {});
+    raw.resume();
+    await new Promise((resolve) => raw.once("connect", resolve));
+    const upgrade = [
+      "GET /ws HTTP/1.1",
+      `Host: 127.0.0.1:${port}`,
+      "Upgrade: websocket",
+      "Connection: Upgrade",
+      "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
+      "Sec-WebSocket-Version: 13",
+    ];
+    const closed = new Promise((resolve) => raw.once("close", resolve));
+    raw.write(Buffer.concat([Buffer.from(upgrade.join("\r\n") + "\r\n\r\n"), Buffer.from([0x83, 0x80, 0, 0, 0, 0])]));
+    await closed;
+    for (const { ws } of pending) ws.close();
+    await Promise.all(pending.map(({ inbox }) => inbox.close));
+    await signedIn(port, pin);
+  });
+
   it("refuses a page on another site that tries to open the socket", async () => {
     const { port } = await started();
     await expect(connect(port, { origin: "http://evil.example" })).rejects.toThrow(/403/);

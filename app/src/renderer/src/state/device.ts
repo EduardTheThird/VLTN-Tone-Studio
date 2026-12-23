@@ -217,6 +217,19 @@ export const useDevice = create<DeviceState>((set, get) => {
     setPreset(state, saved);
   };
 
+  /**
+   * After a failed read or write of another slot, the pedal may be left on that slot while the app still shows `slot`: live edits would
+   * change the wrong preset. Selects `slot` again, only when the pedal moved, and leaves what the app shows alone.
+   */
+  const returnTo = async (d: DeviceDriver, slot: number | null) => {
+    if (slot === null || driver !== d) return;
+    try {
+      if ((await d.readActive(get().names)).slot !== slot) await d.select(slot);
+    } catch (e) {
+      noteError(e);
+    }
+  };
+
   const scheduleResync = () => {
     if (useStageActivity.getState().busy) {
       clearTimeout(resyncTimer);
@@ -755,6 +768,9 @@ export const useDevice = create<DeviceState>((set, get) => {
         // writePreset verifies by selecting `slot`, so it is now the active preset.
         set({ slot });
         setPreset(written, written);
+      } catch (e) {
+        await returnTo(d, get().slot);
+        throw e;
       } finally {
         set({ busy: null });
       }
@@ -773,7 +789,10 @@ export const useDevice = create<DeviceState>((set, get) => {
       }
       guardUnsaved("Reading another slot");
       const original = get().slot;
-      const prst = await d.readPreset(slot, get().names);
+      const prst = await d.readPreset(slot, get().names).catch(async (e: unknown) => {
+        await returnTo(d, original);
+        throw e;
+      });
       await rememberSlots([{ slot, prst }]);
       if (original !== null) {
         await d.select(original);

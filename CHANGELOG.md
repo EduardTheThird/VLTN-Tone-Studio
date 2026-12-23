@@ -24,6 +24,10 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 - The notice after a sleep names the place the song now stands at when you seek before you continue.
 - An earlier **Send from the next cue** no longer keeps a later **Send cues** from bringing the pedals up to date.
 - The show-day drill says what a pedal that comes back mid-song does now: cues stay off until you choose **Send from the next cue**.
+- **Band sync** no longer risks closing the app when a device on the network sends a broken message while its connection is being turned away because too many others are waiting to sign in.
+- **A failed write or read of another slot** now puts the pedal back on the preset the app shows. A GP-5 or GP-50 could stay on the other slot, and the next knob you moved would then have changed the wrong preset.
+- **Song library on Windows.** A backup, restore, PDF chart, page notes or model download no longer fails when virus scanning or indexing holds a new file for a moment. Exporting a set also copies the files on more kinds of drives that cannot link them.
+- **Page notes on a PDF chart** go back to the last saved ones when saving fails, for example on a full disk. Before, the library could then refuse every backup as damaged until the notes were saved again.
 
 ## [0.9.69] — 2026-12-22
 

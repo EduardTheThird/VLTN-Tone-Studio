@@ -38,7 +38,7 @@ async function savedSet() {
   return { song, playlistId };
 }
 
-it.each(["EXDEV", "EPERM", "ENOTSUP", "EMLINK"])("copies the set's files when hard links fail with %s", async (code) => {
+it.each(["EXDEV", "EPERM", "ENOTSUP", "EMLINK", "EISDIR", "ENOSYS"])("copies the set's files when hard links fail with %s", async (code) => {
   linkError.code = code;
   const { song, playlistId } = await savedSet();
   expect(await store.exportBackup(archive, undefined, { playlistId, dependencies: {} })).toEqual({ songs: 1, playlists: 1 });

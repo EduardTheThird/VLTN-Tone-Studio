@@ -1,7 +1,7 @@
 import { app, net, powerMonitor, powerSaveBlocker, shell, type BrowserWindow } from "electron";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import {
   findDownload,
@@ -18,6 +18,7 @@ import {
 import { sanitizeFileName } from "@shared/files-naming";
 import { HostError } from "@shared/ipc";
 import { handle, sendTo, showOpenDialog, showSaveDialog } from "./handle";
+import { renameRetry } from "./fs-atomic";
 import { downloadPart as downloadPartFile } from "./model-download";
 import { dropExportFolder, finishExportFolder, startExportFolder } from "./export-folder";
 import { songSaveFilters } from './song-save-options';
@@ -65,7 +66,7 @@ async function ensureFile(f: ModelFile, onBytes: (received: number) => void, sig
     await rm(partPath(f), { force: true });
     throw new HostError("invalid", MODEL_CHECKSUM_ERROR);
   }
-  await rename(partPath(f), filePath(f));
+  await renameRetry(partPath(f), filePath(f));
 }
 
 /** Where saved songs live. `main/index.ts` serves files below it through the `app://library` protocol. */
