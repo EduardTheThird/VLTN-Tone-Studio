@@ -18,6 +18,8 @@ describe("callKind", () => {
     expect(callKind("Intro")).toBe("guide-intro");
     expect(callKind("Coda")).toBe("guide-outro");
     expect(callKind("Breakdown")).toBeNull();
+    expect(callKind("Post-chorus")).toBeNull();
+    expect(callKind("Post Chorus 2")).toBeNull();
   });
 });
 

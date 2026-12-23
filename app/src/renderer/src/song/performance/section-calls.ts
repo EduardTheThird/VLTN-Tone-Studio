@@ -13,6 +13,8 @@ export function callKind(name: string): GuideSlot | null {
   // "Verse2" is a verse: a number written against the word is set apart first.
   const text = name.toLocaleLowerCase().replace(/(\p{L})(\d)/gu, "$1 $2");
   if (/\bpre[- ]?chorus\b/.test(text)) return "guide-pre";
+  // A post-chorus comes after the chorus, so calling "Chorus" there would send the band the wrong way.
+  if (/\bpost[- ]?chorus\b/.test(text)) return null;
   if (/\b(chorus|refrain|hook)\b/.test(text)) return "guide-chorus";
   if (/\bverse\b/.test(text)) return "guide-verse";
   if (/\b(bridge|middle 8|middle eight)\b/.test(text)) return "guide-bridge";

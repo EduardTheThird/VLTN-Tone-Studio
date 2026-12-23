@@ -10,6 +10,9 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 - **Send from the next cue**, chosen with the song stopped, no longer recalls the patch on the next Play when **Before song preparation** is on, or when a pre-roll starts the song well before that place.
 - **Show report** and **Release run sheet** count a song that joined the one before without a gap as played. It was listed as never played, so a run with such a join could not pass.
 - A control change to 0 on a volume or expression controller is no longer left out when the change to 127 just before it was dropped as late. It was taken for the release of a dropped switch press, so the pedal stayed at its earlier value and nothing said so.
+- **Listen** under Joins between songs can't start while a song or a set plays, and stops when one starts, so it never plays over the show on the Main output.
+- **Download cue sheet for the bench** and the bench results use all the song's cues while **Send cues** is off. The RC-10R's were left out then, so the sheet lacked them and a passed test read **Test no longer matches**. **Check playlist** also counts the bar from the song's beat grid, as the song itself does.
+- **Section calls** no longer say "Chorus" before a section named Post-chorus.
 - The show-day drill says what a pedal that comes back mid-song does now: cues stay off until you choose **Send from the next cue**.
 
 ## [0.9.69] — 2026-12-22
