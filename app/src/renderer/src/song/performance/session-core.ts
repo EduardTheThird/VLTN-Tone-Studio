@@ -255,6 +255,7 @@ export type SessionCore = Pick<
   | "rearmAfterReconnect"
   | "songUnderWay"
   | "loadSent"
+  | "loadState"
   | "chaseSkipAt"
   | "armed"
   | "autoplayPending"

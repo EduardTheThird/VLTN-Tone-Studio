@@ -652,6 +652,75 @@ describe("sleep (spec 217)", () => {
   });
 });
 
+describe("what a stop leaves on the pedal", () => {
+  const sentTo = (out: ReturnType<typeof output>) => out.send.mock.calls.map(([bytes]) => bytes as number[]);
+
+  it("lets go of a switch when the song is paused between its press and its release", async () => {
+    const { session, out } = armedSession(output(), { cues: parseChart("[00:10] {midi:cc 1 30 127}\n[00:10.50] {midi:cc 1 30 0}") });
+    mocks.position = 10;
+    await session.play();
+    mocks.sends.at(-1)!({ bytes: [176, 30, 127], due: performance.timeOrigin + performance.now(), label: "Cue" });
+    session.pause();
+    expect(sentTo(out).filter(([, cc]) => cc === 30)).toEqual([[176, 30, 127], [176, 30, 0]]);
+  });
+
+  it("sends the Stop that a pulled cable kept from the pedal once cues reach it again", async () => {
+    useMidiConfiguration.setState({ sendCues: { on: true, outputId: "usb" } });
+    const { session, access, out } = armedSession();
+    session.setClock(true);
+    await session.play();
+    out.state = "disconnected";
+    access.dispatchEvent(new Event("statechange"));
+    mocks.position = 12;
+    session.pause();
+    const back = output();
+    (access.outputs as unknown as Map<string, unknown>).set("usb", back);
+    access.dispatchEvent(new Event("statechange"));
+    await vi.waitFor(() => expect(session.state.access).not.toBeNull());
+    session.sendCues(true);
+    expect(sentTo(back)).toContainEqual([252]);
+    session.sendCues(false);
+    back.send.mockClear();
+    session.sendCues(true);
+    expect(sentTo(back)).not.toContainEqual([252]);
+  });
+
+  it("chases again after Send cues, however near the last Send from the next cue was", async () => {
+    useMidiConfiguration.setState({ sendCues: { on: true, outputId: "usb" } });
+    const { session } = armedSession(output(), { cues: parseChart("[00:10] {midi:pc 1 2}") });
+    mocks.position = 30;
+    session.chaseSkipAt = 30;
+    session.sendCues(false);
+    session.sendCues(true);
+    await session.play();
+    expect(mocks.configs.at(-1)!.openingChase).toBe(true);
+  });
+
+  it("moves the place in the sleep notice when the song moves under it", async () => {
+    const { session } = armedSession();
+    await session.play();
+    mocks.position = 30;
+    mocks.suspend?.();
+    await session.seek(12);
+    expect(session.state.slept?.position).toBe(12);
+  });
+
+  it("tells the scheduler the loaded patch, and that it still stands until a cue changes it", async () => {
+    const { session, out } = armedSession(output(), { cues: parseChart("{midi@load: pc 1 5}\n[00:20] {midi:pc 1 9}") });
+    expect(sentTo(out)).toEqual([[192, 5]]);
+    await session.play();
+    expect(mocks.configs.at(-1)!.standing).toEqual([[192, 5]]);
+    expect(mocks.configs.at(-1)!.cues[0]).toMatchObject({ messages: [[192, 5]] });
+    mocks.sends.at(-1)!({ bytes: [192, 9], due: performance.timeOrigin + performance.now(), label: "Cue" });
+    session.pause();
+    await session.seek(0);
+    await session.play();
+    expect(mocks.configs.at(-1)!.standing).toBeUndefined();
+    // The patch goes out before the audio, so the start is held for it.
+    expect(mocks.lead).toHaveProperty("startDelay");
+  });
+});
+
 describe("reconnect without recall (spec 215)", () => {
   const chart = "{midi@load: pc 1 1}\n[00:40] {midi:pc 1 2}";
   const bytesTo = (out: { send: ReturnType<typeof vi.fn> }) => out.send.mock.calls.map((call) => call[0]);

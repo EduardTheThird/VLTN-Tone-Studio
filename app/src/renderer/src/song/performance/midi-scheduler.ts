@@ -55,6 +55,8 @@ export interface SchedulerConfig {
   tempoAt?: number;
   /** Opening preset messages already sent and settled before the count-in. */
   prepared?: { position: number; messages: number[][] };
+  /** State the pedals still have from the song's On load commands: the opening chase leaves it out. */
+  standing?: number[][];
   /** Seconds of cues to emit ahead of the audio position. Defaults to the Bluetooth value. */
   lookahead?: number;
   /** The GP-150 / GP-180 receive channel. Messages due together go to other channels first (see midi-pedal-order.ts). Missing keeps chart order. */
@@ -215,6 +217,8 @@ export class MidiSchedule {
   /** The click messages still to send, soonest first. */
   private timed: TimedMessage[] = [];
   private prepared: { position: number; keys: Set<string> } | null = null;
+  /** True until the opening chase is done or a jump moves the song. */
+  private opening = true;
   /** Presses this schedule sent or dropped, so a late release still goes out and an orphan one does not (spec 216). */
   private releases = new ReleaseLedger(STALE_MS);
   constructor(
@@ -373,6 +377,7 @@ export class MidiSchedule {
   /** Moves the schedule to the planned position. The audio jumped at the same boundary, so the audio checkpoint restarts here too. */
   private jump() {
     const jump = this.pendingJump!;
+    if (!jump.keepsPosition) this.opening = false;
     const opening = this.jumpOpening;
     if (!jump.keepsPosition) this.prepared = opening ? { position: opening.position, keys: opening.keys } : null;
     this.jumpOpening = null;
@@ -575,9 +580,11 @@ export class MidiSchedule {
     if (this.chasePending || lostState) {
       const chasePosition = this.chasePending ? this.config.position : position;
       const prepared = this.chasePending ? this.prepared : null;
+      const standing = this.opening ? (this.config.standing ?? []).map((bytes) => bytes.join(",")) : [];
+      if (this.chasePending) this.opening = false;
       this.chasePending = false;
       const going = candidates.filter((m) => m.due >= now || actions.get(m) === "send").map((m) => m.bytes.join(","));
-      const sent = new Set([...going, ...(prepared?.keys ?? [])]);
+      const sent = new Set([...going, ...(prepared?.keys ?? []), ...standing]);
       // A cue at the chase position sends its own state at that moment, so the chase leaves those channels and controllers out.
       for (const m of computeChaseState(this.cues, chasePosition, this.chaseTriggers, settledAt(this.cues, chasePosition))) {
         if (sent.has(m.bytes.join(","))) continue;

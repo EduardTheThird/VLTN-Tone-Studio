@@ -198,6 +198,8 @@ export function parseChart(text: string, macros: readonly MidiMacro[] = []): Cue
           ...(wait !== undefined ? { prepareWaitMs: wait } : {}),
           tokens: [`@${t[1]} ${command}`],
           ...labelled,
+          // Only a load command sets state that a later start may have to put back (see load-state.ts).
+          ...(t[1] === "load" && (hasChase || hasNoChase) ? { chase: hasChase } : {}),
           source,
         };
       });

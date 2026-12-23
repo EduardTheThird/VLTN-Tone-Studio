@@ -586,6 +586,11 @@ export class PerformanceSession {
     return this.outputPart.playCues(s);
   }
 
+  /** What the song's On load commands set, for the chase, and what of it still stands on the pedals. */
+  loadState(s: Pick<SessionState, "cues">) {
+    return this.outputPart.loadState(s);
+  }
+
   /** The messages of the song's triggers of one kind, in chart order. */
   triggerBytes(kind: MidiTrigger) {
     return this.outputPart.triggerBytes(kind);
@@ -990,6 +995,8 @@ export class PerformanceSession {
     this.pause();
     await this.state.player?.seek(value);
     setClockPosition(value);
+    // The notice after a sleep offers to continue from where the song stands, which has just moved.
+    if (this.state.slept) this.set({ slept: { ...this.state.slept, position: value } });
     this.saveResume();
     if (hasPedalRhythm(this.state.cues)) this.set({ rhythmRestart: !canStartRhythm(this.state.cues, value) });
   }

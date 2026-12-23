@@ -13,6 +13,12 @@ All notable changes to VLTN Tone Studio. Versions match `app/package.json` and t
 - **Listen** under Joins between songs can't start while a song or a set plays, and stops when one starts, so it never plays over the show on the Main output.
 - **Download cue sheet for the bench** and the bench results use all the song's cues while **Send cues** is off. The RC-10R's were left out then, so the sheet lacked them and a passed test read **Test no longer matches**. **Check playlist** also counts the bar from the song's beat grid, as the song itself does.
 - **Section calls** no longer say "Chorus" before a section named Post-chorus.
+- Going back to the start of a song puts its **On load** patch back. After a stop part-way, the intro played on the last patch the song had reached, unless **Before song preparation** was on. A patch that no cue changes is not sent again, and `{nochase}` on the load line turns it off.
+- A song paused between a cue that presses a pedal switch and the cue that lets it go no longer leaves the switch held.
+- A pedal whose cable came out while the song stopped gets the clock's Stop, its note releases and its switch releases when cues are turned on for it again.
+- **Send cues** turned off while the RC-10R's drums play stops the drums first.
+- The notice after a sleep names the place the song now stands at when you seek before you continue.
+- An earlier **Send from the next cue** no longer keeps a later **Send cues** from bringing the pedals up to date.
 - The show-day drill says what a pedal that comes back mid-song does now: cues stay off until you choose **Send from the next cue**.
 
 ## [0.9.69] — 2026-12-22
