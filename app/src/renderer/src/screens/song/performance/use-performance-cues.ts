@@ -53,6 +53,7 @@ export function usePerformanceCues(song: PerformanceSong, values: SongValues, { 
     });
     return {
       cues: cued.cues,
+      routed: cued.routed,
       error: cued.error,
       rhythmTempo: cued.error
         ? null

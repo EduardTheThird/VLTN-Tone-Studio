@@ -13,6 +13,7 @@ import { parseChart } from "./chart";
 import { encodeMidiFile } from "./smf";
 import type { Section } from "./sections";
 import { useMidiDiagnostics } from "./midi-diagnostics";
+import { resetDestinationsForTests } from "./session-destinations";
 import { usePedalDrumsCheck } from "./pedal-drums-check";
 import { useOutputSettings } from "@/song/audio/output-settings";
 import { DEFAULT_OUTPUTS } from "@/song/audio/outputs";
@@ -407,7 +408,8 @@ beforeEach(() => {
   mocks.segment = null;
   mocks.schedules.length = 0;
   mocks.dropped.length = 0;
-  useMidiConfiguration.setState({ sendCues: { on: false, outputId: "" } });
+  useMidiConfiguration.setState({ sendCues: { on: false, outputId: "" }, destinations: [] });
+  resetDestinationsForTests();
   usePedalDrumsCheck.setState({ since: null });
 });
 afterEach(() => {
@@ -2789,6 +2791,140 @@ describe("the play trigger through the real schedule", () => {
     expect(playsSent(out)).toBe(1);
     expect(mocks.dropped.map((m) => m.bytes)).toEqual([]);
     session.pause();
+  });
+});
+
+describe("named outputs (spec 229)", () => {
+  const CHART = "{midi@load: >lights pc 1 1}\n{midi@play: >lights cc 1 9 127}\n{midi@stop: >lights cc 1 10 127}\n[00:10] {midi:pc 1 5}\n[00:12] {midi:>lights pc 1 7}";
+  const { cues, routed } = songCues(CHART, [], null);
+  const sentTo = (out: ReturnType<typeof output>) => out.send.mock.calls.map(([bytes]) => bytes as number[]);
+  /** A session with the pedal on the main output and lights on a second port. */
+  function withLights({ send = true, clock = false, patch = {} as Partial<SessionInputs> } = {}) {
+    const lights = { ...output(), id: "dmx", name: "DMX" };
+    const out = output();
+    const access = Object.assign(new EventTarget(), { outputs: new Map([["usb", out], ["dmx", lights]]), inputs: new Map() }) as unknown as MIDIAccess;
+    useMidiConfiguration.setState({
+      sendCues: { on: true, outputId: "usb" },
+      destinations: [{ role: "lights", label: "Lights", port: { id: "dmx", name: "DMX", transport: "system" }, clock, send }],
+    });
+    const session = new PerformanceSession({
+      initial: inputs({ cues, routedCues: routed, ...patch }),
+      carried: { access, portId: "usb", inputId: "", armed: true, output: out },
+      initialClock: false,
+    });
+    session.loadSong(source, null);
+    session.bind();
+    const plug = (port: ReturnType<typeof output>) => {
+      (access.outputs as unknown as Map<string, unknown>).set(port.id, port);
+      access.dispatchEvent(new Event("statechange"));
+    };
+    const unplug = (port: ReturnType<typeof output>) => {
+      port.state = "disconnected";
+      access.dispatchEvent(new Event("statechange"));
+    };
+    return { session, out, lights, plug, unplug };
+  }
+  const state = (session: PerformanceSession) => session.state.destinations[0]?.state;
+  /** The scheduler config that holds the lights' cues. */
+  const lightsConfig = () => mocks.configs.findLast((config) => config.cues.some((cue) => cue.role === "lights"));
+
+  it("gives each output only its own cues and triggers", async () => {
+    const { session, out, lights } = withLights();
+    expect(sentTo(lights)).toEqual([[192, 1]]);
+    expect(sentTo(out)).toEqual([]);
+    await session.play();
+    expect(mocks.configs.map((config) => config.cues.filter((cue) => !cue.trigger).map((cue) => cue.role ?? "main"))).toEqual(expect.arrayContaining([["main"], ["lights", "lights"]]));
+    expect(lightsConfig()!.playTriggers).toEqual([[176, 9, 127]]);
+    session.pause();
+    expect(sentTo(lights)).toContainEqual([176, 10, 127]);
+    expect(sentTo(out)).not.toContainEqual([176, 10, 127]);
+  });
+
+  it("keeps the pedal playing when the lights' cable comes out, and names the lights in the fault", async () => {
+    const { session, lights, unplug } = withLights();
+    await session.play();
+    const started = mocks.configs.length;
+    unplug(lights);
+    expect(session.state.playing).toBe(true);
+    expect(selectArmed(session.state)).toBe(true);
+    expect(session.state.destinations).toEqual([{ role: "lights", state: "gone", reason: "DMX is not connected." }]);
+    expect(mocks.configs.length).toBe(started);
+    expect(useMidiDiagnostics.getState().lastFailure).toBe("Lights: DMX is not connected. Its cues are held; the other outputs go on.");
+  });
+
+  it("keeps the lights on when the pedal's cable comes out", async () => {
+    const { session, out, unplug } = withLights();
+    await session.play();
+    unplug(out);
+    expect(selectArmed(session.state)).toBe(false);
+    expect(state(session)).toBe("on");
+  });
+
+  it("waits for the performer when the lights come back mid-song, and brings them up to date then", async () => {
+    const { session, lights, plug, unplug } = withLights();
+    await session.play();
+    unplug(lights);
+    const back = { ...output(), id: "dmx", name: "DMX" };
+    plug(back);
+    expect(state(session)).toBe("check");
+    expect(back.send).not.toHaveBeenCalled();
+    const started = mocks.configs.length;
+    session.destinations.setSending("lights", true);
+    expect(state(session)).toBe("on");
+    expect(mocks.configs.length).toBe(started + 1);
+    // Play went by before they came back.
+    expect(lightsConfig()!.playTriggers).toEqual([]);
+  });
+
+  it("turns every output off with Panic, and a sleep holds them until Send cues", async () => {
+    const { session, lights } = withLights();
+    await session.play();
+    mocks.suspend?.();
+    mocks.resume?.();
+    expect(state(session)).toBe("off");
+    lights.send.mockClear();
+    session.dismissSleep();
+    expect(state(session)).toBe("off");
+    session.sendCues(true);
+    expect(state(session)).toBe("on");
+    session.panicAndDisarm();
+    expect(state(session)).toBe("off");
+    expect(useMidiConfiguration.getState().destinations[0].send).toBe(false);
+  });
+
+  it("sends app clock to one place: the main output's wins", async () => {
+    const { session, lights } = withLights({ clock: true });
+    await session.play();
+    expect(sentTo(lights)).toContainEqual([250]);
+    expect(lightsConfig()!.clock).toBe(true);
+    session.pause();
+    expect(sentTo(lights)).toContainEqual([252]);
+    session.setClock(true);
+    await session.play();
+    expect(lightsConfig()!.clock).toBe(false);
+  });
+
+  it("keeps an output that is off quiet, and holds its cues rather than sending them to the pedal", async () => {
+    const { session, out, lights } = withLights({ send: false });
+    await session.play();
+    session.pause();
+    expect(lights.send).not.toHaveBeenCalled();
+    expect(lightsConfig()).toBeUndefined();
+    expect(sentTo(out).some(([status, one]) => status === 192 && one === 7)).toBe(false);
+  });
+
+  it("goes on through a port that MIDI opened again, without a gap", async () => {
+    const { session, lights, plug } = withLights();
+    await session.play();
+    const started = mocks.configs.length;
+    const again = { ...output(), id: "dmx", name: "DMX" };
+    plug(again);
+    expect(state(session)).toBe("on");
+    expect(mocks.configs.length).toBe(started);
+    lights.send.mockClear();
+    mocks.sends.at(mocks.configs.findLastIndex((config) => config.cues.some((cue) => cue.role === "lights")))!({ bytes: [192, 7], due: performance.timeOrigin + performance.now(), label: "Cue" });
+    expect(sentTo(again)).toEqual([[192, 7]]);
+    expect(lights.send).not.toHaveBeenCalled();
   });
 });
 

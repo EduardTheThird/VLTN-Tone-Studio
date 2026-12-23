@@ -1,3 +1,4 @@
+import { destinationProblems, type MidiDestination } from "./midi-destinations";
 import { rigClockWarnings, type RigTempoPlan } from "./rig-tempo";
 import { rigCueConflicts } from "./rig";
 import type { RigChannelIssue } from "./my-rig";
@@ -40,6 +41,9 @@ export interface PreflightOptions {
   rigChannelWarnings?: readonly RigChannelIssue[];
   /** The song chose RC-10R pedal drums, and whether the cues are armed. A chosen pedal with cues off plays the fallback drums, which is warned about. */
   pedalDrums?: { chosen: boolean; armed: boolean };
+  /** The song's cues for named outputs, and the outputs this computer has (spec 229). */
+  routed?: readonly Cue[];
+  destinations?: readonly MidiDestination[];
 }
 /** A cue's label starts with its pedal's name; a GP-150 / GP-180 preset label leaves out the "Valeton" the profile name starts with. */
 const labelIsFrom = (label: string | undefined, pedalName: string) =>
@@ -64,6 +68,7 @@ export function midiPreflight(chartCues: Cue[], options: PreflightOptions) {
     else warningCount++;
     issues.push({ code, text, ...(level ? { level } : {}) });
   };
+  for (const warning of destinationProblems(options.routed ?? [], options.destinations ?? [])) add("destination", warning);
   for (const warning of rigCueConflicts(cues)) add("rig-hand-cue", warning);
   for (const warning of rigClockWarnings(options.rigTempo ?? null, options.clock && !options.timecode)) add("rig-clock-off", warning);
   const preparation = cues.filter((cue) => cue.trigger === "prepare");

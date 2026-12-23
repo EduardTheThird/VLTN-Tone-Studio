@@ -2,6 +2,7 @@ import { MIDI_TRIGGER_PATTERN, preparationWaitMs } from "./preparation-wait";
 import { COLOUR_TAG, parseChart } from "./chart";
 import type { Chord } from "./chords";
 import { checkCommandText, type MidiMacro } from "./midi-macros";
+import { MAIN_DESTINATION, splitDestination } from "./midi-destinations";
 import { performanceLines } from "./reader";
 
 export interface EditableEvent {
@@ -99,22 +100,28 @@ export function eventChart(rows: EditableEvent[]): string {
         const trigger = new RegExp(String.raw`^@(${MIDI_TRIGGER_PATTERN}) (.+)$`).exec(c);
         if (c.startsWith("@") && !trigger) throw new Error(`Line ${index + 1}: a MIDI trigger starts @load, @prepare, @play, @stop or @end, then one command.`);
         if (trigger) preparationWaitMs(trigger[1]);
-        checkCommandText(trigger ? trigger[2] : c);
+        checkCommandText(splitDestination(trigger ? trigger[2] : c).command);
       }
       // A colour span is part of the lyric text, so it is allowed; any other brace is not.
       const lyric = row.lyrics.replace(COLOUR_TAG, "");
       if (/[\r\n{}]/.test(lyric) || /\[\d+:[0-5]\d|\[[A-G]/.test(lyric))
         throw new Error(`Line ${index + 1}: put chords and MIDI in their own fields; lyrics must be one line.`);
       if (/[{}\r\n]/.test(row.label)) throw new Error(`Line ${index + 1}: label must be one line without braces.`);
+      const time = seconds === null ? "" : timestamp(seconds);
+      const label = row.label.trim() ? `{label:${row.label.trim()}}` : "";
+      // A chart line's cue goes to one output, so each other output's commands get a line of their own at the same time.
+      const byOutput = new Map<string, string[]>();
+      for (const c of commands) {
+        const role = c.startsWith("@") ? MAIN_DESTINATION : splitDestination(c).role;
+        byOutput.set(role, [...(byOutput.get(role) ?? []), token(c)]);
+      }
+      const [first = [], ...others] = byOutput.values();
       return [
-        seconds === null ? "" : timestamp(seconds),
-        ...chords.map((c) => `[${c}]`),
-        row.lyrics.trim(),
-        row.label.trim() ? `{label:${row.label.trim()}}` : "",
-        ...commands.map(token),
+        [time, ...chords.map((c) => `[${c}]`), row.lyrics.trim(), label, ...first],
+        ...others.map((tokens) => [time, label, ...tokens]),
       ]
-        .filter(Boolean)
-        .join(" ");
+        .map((parts) => parts.filter(Boolean).join(" "))
+        .join("\n");
     })
     .filter(Boolean)
     .join("\n");

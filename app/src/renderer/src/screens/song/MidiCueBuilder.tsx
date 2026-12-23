@@ -19,6 +19,9 @@ import { HelpNote } from "@/components/ui/help-note";
 
 const CHANGED = "The chart text changed since these cues were read, so nothing was changed. Check the cue list and try again.";
 
+/** A chart line with its commands named for one output: `{midi:pc 1 5}` becomes `{midi:>lights pc 1 5}`. */
+const toOutput = (line: string, role: string) => line.replace(/\{midi:\s*([^}]+)\}/g, (_, command: string) => `{midi:>${role} ${command}}`);
+
 export function MidiCueBuilder({
   cues,
   sections = [],
@@ -33,6 +36,7 @@ export function MidiCueBuilder({
   onShowChart,
   onTest,
   canTest,
+  sending = [],
 }: {
   cues: Cue[];
   /** The song's sections, which a cue can be put on. */
@@ -50,9 +54,18 @@ export function MidiCueBuilder({
   locked?: boolean;
   /** Goes to the view where the chart text is edited directly. */
   onShowChart?: () => void;
-  onTest: (bytes: number[]) => void;
+  /** `role` names the output, unset for the main one. */
+  onTest: (bytes: number[], role?: string) => void;
   canTest: boolean;
+  /** The named outputs that cues go to now. */
+  sending?: readonly string[];
 }) {
+  const destinations = useMidiConfiguration((s) => s.destinations);
+  const [goesTo, setGoesTo] = useState("");
+  // An output that was removed is not kept as the choice.
+  const target = destinations.find((d) => d.role === goesTo);
+  const testable = target ? sending.includes(target.role) : canTest;
+  const test = (bytes: number[]) => (target ? onTest(bytes, target.role) : onTest(bytes));
   const manualPresets = useManualPresetProfiles();
   const [seconds, setSeconds] = useState(0),
     [channel, setChannel] = useState(1);
@@ -77,6 +90,11 @@ export function MidiCueBuilder({
       setError("Stop playback or cancel preparation before changing cues.");
       return;
     }
+    if (target && when === "prepare") {
+      setError("Before song commands go to the main output. Choose At time or On section, or write {midi@load: …} in the chart.");
+      return;
+    }
+    if (target) line = toOutput(line, target.role);
     onAdd(when === "prepare" ? preparationLine(line, repeat, waitMs) : when === "section" && choice ? sectionLine(line, choice.target) : line);
   };
   const whenLabel = (cue: Cue) =>
@@ -92,7 +110,7 @@ export function MidiCueBuilder({
     const text = `${type} ${channel} ${number}${type === "cc" ? ` ${value}` : ""}`;
     return { text, bytes: midiCommand(text) };
   };
-  const run = (test: boolean) => {
+  const run = (now: boolean) => {
     if (locked) {
       setError("Stop playback or cancel preparation before sending commands.");
       return;
@@ -100,7 +118,7 @@ export function MidiCueBuilder({
     try {
       const cue = command();
       setError("");
-      if (test) onTest(cue.bytes);
+      if (now) test(cue.bytes);
       else add(`${lrcTime(when === "time" ? seconds : 0)} {midi:${cue.text}}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -205,6 +223,19 @@ export function MidiCueBuilder({
         ) : (
           <p>Runs in chart order during preparation, before the count-in and first note.</p>
         )}
+        {!!destinations.length && !editing && (
+          <label>
+            Goes to
+            <select aria-label="Cue output" className={field} value={target?.role ?? ""} onChange={(e) => setGoesTo(e.target.value)}>
+              <option value="">Main output</option>
+              {destinations.map((d) => (
+                <option key={d.role} value={d.role}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
       {when === "prepare" && !editing && <PreparationTimingFields repeat={repeat} waitMs={waitMs} onRepeat={setRepeat} onWait={setWaitMs} disabled={locked} />}
       {when === "prepare" && (
@@ -226,7 +257,7 @@ export function MidiCueBuilder({
           </Button>
         </div>
       )}
-      <PedalMidiPicker time={when === "time" ? seconds : 0} onAdd={add} onTest={onTest} canTest={canTest && !locked} />
+      <PedalMidiPicker time={when === "time" ? seconds : 0} onAdd={add} onTest={test} canTest={testable && !locked} />
       <details>
         <summary className="cursor-pointer text-sm">Raw MIDI command</summary>
         <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -276,7 +307,7 @@ export function MidiCueBuilder({
             </label>
           )}
           <Button onClick={() => run(false)}>Add MIDI cue</Button>
-          <Button variant="outline" disabled={!canTest} onClick={() => run(true)}>
+          <Button variant="outline" disabled={!testable} onClick={() => run(true)}>
             Send MIDI now
           </Button>
           <Button variant="outline" onClick={saveRaw}>
@@ -287,7 +318,7 @@ export function MidiCueBuilder({
       <details>
         <summary className="cursor-pointer text-sm">MIDI macros</summary>
         <div className="py-2">
-          <MacroPanel time={when === "time" ? seconds : 0} onAdd={add} onTest={onTest} canTest={canTest && !locked} />
+          <MacroPanel time={when === "time" ? seconds : 0} onAdd={add} onTest={test} canTest={testable && !locked} />
         </div>
       </details>
       <HelpNote>
@@ -318,6 +349,7 @@ export function MidiCueBuilder({
                   </td>
                   <td className="p-2">
                     {displayPresetCue(cue, manualPresets) || "Raw MIDI command"}
+                    {cue.role && <div className="text-xs text-silkscreen-3">To {destinations.find((d) => d.role === cue.role)?.label ?? `>${cue.role} (no output here)`}</div>}
                     {cue.trigger === "prepare" && <div className="text-xs text-silkscreen-3">{PREPARATION_REPEAT_LABELS[cue.prepareRepeat ?? "always"]}</div>}
                   </td>
                   <td className="p-2">{[...new Set(cue.messages.map((bytes) => (bytes[0] < 0xf0 ? (bytes[0] & 15) + 1 : "System")))].join(", ")}</td>

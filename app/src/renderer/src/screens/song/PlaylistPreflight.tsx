@@ -191,6 +191,7 @@ export function PlaylistPreflight({
       const cuesArmed = !!useSongLibrary.getState().midiSession?.armed || sendCuesRemembered(config);
       const checks = playlistPreflight(ids, snapshot, {
         preparationDefaults,
+        destinations: useMidiConfiguration.getState().destinations,
         benchResults: (id) => useBenchResults.getState().bySong[`${LIBRARY_PREFIX}${id}`] ?? [],
         leadInDefaults: readLeadInDefaults(),
         tempoOnStart: config.tempoOnStart,

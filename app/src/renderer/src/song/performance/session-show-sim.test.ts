@@ -1,9 +1,10 @@
 // A simulated show: random but repeatable runs of what goes wrong on stage (pauses, seeks, sleep, a pulled cable, stage mode, Panic) against
-// the real session, the real scheduler and its client, with a pedal that remembers what it was sent. Single tests cover each fault alone;
+// the real session, the real scheduler and its client, with two outputs that remember what they were sent. Single tests cover each fault alone;
 // this one looks for what breaks when they meet. A failure names its seed and prints the steps, so it can be run again on its own.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { alignedClock, MidiSchedule, type SchedulerReply, type SchedulerRequest } from "./midi-scheduler";
-import { parseChart, type Cue } from "./chart";
+import type { Cue } from "./chart";
+import { resetDestinationsForTests } from "./session-destinations";
 import { usePedalDrumsCheck } from "./pedal-drums-check";
 import { automaticRhythmSettings, suggestRhythmAutomation } from "./rhythm-automation";
 import { songCues } from "./song-cues";
@@ -160,14 +161,16 @@ class InlineWorker {
 
 /** A pedal on a cable: it hears each message at its time, forgets nothing, and hears nothing once the cable is out. */
 class Pedal {
-  readonly id = "usb";
-  readonly name = "USB";
   state = "connected";
   readonly heard: { at: number; bytes: number[] }[];
   readonly sent: { at: number; due: number; bytes: number[] }[] = [];
   private queue: { due: number; bytes: number[] }[] = [];
   /** A port opened again, or a cable put back in, reaches the same pedal, on the patch it was left on. */
-  constructor(before?: Pedal) {
+  constructor(
+    readonly id: string,
+    readonly name: string,
+    before?: Pedal,
+  ) {
     this.heard = before?.heard ?? [];
   }
   send = (bytes: number[], timestamp?: number) => {
@@ -225,7 +228,18 @@ const LOAD_PROGRAM = 1;
 const patchAt = (position: number) => PATCHES.findLast(({ at }) => at <= position)?.program ?? LOAD_PROGRAM;
 const nearPatch = (position: number) => PATCHES.some(({ at }) => Math.abs(at - position) < 0.3);
 const SWITCH = 80;
+/** The lights on their own output, which change where the main pedal does not. */
+const LIGHTS = [
+  { at: 8, program: 12 },
+  { at: 33, program: 13 },
+];
+const lightsAt = (position: number) => LIGHTS.findLast(({ at }) => at <= position)?.program ?? 11;
+const nearLights = (position: number) => LIGHTS.some(({ at }) => Math.abs(at - position) < 0.3);
 const CHART = [
+  "{midi@load: >lights pc 1 11}",
+  ...LIGHTS.map(({ at, program }) => `[00:${String(at).padStart(2, "0")}] {midi:>lights pc 1 ${program}}`),
+  "[00:16] {midi:>lights note 1 60 100}",
+  "[00:19] {midi:>lights note 1 60 0}",
   "{midi@load: pc 1 1}",
   ...PATCHES.map(({ at, program }) => `[00:${String(at).padStart(2, "0")}] {midi:pc 1 ${program}}`),
   "[00:15] {midi:note 1 60 100}",
@@ -247,9 +261,9 @@ function drumCues() {
     },
   };
   const options = { ...JSON.parse(input.settings[":options"]), rhythmAutomation: automaticRhythmSettings(input, suggestRhythmAutomation(input, 6), RHYTHM) };
-  const { cues, error } = songCues(CHART, [], null, { duration: SONG_SECONDS, settings: { ...input.settings, ":options": JSON.stringify(options) } });
+  const { cues, routed, error } = songCues(CHART, [], null, { duration: SONG_SECONDS, settings: { ...input.settings, ":options": JSON.stringify(options) } });
   if (error || !cues.some((cue) => cue.managed === "rhythm")) throw new Error(`No drum cues: ${error}`);
-  return cues;
+  return { cues, routed };
 }
 
 function random(seed: number) {
@@ -265,6 +279,7 @@ function random(seed: number) {
 class Show {
   readonly steps: string[] = [];
   readonly pedals: Pedal[] = [];
+  readonly lights: Pedal[] = [];
   readonly session: PerformanceSession;
   private access: MIDIAccess & { outputs: Map<string, Pedal> };
   private unload: () => void;
@@ -272,21 +287,29 @@ class Show {
   cut = false;
   /** The pedal lost its cable while its drums played, and has not been stopped since. */
   drumsInDoubt = false;
+  /** The lights' cable went out, or they were turned off, and cues have not reached them since. */
+  lightsCut = false;
   /** The performer turned cues on or off in the last step. */
   choseCues = false;
   /** The performer chose to send from the next cue, so the patch is theirs until the next one. */
   ownPatch: number | null | undefined = undefined;
-  constructor(private readonly roll: () => number, cues: Cue[]) {
+  constructor(private readonly roll: () => number, { cues, routed }: { cues: Cue[]; routed: Cue[] }) {
     const pedal = this.plug();
-    this.access = Object.assign(new EventTarget(), { outputs: new Map([["usb", pedal]]), inputs: new Map() }) as never;
+    this.access = Object.assign(new EventTarget(), { outputs: new Map([["usb", pedal], ["dmx", this.plugLights()]]), inputs: new Map() }) as never;
     vi.stubGlobal("navigator", { requestMIDIAccess: async () => this.open() });
     const preparation = roll() < 0.5;
     this.steps.push(`Before song preparation ${preparation ? "on" : "off"}`);
     const initial: SessionInputs = {
       bluetooth: null, tempoOnStart: false, tempoChannel: 1, savedOutput: null, savedInput: null, queued: false, playlistPlaying: false, busy: false,
-      cues, parseError: "", bpm: 120, preparationSettings: { enabled: preparation, settleMs: 200, openingPresets: true },
+      cues, routedCues: routed, parseError: "", bpm: 120, preparationSettings: { enabled: preparation, settleMs: 200, openingPresets: true },
     };
-    useMidiConfiguration.setState({ sendCues: { on: true, outputId: "usb" } });
+    resetDestinationsForTests();
+    const clock = roll() < 0.5;
+    this.steps.push(`The lights' clock ${clock ? "on" : "off"}`);
+    useMidiConfiguration.setState({
+      sendCues: { on: true, outputId: "usb" },
+      destinations: [{ role: "lights", label: "Lights", port: { id: "dmx", name: "DMX", transport: "system" }, clock, send: true }],
+    });
     this.session = new PerformanceSession({
       initial, carried: { access: this.access, portId: "usb", inputId: "", armed: true, output: pedal as never }, initialClock: false,
     });
@@ -299,16 +322,29 @@ class Show {
   }
   /** Opening MIDI gives new port objects, as a browser does. */
   private open() {
-    const { state } = this.pedal;
+    const main = this.pedal.state === "connected";
+    const lights = this.light.state === "connected";
     const outputs = new Map<string, Pedal>();
-    if (state === "connected") outputs.set("usb", this.plug());
+    if (main) outputs.set("usb", this.plug());
+    if (lights) outputs.set("dmx", this.plugLights());
     this.access = Object.assign(new EventTarget(), { outputs, inputs: new Map() }) as never;
     return this.access;
   }
   private plug() {
-    const pedal = new Pedal(this.pedals.at(-1));
+    const pedal = new Pedal("usb", "USB", this.pedals.at(-1));
     this.pedals.push(pedal);
     return pedal;
+  }
+  private plugLights() {
+    const lights = new Pedal("dmx", "DMX", this.lights.at(-1));
+    this.lights.push(lights);
+    return lights;
+  }
+  get light() {
+    return this.lights.at(-1)!;
+  }
+  get lightsOn() {
+    return this.session.state.destinations[0]?.state === "on";
   }
   get pedal() {
     return this.pedals.at(-1)!;
@@ -318,7 +354,7 @@ class Show {
   }
   async wait(ms: number) {
     await vi.advanceTimersByTimeAsync(ms);
-    this.pedals.forEach((pedal) => pedal.settle());
+    [...this.pedals, ...this.lights].forEach((pedal) => pedal.settle());
   }
   /** One thing that can happen on stage. Only what the screen offers at this moment is picked. */
   async step() {
@@ -341,6 +377,13 @@ class Show {
         ? ["cable out", () => ((this.pedal.state = "disconnected"), this.access.dispatchEvent(new Event("statechange")))]
         : ["cable in", () => (this.access.outputs.set("usb", this.plug()), this.access.dispatchEvent(new Event("statechange")))],
     ];
+    options.push(
+      this.light.state === "connected"
+        ? ["lights cable out", () => ((this.light.state = "disconnected"), this.access.dispatchEvent(new Event("statechange")))]
+        : ["lights cable in", () => (this.access.outputs.set("dmx", this.plugLights()), this.access.dispatchEvent(new Event("statechange")))],
+    );
+    if (this.light.state === "connected")
+      options.push(["Send to Lights", () => session.destinations.setSending("lights", true)], ["Stop sending to Lights", () => session.destinations.setSending("lights", false)]);
     // A song mostly plays, so most steps start it or let it run.
     if (!s.playing) options.push(["play", () => session.startPlayback()], ["play", () => session.startPlayback()]);
     if (s.slept) options.push(["Continue", () => session.continueAfterSleep()], ["Back to the top", () => session.restartAfterSleep()], ["Stay paused", () => session.dismissSleep()]);
@@ -359,6 +402,8 @@ class Show {
     if (usePedalDrumsCheck.getState().since !== null) this.drumsInDoubt = true;
     if (this.pedal.state !== "connected") this.cut = true;
     else if (this.armed) this.cut = false;
+    if (this.light.state !== "connected") this.lightsCut = true;
+    else if (this.lightsOn) this.lightsCut = false;
   }
   end() {
     this.unload();
@@ -384,7 +429,7 @@ afterEach(() => {
 });
 
 const seeds = Array.from({ length: SEEDS }, (_, seed) => seed);
-const songs = { patches: () => parseChart(CHART), "pedal drums": drumCues };
+const songs = { patches: () => songCues(CHART, [], null), "pedal drums": drumCues };
 const shows = (Object.keys(songs) as (keyof typeof songs)[]).flatMap((song) => seeds.map((seed) => ({ song, seed })));
 it.each(shows)("keeps its promises through a rough show ($song, seed $seed)", async ({ song, seed }) => {
   const show = new Show(random(seed), songs[song]());
@@ -394,7 +439,9 @@ it.each(shows)("keeps its promises through a rough show ($song, seed $seed)", as
     await show.wait(100);
     for (let i = 0; i < STEPS; i++) {
       const before = show.pedals.map((pedal) => pedal.sent.length);
+      const beforeLights = show.lights.map((pedal) => pedal.sent.length);
       const wasArmed = show.armed;
+      const wereLightsOn = show.lightsOn;
       await show.step();
       const s = session.state;
       const player = s.player!;
@@ -413,10 +460,26 @@ it.each(shows)("keeps its promises through a rough show ($song, seed $seed)", as
         const loud = show.pedal.sent.slice(before[show.pedals.length - 1] ?? 0).filter(({ bytes }) => !isCleanup(bytes));
         expect(loud, `sent with cues off${told()}`).toEqual([]);
       }
+      show.lights.slice(0, beforeLights.length - 1).forEach((pedal, index) => expect(pedal.sent.length, `sent to the lights' old port${told()}`).toBe(beforeLights[index]));
+      if (!wereLightsOn && !show.lightsOn) {
+        const loud = show.light.sent.slice(beforeLights[show.lights.length - 1] ?? 0).filter(({ bytes }) => !isCleanup(bytes));
+        expect(loud, `sent to the lights while they are off${told()}`).toEqual([]);
+      }
 
       // Let a moment pass with nothing done, then look at the pedal.
       await show.wait(700);
       const now = session.state;
+      // The lights keep their own promises, whatever the main pedal's cable and cues do.
+      if (show.light.state === "connected") {
+        const place = now.player!.position;
+        if (now.playing && show.lightsOn && !nearLights(place))
+          expect(show.light.program, `the lights are on another scene than the song at ${place.toFixed(2)}${told()}`).toBe(lightsAt(place));
+        if (!now.playing && !now.starting && !show.lightsCut) {
+          expect(show.light.sounding, `a note to the lights still sounds with the song stopped${told()}`).toBe(false);
+          expect(show.light.running, `the lights' clock still runs with the song stopped${told()}`).toBe(false);
+          expect(show.light.pending, `messages to the lights still wait with the song stopped${told()}`).toBe(0);
+        }
+      }
       if (show.pedal.state !== "connected") continue;
       const position = now.player!.position;
       const patch = patchAt(position);

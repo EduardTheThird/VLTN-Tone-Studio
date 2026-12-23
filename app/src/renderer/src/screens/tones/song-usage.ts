@@ -4,6 +4,7 @@
 import type { DeviceKey } from "@shared/devices";
 import type { MidiMacro } from "@/song/performance/midi-macros";
 import { parseChart } from "@/song/performance/chart";
+import { splitCues } from "@/song/performance/midi-destinations";
 import { presetCueTarget } from "@/song/performance/pedal-preset-names";
 import type { PresetRef } from "./usage";
 
@@ -40,7 +41,7 @@ export function buildSongUsage(songs: readonly SongForUsage[], model: DeviceKey,
   for (const song of songs) {
     let cues;
     try {
-      cues = parseChart(song.settings[""] ?? "", macros);
+      cues = splitCues(parseChart(song.settings[""] ?? "", macros)).main;
     } catch {
       usage.unchecked.push(song.title);
       continue;

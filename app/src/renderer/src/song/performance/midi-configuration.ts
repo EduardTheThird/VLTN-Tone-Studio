@@ -5,13 +5,11 @@ import { defaultBindings, sanitizeBindings, type Binding } from "./bindings";
 import { SONG_TRIGGER_DEFAULTS, sanitizeTriggerSettings, type SongTriggerSettings } from "./song-triggers";
 import { DEFAULT_TIMECODE_RATE, isTimecodeRate, type TimecodeRate } from "./timecode";
 import { sanitizeDestinations, type MidiDestination } from "./midi-destinations";
+import type { PortChoice } from "./midi-port";
+
+export { rememberedPort, type PortChoice } from "./midi-port";
 
 export const MIDI_CONFIG_KEY = "vltn.performance.midi.v1";
-export interface PortChoice {
-  id: string;
-  name: string;
-  transport: "bluetooth" | "system";
-}
 /** Whether Send cues is remembered, and the output id it was turned on for. It arms only that output. */
 export interface SendCuesPreference {
   on: boolean;
@@ -173,11 +171,3 @@ export function sendCuesRemembered(config: Pick<MidiConfiguration, "sendCues" | 
   return on && outputId !== "" && outputId === config.output?.id;
 }
 
-export function rememberedPort<T extends { id: string; name?: string | null; state: string }>(ports: T[], choice: PortChoice | null): T | undefined {
-  if (!choice) return;
-  const connected = ports.filter((p) => p.state === "connected");
-  const exact = connected.find((p) => p.id === choice.id);
-  if (exact) return exact;
-  const named = connected.filter((p) => p.name === choice.name);
-  return named.length === 1 ? named[0] : undefined;
-}

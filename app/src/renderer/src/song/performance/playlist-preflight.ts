@@ -127,6 +127,8 @@ export function playlistPreflight(
     /** The GP-150 / GP-180 preset names as last known, to warn about a cue that recalls a preset which has changed. */
     presetNames?: PreflightOptions["presetNames"];
     manualPresets?: PreflightOptions["manualPresets"];
+    /** This computer's named MIDI outputs. A song whose cues go to one that is missing or off is warned about. */
+    destinations?: PreflightOptions["destinations"];
     /** Whether a song's speed or pitch render was built in advance. Unset means the render is not checked. */
     renderReady?: (id: string) => boolean;
     /** The MIDI macros the charts refer to. A chart that uses a missing one cannot play. */
@@ -278,6 +280,8 @@ export function playlistPreflight(
           pedals: config.pedals,
           presetNames: config.presetNames,
           manualPresets: config.manualPresets,
+          routed: cued.routed,
+          destinations: config.destinations,
           sections: parseSections(options.sections),
           range: trimRange(duration, options),
           preparation: settings,

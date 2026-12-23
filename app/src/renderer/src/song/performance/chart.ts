@@ -1,6 +1,7 @@
 import { MIDI_TRIGGER_PATTERN, preparationWaitMs } from "./preparation-wait";
 import type { PreparationRepeat } from "./preparation-repeat";
 import { expandCommand, isLegacyCommand, type MidiMacro } from "./midi-macros";
+import { MAIN_DESTINATION, splitDestination } from "./midi-destinations";
 import { isChordName, transposeChordName } from "./speed";
 
 export { midiCommand } from "./midi-command";
@@ -36,11 +37,20 @@ export interface CueLine {
   text: string;
 }
 
+/** A cue's messages, and the named output they go to when the command starts with one: `>lights pc 1 5` (see midi-destinations.ts). */
+function routedCommand(text: string, macros: readonly MidiMacro[]): { messages: number[][]; role?: string } {
+  const { role, command } = splitDestination(text);
+  const messages = expandCommand(command, macros);
+  return role === MAIN_DESTINATION ? { messages } : { messages, role };
+}
+
 export interface Cue {
   time: number;
   text: string;
   messages: number[][];
   label?: string;
+  /** The named output the cue goes to (spec 229). Unset for the main output. */
+  role?: string;
   /** Recomputed from the song's current settings; edited through its automatic setup instead of as a frozen chart token. */
   managed?: "rhythm";
   /** Written from the song’s Rig table. */
@@ -188,11 +198,13 @@ export function parseChart(text: string, macros: readonly MidiMacro[] = []): Cue
           header = t[1].split(/\s+/)[0],
           wait = preparationWaitMs(t[1]);
         if (!command) throw new Error(`Line ${index + 1}: MIDI triggers need contents.`);
+        if (t[1].startsWith("prepare") && splitDestination(command).role !== MAIN_DESTINATION)
+          throw new Error(`Line ${index + 1}: Before song commands go to the main output. Use {midi@load: ${command}} for a named one.`);
         const source = { line: index, start: t.index, end: t.index + t[0].length, text: t[0] };
         return {
           time: 0,
           text: "",
-          messages: expandCommand(command, macros),
+          ...routedCommand(command, macros),
           trigger: (t[1].startsWith("prepare") ? "prepare" : t[1]) as Cue["trigger"],
           ...(header === "prepare-once" ? { prepareRepeat: "once" as const } : header === "prepare-beginning" ? { prepareRepeat: "beginning" as const } : {}),
           ...(wait !== undefined ? { prepareWaitMs: wait } : {}),
@@ -214,7 +226,7 @@ export function parseChart(text: string, macros: readonly MidiMacro[] = []): Cue
         return {
           time: 0,
           text: "",
-          messages: expandCommand(command, macros),
+          ...routedCommand(command, macros),
           trigger: "section",
           section: { name, exact },
           tokens: [sectionTokenText({ name, exact }, command)],
@@ -231,17 +243,22 @@ export function parseChart(text: string, macros: readonly MidiMacro[] = []): Cue
         return triggerCues;
       }
       const messages: number[][] = [],
-        tokens: string[] = [];
+        tokens: string[] = [],
+        roles = new Set<string | undefined>();
       const body = content
         .replace(TIMESTAMP, "")
         .replace(/\{(?:no)?chase\}/g, "")
         .replace(/\{midi:([^}]+)\}/g, (_, cmd: string) => {
           tokens.push(cmd.trim());
-          messages.push(...expandCommand(cmd, macros));
+          const routed = routedCommand(cmd, macros);
+          roles.add(routed.role);
+          messages.push(...routed.messages);
           return "";
         })
         .trim();
       if (body.includes("{midi:")) throw new Error(`Line ${index + 1}: MIDI commands need nonempty contents and a closing brace.`);
+      if (roles.size > 1) throw new Error(`Line ${index + 1}: put commands for different MIDI outputs on separate lines.`);
+      const [role] = roles;
       // Only the extended grammar, macros and triggers need their text kept, so an existing chart parses to the same objects as before.
       const kept = tokens.some((token) => !isLegacyCommand(token)) ? { tokens } : {};
       const found = [...code.matchAll(MIDI_TOKEN)],
@@ -264,6 +281,7 @@ export function parseChart(text: string, macros: readonly MidiMacro[] = []): Cue
         text: `${body}${gap}${comment}`.trim(),
         messages,
         ...labelled,
+        ...(role ? { role } : {}),
         ...(hasChase || hasNoChase ? { chase: hasChase } : {}),
         ...kept,
         ...(tokens.length ? placed : {}),
