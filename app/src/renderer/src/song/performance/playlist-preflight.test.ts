@@ -528,4 +528,13 @@ describe("bench results in the show check (spec 222)", () => {
     const none = check([]);
     expect([...none.notes, ...none.warnings].join(" ")).not.toContain("Bench test");
   });
+
+  it("counts the bar as the song does, from its beat grid, so a test of a song in 3 still matches", () => {
+    const beatGrid = { bpm: 140, beatsPerBar: 3, downbeat: 0, beats: Array.from({ length: 23 }, (_, i) => (i * 60) / 140) };
+    const inThree = { ...song, settings: { ...song.settings, ":options": JSON.stringify({ ...options, beatGrid }) } };
+    const tested = { ...bench([]), tempo: { bpm: 140, beatsPerBar: 3, firstBeatSec: 0 } };
+    const [report] = playlistPreflight(["one"], [{ ...saved, song: inThree }], { ...config, benchResults: () => [tested] });
+    expect(report.warnings.join(" ")).not.toContain("no longer matches");
+    expect(report.notes.join(" ")).toContain("RC-10R: Bench test on 16 Dec 2026, USB MIDI");
+  });
 });

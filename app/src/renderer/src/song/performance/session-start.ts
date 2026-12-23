@@ -12,7 +12,7 @@ import { CHASE_LEAD_MS, chaseTriggerSet, computeChaseState } from "@/song/perfor
 import { canStartRhythm, hasPedalRhythm, RHYTHM_MEMORY_SETTLE_MS, RHYTHM_RESTART, rhythmMemory, rhythmMemoryKey } from "./rhythm-runtime";
 import { timecodeOffsetFrames } from "@/song/performance/timecode";
 import { useMidiDiagnostics } from "@/song/performance/midi-diagnostics";
-import { chaseTriggers, type MidiOutput, selectArmed, selectOutput, type SessionCore } from "./session-core";
+import { CHASE_SKIP_SECONDS, chaseTriggers, type MidiOutput, selectArmed, selectOutput, type SessionCore } from "./session-core";
 
 /**
  * A start with app clock and no count-in holds the audio back this long, so Start and the first clock pulses go out before it. The
@@ -205,9 +205,13 @@ export class SessionStart {
       const requestedPosition = player.position >= player.duration ? player.start : Math.max(0, player.position);
       const preparationPosition = preRollStart(requestedPosition, timing.preRollBeats, bpm);
       const preparation = loopPass ? null : this.core.state.preparationSettings;
+      // The performer chose "Send from the next cue" after a reconnect (spec 215): a start from there recalls nothing, so the preparation,
+      // which would send the patch at this position again, is left out too. Prepare pedals is a request of its own and still sends it.
+      const skipAt = this.core.chaseSkipAt;
+      const recallsNothing = !prepareOnly && !cached && skipAt !== null && Math.abs(skipAt - requestedPosition) < CHASE_SKIP_SECONDS;
       let prepared = !!cached;
       if (cached) this.core.openingPrepared = cached.opening;
-      if (armed && preparation && !cached) {
+      if (armed && preparation && !cached && !recallsNothing) {
         const sequence = preparationSequence({
           cues: this.core.playCues(this.core.state),
           position: preparationPosition,
@@ -270,6 +274,7 @@ export class SessionStart {
       const settled = new Set(this.core.openingPrepared?.messages.map((bytes) => bytes.join(",")));
       const chaseLead =
         armed &&
+        !recallsNothing &&
         computeChaseState(this.core.playCues(this.core.state), chaseStart, chaseTriggerSet(chaseTriggers())).some(
           (message) => !settled.has(message.bytes.join(",")),
         )
@@ -296,6 +301,8 @@ export class SessionStart {
       this.core.startPlay = loopPass ? null : this.core.triggerBytes("play");
       // Cues start from where the audio really starts: a pre-roll puts that before the requested position.
       this.core.startPosition = armed ? preRollStart(requestedPosition, timing.preRollBeats, bpm) : null;
+      // The choice is for this start, so a pre-roll that begins well before the chosen place does not bring the chase back.
+      if (recallsNothing) this.core.chaseSkipAt = this.core.startPosition;
       this.core.set({ playing: true, preparing: null });
     } catch (e) {
       this.core.terminateWorker();

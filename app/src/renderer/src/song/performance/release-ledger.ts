@@ -19,10 +19,14 @@ export function lateAction(bytes: number[]): "send" | "drop" | "ignore" {
   return "drop";
 }
 
+/** The controller a control change is for, by status (channel) and number. Null for any other message. */
+function controllerKey(bytes: readonly number[]): string | null {
+  return bytes.length === 3 && (bytes[0] & 240) === 176 ? `${bytes[0]}:${bytes[1]}` : null;
+}
+
 /** A controller sent as a 127 press and a 0 release: a momentary pedal switch, the RC-10R start, a hold. */
 function pulseKey(bytes: readonly number[]): string | null {
-  if (bytes.length !== 3 || (bytes[0] & 240) !== 176 || (bytes[2] !== 0 && bytes[2] !== 127)) return null;
-  return `${bytes[0]}:${bytes[1]}`;
+  return bytes[2] === 0 || bytes[2] === 127 ? controllerKey(bytes) : null;
 }
 
 /**
@@ -32,13 +36,16 @@ function pulseKey(bytes: readonly number[]): string | null {
  * - on time, everything goes;
  * - late, attacks, fills and old clock are dropped (see `lateAction`), note-offs still go;
  * - the release of a press that went out at this stage always goes, however late, so a momentary command cannot stay held;
- * - the release of a press this stage dropped is dropped too, without counting it as lost, since sending it alone could act.
+ * - the release of a press this stage dropped is dropped too, without counting it as lost, since sending it alone could act;
+ * - a zero is no release when the pedal still holds another value from here, as a volume at 100 does: it is an ordinary change and goes.
  */
 export class ReleaseLedger {
   /** Presses that went out and are still held, by status and controller */
   private held = new Set<string>();
   /** Presses this stage dropped, whose releases must not go out alone */
   private lost = new Set<string>();
+  /** The last value each controller was sent at this stage, which tells a value controller from a switch */
+  private values = new Map<string, number>();
 
   constructor(private readonly staleMs: number) {}
 
@@ -56,16 +63,24 @@ export class ReleaseLedger {
       return "send";
     }
     if (key) {
-      if (this.lost.delete(key)) return "ignore";
-      if (this.held.delete(key)) return "send";
+      if (this.lost.delete(key) && !this.values.get(key)) return "ignore";
+      if (this.held.has(key)) {
+        this.sent(bytes);
+        return "send";
+      }
     }
-    return late ? lateAction([...bytes]) : "send";
+    const verdict = late ? lateAction([...bytes]) : "send";
+    if (verdict === "send") this.sent(bytes);
+    return verdict;
   }
 
   /** Records a message that goes out whatever `judge` would say, such as a chase, so its press counts as held and its release as done. */
   sent(bytes: readonly number[]): void {
-    const key = pulseKey(bytes);
+    const key = controllerKey(bytes);
     if (!key) return;
+    this.values.set(key, bytes[2]);
+    // Any other value is a move of a value controller: it neither presses nor releases.
+    if (bytes[2] !== 0 && bytes[2] !== 127) return;
     this.lost.delete(key);
     if (bytes[2] === 127) this.held.add(key);
     else this.held.delete(key);

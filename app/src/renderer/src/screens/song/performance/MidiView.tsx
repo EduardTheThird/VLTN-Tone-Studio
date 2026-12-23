@@ -87,19 +87,19 @@ export const MidiView = memo(function MidiView(props: MidiViewProps) {
   const rc10rRelevant = pedalSettings.owned.includes(RC10R_ID) || hasRhythmCues || drumsChoice === "pedal" || drumsChoice === "both";
   const activeRoute = useOutputSettings((s) => s.activeRoute);
   // Spec 222: the newest RC-10R bench result, against the cues as the bench would see them now. RC-10R cues are named by their own
-  // rhythm automation, so the sheet needs no pedal list here.
+  // rhythm automation, so the sheet needs no pedal list here. The song's own cues are read, not the session's: those leave the RC-10R out
+  // while the fallback drums play, as with Send cues off, and the test still stands then.
   const benchResults = useBenchResults((s) => s.bySong[key] ?? NO_RESULTS);
-  const sessionCues = useSession(session, (s) => s.cues);
   const sessionSections = useSession(session, (s) => s.sections);
   const sessionBpm = useSession(session, (s) => s.bpm);
   const bench = useMemo(() => {
     if (!benchResults.length) return null;
     const { sheet } = buildCueSheet({
       song: props.songTitle, bpm: sessionBpm, beatsPerBar: props.beatsPerBar, firstBeatSec: props.firstBeat, clock: false,
-      clockFollowsBeats: false, cues: sessionCues, sections: sessionSections, pedals: [],
+      clockFollowsBeats: false, cues: props.cues, sections: sessionSections, pedals: [],
     });
     return rc10rBenchLine(benchResults, sheet);
-  }, [benchResults, sessionCues, sessionSections, sessionBpm, props.songTitle, props.beatsPerBar, props.firstBeat]);
+  }, [benchResults, props.cues, sessionSections, sessionBpm, props.songTitle, props.beatsPerBar, props.firstBeat]);
   const readiness = songReadiness({
     route: activeRoute,
     hasCues: props.hasCues,
@@ -269,7 +269,7 @@ export const MidiView = memo(function MidiView(props: MidiViewProps) {
         onMidiFile={props.onMidiFile}
         timecodeOffset={props.timecodeOffset}
         onTimecodeOffset={props.onTimecodeOffset}
-        cueSheetSong={{ title: props.songTitle, beatsPerBar: props.beatsPerBar, firstBeatSec: props.firstBeat }}
+        cueSheetSong={{ title: props.songTitle, beatsPerBar: props.beatsPerBar, firstBeatSec: props.firstBeat, cues: props.cues }}
       />
     </ScreenBoundary>
   );

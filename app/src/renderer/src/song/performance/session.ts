@@ -892,11 +892,13 @@ export class PerformanceSession {
     this.startPlayback();
   };
 
-  /** After a sleep: go back to the start of the song, stopped, so Play starts it with its count-in and opening cues. */
+  /**
+   * After a sleep: go back to the start of the song, stopped, so Play starts it with its count-in and opening cues. Stage mode locks
+   * seeking against a slip, but this is the performer's answer to a stopped song, and for RC-10R drums the only way on, so it moves there too.
+   */
   restartAfterSleep = async () => {
     if (!this.state.slept) return;
     this.set({ slept: null });
-    // Stage mode locks seeking by hand. This button is the performer's own way out of the notice, so it works there too.
     await this.moveTo(this.state.player?.start ?? 0);
   };
 
@@ -983,13 +985,14 @@ export class PerformanceSession {
     await this.moveTo(value);
   };
 
-  private moveTo = async (value: number) => {
+  /** Stops and moves to a song time, whatever the stage lock says: `seek` checks the lock. */
+  private async moveTo(value: number) {
     this.pause();
     await this.state.player?.seek(value);
     setClockPosition(value);
     this.saveResume();
     if (hasPedalRhythm(this.state.cues)) this.set({ rhythmRestart: !canStartRhythm(this.state.cues, value) });
-  };
+  }
 
   /** Returns the pedal and audio to a reproducible starting state. */
   playFromBeginning = async () => {
