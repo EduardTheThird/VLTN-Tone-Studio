@@ -292,7 +292,7 @@ export function playlistPreflight(
         const bench = config.benchResults?.(id) ?? [];
         if (bench.length) {
           const { sheet } = buildCueSheet({
-            song: song.title, bpm, beatsPerBar: typeof options.beats === "number" ? options.beats : 4,
+            song: song.title, bpm, beatsPerBar: songCountIn(song.settings, config.leadInDefaults).beatsPerBar,
             firstBeatSec: typeof options.firstBeat === "number" ? options.firstBeat : 0, clock: false, clockFollowsBeats: false,
             cues: cued.cues, sections: parseSections(options.sections), pedals: [],
           });

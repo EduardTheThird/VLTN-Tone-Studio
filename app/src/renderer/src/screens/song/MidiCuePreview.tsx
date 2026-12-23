@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { csv, downloadText } from "@/lib/download-text";
-import { matchingSections } from "@/song/performance/chart";
+import { matchingSections, type Cue } from "@/song/performance/chart";
 import { buildCueSheet, coverageText, previewCueRows } from "@/song/performance/cue-sheet";
 import { BenchResults } from "./BenchResults";
 import { useSession, type PerformanceSession } from "@/song/performance/session";
@@ -14,6 +14,8 @@ export interface CueSheetSong {
   beatsPerBar: number;
   firstBeatSec: number;
   pedals: readonly { name: string; channel: number }[];
+  /** Every cue the song has. The session's leave the RC-10R out while its fallback drums play, and the bench needs them all the same. */
+  cues: readonly Cue[];
 }
 
 /**
@@ -45,12 +47,14 @@ export function MidiCuePreview({ session, range, song, songKey }: {
   const beatsPerBar = song?.beatsPerBar;
   const firstBeatSec = song?.firstBeatSec;
   const pedals = song?.pedals;
+  const songCues = song?.cues ?? cues;
   const sheet = useMemo(
     () => (open && title !== undefined && beatsPerBar !== undefined && firstBeatSec !== undefined && pedals && !parseError ? buildCueSheet({
-      song: title, bpm, beatsPerBar, firstBeatSec, clock, clockFollowsBeats: followsBeats, cues, sections, pedals,
+      song: title, bpm, beatsPerBar, firstBeatSec, clock, clockFollowsBeats: followsBeats, cues: songCues, sections, pedals,
     }).sheet : null),
-    [open, title, beatsPerBar, firstBeatSec, pedals, parseError, bpm, clock, followsBeats, cues, sections],
+    [open, title, beatsPerBar, firstBeatSec, pedals, parseError, bpm, clock, followsBeats, songCues, sections],
   );
+  const heldBack = open && !parseError && songCues.some((cue) => cue.managed === "rhythm") && !cues.some((cue) => cue.managed === "rhythm");
   const exportSheet = () => {
     if (!sheet) return;
     downloadText(`${sheet.song} cue sheet`, "json", JSON.stringify(sheet, null, 2), "application/json");
@@ -63,8 +67,13 @@ export function MidiCuePreview({ session, range, song, songKey }: {
       <p className="text-silkscreen-3">Every cue in song time, with section cues placed and macros expanded. No MIDI is sent.</p>
       {parseError && <p role="alert">{parseError}</p>}
       {!parseError && !rows.length && <p>No cues to send.</p>}
+      {heldBack && (
+        <p className="text-silkscreen-3">
+          The song plays its own drums now, so its RC-10R cues are not sent and this list leaves them out. The bench cue sheet and results include them.
+        </p>
+      )}
       {!!unmatched.length && <p>Unmatched sections: {[...new Set(unmatched.map((cue) => cue.section!.name))].join(", ")}.</p>}
-      {!!rows.length && (
+      {(!!rows.length || heldBack) && (
         <>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => downloadText(`${song?.title || "Song"} MIDI cues`, "csv", csv([

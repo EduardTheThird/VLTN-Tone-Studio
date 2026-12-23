@@ -57,6 +57,9 @@ export interface Timing {
 
 export const NO_TIMING: Timing = { countInBars: 0, beatsPerBar: 4, preRollBeats: 0, startDelay: 0 };
 
+/** How near the chosen place a start has to be for "Send from the next cue" (spec 215) to still apply. A start further away chases as usual. */
+export const CHASE_SKIP_SECONDS = 2;
+
 export interface SessionState {
   player: StemPlayer | null;
   playing: boolean;

@@ -110,6 +110,12 @@ describe("the running show log", () => {
     expect(JSON.stringify(showLogData())).not.toContain("Speakers");
   });
 
+  it("notes the play of a song that was already running when its session started, as after a join without a gap", () => {
+    const playing = createStore(() => ({ playing: true, armedOutput: null, mainLost: null, slept: null, reconnected: null }));
+    observeShowSession(playing as never)();
+    expect(kinds()).toEqual(["play"]);
+  });
+
   it("gathers a run of late, dropped and failed MIDI commands into one event each", () => {
     watchShowLog("1");
     const midi = useMidiDiagnostics.getState();

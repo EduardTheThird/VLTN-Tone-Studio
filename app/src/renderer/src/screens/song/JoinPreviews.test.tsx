@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { planJoins, type JoinSide } from "@/song/performance/join-preview";
+import { resetStageActivity, setStageBusy } from "@/state/stage-activity";
 import { JoinPreviews } from "./JoinPreviews";
 
 const listen = vi.hoisted(() => vi.fn());
@@ -39,6 +40,7 @@ const titles = ["Insomnia", "Silence", "Outro", "Encore"];
 afterEach(() => {
   cleanup();
   listen.mockReset();
+  resetStageActivity();
 });
 
 it("shows each join with why it stops, its steps, its owners and its warnings", () => {
@@ -69,6 +71,20 @@ it("listens to a join without MIDI and stops it", async () => {
   expect(stop).toHaveBeenCalled();
   expect(within(second).getByRole("button", { name: "Listen" })).toBeTruthy();
   await act(async () => end());
+});
+
+it("stops when a song starts, and can't start while one plays, since both use Main", async () => {
+  const stop = vi.fn();
+  listen.mockResolvedValue({ stop, ended: new Promise<void>(() => {}) });
+  render(<JoinPreviews joins={joins} ids={ids} titles={titles} />);
+  await act(async () => fireEvent.click(screen.getAllByRole("button", { name: "Listen" })[0]));
+  expect(screen.getByRole("button", { name: "Stop listening" })).toBeTruthy();
+  act(() => setStageBusy(true));
+  expect(stop).toHaveBeenCalled();
+  for (const button of screen.getAllByRole<HTMLButtonElement>("button", { name: "Listen" })) expect(button.disabled).toBe(true);
+  expect(screen.getByText("Listen waits until the song or set stops, so it never plays over it.")).toBeTruthy();
+  act(() => resetStageActivity());
+  expect(screen.getAllByRole<HTMLButtonElement>("button", { name: "Listen" })[0].disabled).toBe(false);
 });
 
 it("says why a listen could not start", async () => {

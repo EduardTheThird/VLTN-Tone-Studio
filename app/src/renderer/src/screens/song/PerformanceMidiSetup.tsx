@@ -28,7 +28,7 @@ import { TimecodeSettings } from "./TimecodeSettings";
 import { HelpNote } from "@/components/ui/help-note";
 import { ControlSetups } from "./ControlSetups";
 import { MidiDeviceCheck } from "./MidiDeviceCheck";
-import { MidiCuePreview } from "./MidiCuePreview";
+import { MidiCuePreview, type CueSheetSong } from "./MidiCuePreview";
 import { ShowReport } from "./ShowReport";
 import { channelLabel, gpName, useMyRigMode } from "@/state/my-rig-mode";
 
@@ -158,7 +158,7 @@ export function PerformanceMidiSetup({
   timecodeOffset: string;
   onTimecodeOffset: (value: string) => void;
   /** The song's title and beat grid, for the bench cue sheet. Without it the preview offers the CSV only. */
-  cueSheetSong?: { title: string; beatsPerBar: number; firstBeatSec: number };
+  cueSheetSong?: Omit<CueSheetSong, "pedals">;
 }) {
   const midiConfig = useMidiConfiguration();
   // My rig mode (spec 188): name the GP-180 alone, leave out Bluetooth and the setups for other rigs, and name the pedals on each channel.

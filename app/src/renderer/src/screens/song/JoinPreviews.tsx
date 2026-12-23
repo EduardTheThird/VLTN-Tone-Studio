@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { JoinKind, JoinPreview, JoinSpan } from "@/song/performance/join-preview";
+import { useStageActivity } from "@/state/stage-activity";
 import { listenToJoin, type JoinListen } from "@/song/performance/join-listen";
 
 // The joins of a checked playlist (spec 228): for each pair of entries, how the next song starts, the end of one and the start of the
@@ -81,8 +82,14 @@ export function JoinPreviews({ joins, ids, titles }: { joins: readonly JoinPrevi
     setListening(null);
   };
   useEffect(() => stop, []);
+  // A listen plays on Main, so it never runs over a song: Play stops it, and it can't start while a song or a set plays.
+  const onStage = useStageActivity((s) => s.busy);
+  useEffect(() => {
+    if (onStage) stop();
+  }, [onStage]);
   if (!joins.length) return null;
   const listen = async (join: JoinPreview) => {
+    if (useStageActivity.getState().busy) return;
     stop();
     setError("");
     const key = `${join.from}-${join.to}`;
@@ -114,6 +121,7 @@ export function JoinPreviews({ joins, ids, titles }: { joins: readonly JoinPrevi
         How each song starts after the one before, worked out from the saved songs. Listen plays the end of one and the start of the next on
         the Main output only, with the cues off: nothing is sent to MIDI.
       </p>
+      {onStage && <p className="text-xs">Listen waits until the song or set stops, so it never plays over it.</p>}
       {error && <p role="alert">{error}</p>}
       <ol className="space-y-2">
         {joins.map((join) => {
@@ -128,7 +136,7 @@ export function JoinPreviews({ joins, ids, titles }: { joins: readonly JoinPrevi
                 </strong>
                 <span className="rounded border border-seam px-1 text-xs">{KIND_LABELS[join.kind]}</span>
                 {canListen && (
-                  <Button size="sm" variant="outline" onClick={() => (mine ? stop() : void listen(join))}>
+                  <Button size="sm" variant="outline" disabled={onStage} onClick={() => (mine ? stop() : void listen(join))}>
                     {mine ? (listening!.loading ? "Loading… Stop" : "Stop listening") : "Listen"}
                   </Button>
                 )}

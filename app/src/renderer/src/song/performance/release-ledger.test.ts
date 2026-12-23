@@ -52,6 +52,30 @@ it("treats other controller values as ordinary changes", () => {
   expect(ledger.judge([0xb0, 7, 0], 300)).toBe("drop");
 });
 
+it("sends a zero to a value controller whose move to 127 was dropped late, since the pedal still holds the value before it", () => {
+  const ledger = new ReleaseLedger(250);
+  const volume = (value: number) => [0xb0, 7, value];
+  expect(ledger.judge(volume(100), 0)).toBe("send");
+  expect(ledger.judge(volume(127), 400)).toBe("drop");
+  // Silence for the end of the song: swallowing it would leave the pedal at 100 with nothing reported.
+  expect(ledger.judge(volume(0), 0)).toBe("send");
+  // The same zero, late, is an ordinary late change: dropped and counted, never ignored.
+  ledger.judge(volume(100), 0);
+  ledger.judge(volume(127), 400);
+  expect(ledger.judge(volume(0), 400)).toBe("drop");
+  // A value sent by a chase counts too.
+  ledger.sent(volume(80));
+  ledger.judge(volume(127), 400);
+  expect(ledger.judge(volume(0), 0)).toBe("send");
+});
+
+it("still releases a press late after another value came between them", () => {
+  const ledger = new ReleaseLedger(250);
+  ledger.judge([0xb0, 11, 127], 0);
+  ledger.judge([0xb0, 11, 60], 0);
+  expect(ledger.judge([0xb0, 11, 0], 900)).toBe("send");
+});
+
 it("keeps a held switch held when a repeat of its press is dropped late, so its release still goes out", () => {
   const ledger = new ReleaseLedger(250);
   expect(ledger.judge(press, 0)).toBe("send");
