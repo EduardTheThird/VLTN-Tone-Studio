@@ -275,6 +275,12 @@ class OutputContext extends Context {
     this.merger = this.node();
     return this.merger;
   }
+  splitters: ReturnType<Context["node"]>[] = [];
+  createChannelSplitter() {
+    const splitter = this.node();
+    this.splitters.push(splitter);
+    return splitter;
+  }
   async setSinkId(sinkId: string) {
     this.sinkIds.push(sinkId);
     if (this.sinkFailures > 0) {
@@ -308,10 +314,13 @@ it("sends the click to outputs 3 and 4 and the tracks to 1 and 2 on a four-outpu
   expect(ctx.destination.channelInterpretation).toBe("discrete");
   // The first two gains are the main and click buses, created before any voice.
   const [main, click] = ctx.gains;
-  expect(main.connect).toHaveBeenCalledWith(ctx.merger, 0, 0);
-  expect(main.connect).toHaveBeenCalledWith(ctx.merger, 1, 1);
-  expect(click.connect).toHaveBeenCalledWith(ctx.merger, 0, 2);
-  expect(click.connect).toHaveBeenCalledWith(ctx.merger, 1, 3);
+  const [mainSplit, clickSplit] = ctx.splitters;
+  expect(main.connect).toHaveBeenCalledWith(mainSplit);
+  expect(mainSplit.connect).toHaveBeenCalledWith(ctx.merger, 0, 0);
+  expect(mainSplit.connect).toHaveBeenCalledWith(ctx.merger, 1, 1);
+  expect(click.connect).toHaveBeenCalledWith(clickSplit);
+  expect(clickSplit.connect).toHaveBeenCalledWith(ctx.merger, 0, 2);
+  expect(clickSplit.connect).toHaveBeenCalledWith(ctx.merger, 1, 3);
   await player.dispose();
 });
 
