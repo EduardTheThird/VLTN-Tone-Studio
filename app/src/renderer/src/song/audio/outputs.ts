@@ -202,6 +202,7 @@ export class OutputRouter {
   readonly buses: Record<BusName, GainNode>;
   private levelTest: AudioBufferSourceNode | null = null;
   private merger: ChannelMergerNode | null = null;
+  private splitters: ChannelSplitterNode[] = [];
   private click: SeparateClickOutput | null = null;
   private config = DEFAULT_OUTPUTS;
   /** The route key that is wired now. An empty string means the last attempt failed, so the next attempt tries again. */
@@ -505,6 +506,8 @@ export class OutputRouter {
     const destination = this.ctx.destination;
     const names = BUS_NAMES.filter((name) => !(separateClick && name === "click"));
     for (const name of BUS_NAMES) this.buses[name].disconnect();
+    for (const splitter of this.splitters) splitter.disconnect();
+    this.splitters = [];
     this.merger?.disconnect();
     this.merger = null;
     destination.channelCount = plan.outputs;
@@ -518,8 +521,12 @@ export class OutputRouter {
     const merger = this.ctx.createChannelMerger(plan.outputs);
     for (const name of names) {
       const [left, right] = plan.buses[name];
-      this.buses[name].connect(merger, 0, left);
-      this.buses[name].connect(merger, 1, right);
+      // A gain node has one stereo output, so its left and right channels need a splitter before they can go to separate merger inputs.
+      const splitter = this.ctx.createChannelSplitter(2);
+      this.buses[name].connect(splitter);
+      splitter.connect(merger, 0, left);
+      splitter.connect(merger, 1, right);
+      this.splitters.push(splitter);
     }
     merger.connect(destination);
     this.merger = merger;

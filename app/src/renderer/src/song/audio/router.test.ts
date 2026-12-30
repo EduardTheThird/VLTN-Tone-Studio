@@ -1,8 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { DEFAULT_OUTPUTS, OutputRouter, pinkNoise, type OutputConfig } from "./outputs";
 
-/** A node that records its connections. `connect` returns the node so chains like `a.connect(b).connect(c)` work. */
-function node() {
+/**
+ * A node that records its connections. `connect` returns the node so chains like `a.connect(b).connect(c)` work, and rejects an output
+ * the node doesn't have, as the browser does.
+ */
+function node(outputs = 1) {
   const n = {
     connect: vi.fn(),
     disconnect: vi.fn(),
@@ -15,7 +18,10 @@ function node() {
     start: vi.fn(),
     stop: vi.fn(),
   };
-  n.connect.mockReturnValue(n);
+  n.connect.mockImplementation((_target: unknown, output = 0) => {
+    if (output >= outputs) throw new Error(`IndexSizeError: output index (${output}) exceeds number of outputs (${outputs}).`);
+    return n;
+  });
   return n;
 }
 
@@ -29,6 +35,7 @@ class FakeContext {
   gains: ReturnType<typeof node>[] = [];
   oscillators: ReturnType<typeof node>[] = [];
   merger: ReturnType<typeof node> | null = null;
+  splitters: ReturnType<typeof node>[] = [];
   sinkIds: string[] = [];
   closed = false;
   constructor() {
@@ -49,6 +56,11 @@ class FakeContext {
   createChannelMerger() {
     this.merger = node();
     return this.merger;
+  }
+  createChannelSplitter(outputs: number) {
+    const splitter = node(outputs);
+    this.splitters.push(splitter);
+    return splitter;
   }
   createOscillator() {
     const osc = node();
@@ -105,8 +117,9 @@ it("routes aux 1 to its own channel pair when the device has enough outputs", as
   const { ctx, router } = setup(undefined, 6);
   await router.apply(outputs({ buses: { ...DEFAULT_OUTPUTS.buses, aux1: { channels: [4, 5], gain: 1 } } }));
   expect(ctx.merger).not.toBeNull();
-  expect(ctx.gains[2].connect).toHaveBeenCalledWith(ctx.merger, 0, 4);
-  expect(ctx.gains[2].connect).toHaveBeenCalledWith(ctx.merger, 1, 5);
+  expect(ctx.gains[2].connect).toHaveBeenCalledWith(ctx.splitters[2]);
+  expect(ctx.splitters[2].connect).toHaveBeenCalledWith(ctx.merger, 0, 4);
+  expect(ctx.splitters[2].connect).toHaveBeenCalledWith(ctx.merger, 1, 5);
 });
 
 it("falls back to outputs 1/2 with a warning when aux 1 asks for a pair the device lacks", async () => {
@@ -213,7 +226,8 @@ it("keeps backing on its valid pair when a private click pair cannot be used", a
   } }));
   expect(router.activeRoute).toMatchObject({ main: "Interface · 3/4", clickMuted: true });
   expect(ctx.gains[1].connect).not.toHaveBeenCalled();
-  expect(ctx.gains[0].connect).toHaveBeenCalledWith(ctx.merger, 0, 2);
+  expect(ctx.gains[0].connect).toHaveBeenCalledWith(ctx.splitters[0]);
+  expect(ctx.splitters[0].connect).toHaveBeenCalledWith(ctx.merger, 0, 2);
 });
 
 it("falls back to the system output without moving a private pair onto it", async () => {
