@@ -23,6 +23,16 @@ interface Slide {
 
 const SLIDES: Slide[] = [
   {
+    title: "A click only you hear",
+    text: "Main and click can now use separate outputs of one interface, such as main on 1/2 and click on 3/4. Before, that failed and left the song silent. Run the line check in My rig to make sure the click stays out of the PA.",
+    image: stageMode,
+  },
+  {
+    title: "MIDI outputs for lights and more",
+    text: "Give lights, a looper or a second board its own USB port and its own cues. Add up to three by name under More MIDI outputs. One that is unplugged holds only its own cues, and the rest of the rig plays on.",
+    image: rigTools,
+  },
+  {
     title: "Freeze for tonight",
     text: "Freeze a playlist once it is ready for the show. Check playlist then names every song that was added, moved or saved differently since, so nothing changes without you seeing it before the doors open.",
     image: songLibrary,
